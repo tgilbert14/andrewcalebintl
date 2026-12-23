@@ -211,6 +211,11 @@
         }
         navLinks.forEach(function (l) {
           l.classList.toggle('active', l.dataset.ch === ch);
+          /* Where the bar scrolls (phones, tablets) the lit channel follows
+             you; scrollLeft only, so the page itself never moves. */
+          if (l.dataset.ch === ch && navEl && navEl.scrollWidth > navEl.clientWidth + 2) {
+            navEl.scrollTo({ left: l.offsetLeft - (navEl.clientWidth - l.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });
+          }
         });
       });
     }, { threshold: 0.35 });

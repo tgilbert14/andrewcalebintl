@@ -439,7 +439,7 @@ html.rm .feed .vband { display: none; }
 html.rm .feed.drifting::after { animation: none; opacity: .07; }
 html.rm .feed .portrait { transition: none; }
 .feed .osd-top { position: absolute; top: 10px; left: 14px; font-size: 17px; z-index: 3; }
-.feed .osd-bottom { position: absolute; bottom: 10px; right: 14px; font-size: 16px; color: rgba(233,237,245,.7); z-index: 3; }
+.feed .osd-bottom { position: absolute; top: 10px; right: 14px; font-size: 16px; color: rgba(233,237,245,.7); z-index: 3; }
 .feed .osd-classified {
   position: absolute; bottom: 12px; left: 14px;
   font-size: 16px; color: var(--signal-cyan);
@@ -1264,6 +1264,38 @@ html.rm .tapegauge .tg-spin,
 html.rm .tapegauge .tg-rem::after { animation: none; }
 
 /* ============================================================
+   NAV, REBUILT — nine channels need one honest line. Glass bar with
+   its own ground so section copy never collides with it, sized to
+   sit between the PLAY and SP readouts.
+   ============================================================ */
+.tapenav {
+  top: 8px; align-items: center;
+  gap: clamp(6px, 1.05vw, 18px);
+  padding: 5px 14px;
+  background: rgba(14,3,36,.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  border: 1px solid rgba(255,0,255,.28);
+  border-radius: 9px;
+  box-shadow: 0 0 22px rgba(255,0,255,.16), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.tapenav a { white-space: nowrap; line-height: 1.35; letter-spacing: .07em; }
+@media (min-width: 641px) and (max-width: 1180px) {
+  /* The readouts yield: tape gauge first, then the nav scrolls */
+  .tapegauge { display: none; }
+  .tapenav { top: 44px; max-width: calc(100vw - 32px); overflow-x: auto; scrollbar-width: none; }
+  .tapenav::-webkit-scrollbar { display: none; }
+  .tapenav a { flex: none; }
+}
+/* Anchored sections must land below the bar, not under it */
+.channel { scroll-margin-top: 40px; }
+/* The ticker and clock share the bottom edge with copy: ground them */
+.hud .bl, .hud .br {
+  background: rgba(14,3,36,.6); border-radius: 6px; padding: 3px 9px;
+}
+.hud .audio-btn { white-space: nowrap; }
+
+/* ============================================================
    RESPONSIVE
    ============================================================ */
 @media (max-width: 940px) {
@@ -1279,9 +1311,9 @@ html.rm .tapegauge .tg-rem::after { animation: none; }
   .hero-palm.right { display: none; }
   .hud .bl { display: none; }
   .hud .tr .sp { display: none; }
-  .hud .br { background: rgba(10,6,20,.68); padding: 5px 10px 3px; border-radius: 6px; border: 1px solid rgba(255,179,0,.18); }
+  .hud .br { gap: 8px; background: rgba(10,6,20,.8); padding: 5px 10px 4px; border-radius: 6px; border: 1px solid rgba(255,179,0,.18); }
   .tapenav {
-    top: 42px; gap: 7px; padding: 5px 10px 3px;
+    top: 42px; gap: 9px; padding: 5px 10px 4px;
     background: rgba(10,6,20,.78);
     border: 1px solid rgba(255,61,166,.2);
     border-radius: 8px;
@@ -1300,6 +1332,7 @@ html.rm .tapegauge .tg-rem::after { animation: none; }
   #car { width: 300px; }
   #carLane { bottom: 6px; height: 95px; }
   .hud .np { display: none; }
+  .hud .audio-btn { font-size: 15px; letter-spacing: .03em; padding: 6px 7px 5px; }
   /* The numbers station still gets its visual channel on phones (the
      :not([hidden]) guard covers FM-off-mid-intercept, where radioOff
      hides the ticker while .itc lingers) */
