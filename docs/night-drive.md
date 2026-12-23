@@ -7,6 +7,16 @@ Anyone.** Everything is procedural — no video, no images, no external
 requests. Sources live in `src/drive/`, and `node build.js` emits
 `drive/index.html` alongside the main page.
 
+## Two renderers
+
+`src/drive/fx/world3d.js` (`ACI.B3D`) is the primary world: real-time WebGL2,
+every prop hashed from its distance slot so the same `T` always draws the same
+place. `03-app.html` picks it at ignition; `html.gl-pending` covers the compile
+and `html.gl-drive` hides the 2D canvas and DOM car once it is live. The 2D
+drive described below is the full fallback. `__ndState()` reports `gl`, `v`,
+`bass`; `ACI.B3D.pose = {az, el, dist, sx, sy, fov}` overrides the camera for
+stills. Headless captures of the 3D world need `&gl=1`.
+
 ## How it works
 
 - **Scroll is the accelerator.** An empty spacer `#track` provides the scroll

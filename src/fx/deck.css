@@ -1,0 +1,165 @@
+/* ============================================================
+   CH 08 — THE SKYWAVE DECK
+   ============================================================ */
+/* The stage bleeds edge to edge; the section text keeps its column. */
+.dk-stage {
+  position: relative; width: 100vw; margin-left: calc(50% - 50vw); margin-top: -18px;
+  height: clamp(440px, 82svh, 800px); overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 13%, #000 88%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 13%, #000 88%, transparent);
+}
+.dk-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dk-gl { opacity: 0; }
+html.gl-deck .dk-gl { opacity: 1; }
+html.gl-deck .dk-2d, html.gl-deck .dk-tape { display: none; }
+
+/* ---------- the flat cassette (no WebGL) ---------- */
+.dk-tape {
+  position: absolute; left: 50%; top: 53%; width: min(440px, 78vw); aspect-ratio: 1.57; translate: -50% -50%;
+  border-radius: 14px; cursor: pointer; overflow: hidden;
+  background: linear-gradient(180deg, rgba(176,38,255,.30), rgba(58,15,94,.62));
+  border: 2px solid rgba(233,237,245,.55);
+  box-shadow: 0 0 0 5px rgba(18,2,48,.75), 0 0 44px rgba(255,0,255,.55), 0 26px 50px rgba(6,0,18,.75), inset 0 0 40px rgba(0,242,255,.22);
+}
+.dk-label {
+  position: absolute; left: 5%; right: 5%; top: 6%; height: 35%; border-radius: 6px; padding: 2% 5% 0;
+  background: linear-gradient(180deg, transparent 72%, #ff1fb4 72% 84%, transparent 84% 88%, #00c8e6 88% 94%, transparent 94%), #f6efff;
+  color: #2a0a52; font-family: var(--font-script); line-height: 1.05; text-align: left; overflow: hidden;
+}
+.dk-label b { display: block; font-weight: 400; font-size: clamp(22px, 6.4vw, 38px); white-space: nowrap; }
+.dk-label i { font-style: normal; font-size: clamp(15px, 4vw, 21px); color: #6a2a9c; }
+.dk-window { position: absolute; inset: 44% 5% 16%; }
+.dk-reel {
+  position: absolute; top: 50%; width: 47%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  scale: var(--r, 1);
+  background: repeating-radial-gradient(circle, #3a1030 0 2px, #270a24 2px 4px);
+  box-shadow: 0 0 18px rgba(255,0,255,.4);
+}
+.dk-l { left: 28%; } .dk-r { left: 72%; }
+.dk-hub {
+  position: absolute; inset: 0; margin: auto; width: 46px; height: 46px; border-radius: 50%;
+  scale: calc(1 / var(--r, 1)); rotate: var(--a, 0rad);
+  background: radial-gradient(circle, #1a0533 0 34%, transparent 35%), conic-gradient(#f3efff 0 25deg, #9a86c8 25deg 60deg, #f3efff 60deg 85deg, #9a86c8 85deg 120deg, #f3efff 120deg 145deg, #9a86c8 145deg 180deg, #f3efff 180deg 205deg, #9a86c8 205deg 240deg, #f3efff 240deg 265deg, #9a86c8 265deg 300deg, #f3efff 300deg 325deg, #ff2fc0 325deg 360deg);
+}
+.dk-foot {
+  position: absolute; left: 20%; right: 20%; bottom: 0; height: 13%;
+  background: rgba(233,237,245,.20); border-top: 2px solid rgba(233,237,245,.45);
+  clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+}
+
+/* ---------- the panel: everything here is a real control ---------- */
+.dk-panel {
+  position: relative; z-index: 1; margin-top: -34px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr); gap: 22px 34px; align-items: center;
+  padding: 24px 28px 22px;
+  border: 1px solid rgba(233,237,245,.28); border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.10), transparent 3px),
+    linear-gradient(180deg, rgba(58,15,94,.94), rgba(18,2,48,.97));
+  box-shadow: 0 0 0 1px rgba(10,0,26,.8), 0 24px 60px rgba(6,0,18,.6), 0 0 50px rgba(255,0,255,.16);
+}
+html:not(.js) .dk-panel { display: none; }
+.dk-state { font-size: 17px; letter-spacing: .16em; }
+.dk-state::before {
+  content: ''; display: inline-block; width: .5em; height: .5em; margin-right: .5em; border-radius: 50%;
+  background: #6b2338; vertical-align: .06em;
+}
+.dk-panel.on .dk-state { color: var(--signal-cyan); text-shadow: 0 0 10px rgba(0,242,255,.7), 2px 2px 0 rgba(0,0,0,.85); }
+.dk-panel.on .dk-state::before { background: var(--red-rec); box-shadow: 0 0 10px var(--red-rec); }
+.dk-title {
+  font-family: var(--font-script); font-size: clamp(1.9rem, 3.1vw, 2.55rem); line-height: 1.12; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: .06em .12em .1em 0; text-shadow: 0 0 22px rgba(255,0,255,.75);
+}
+.dk-artist { font-family: var(--font-osd); font-size: 20px; letter-spacing: .08em; color: rgba(233,237,245,.86); line-height: 1.2; }
+
+.dk-transport { display: flex; gap: 12px; align-items: stretch; }
+.dk-key {
+  min-width: 66px; min-height: 66px; padding: 8px 12px 6px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-family: var(--font-osd); font-size: 17px; line-height: 1; letter-spacing: .06em; text-transform: uppercase; color: #1a0533;
+  border: 0; border-radius: 7px;
+  background: linear-gradient(180deg, #fff 0, #dcdcec 12%, #a9a5c6 55%, #c9c6de 100%);
+  box-shadow: 0 5px 0 #4b3f70, 0 9px 18px rgba(6,0,18,.7), inset 0 1px 0 #fff;
+  transition: transform .08s, box-shadow .08s, filter .15s;
+}
+.dk-key i, .dk-key span { font-style: normal; }
+.dk-key:hover { filter: brightness(1.1); }
+.dk-key:active, .dk-play.on { transform: translateY(4px); box-shadow: 0 1px 0 #4b3f70, 0 3px 8px rgba(6,0,18,.7), inset 0 1px 0 rgba(255,255,255,.6); }
+.dk-play {
+  min-width: 118px; font-size: 22px; color: #fff; text-shadow: 0 1px 0 rgba(60,0,60,.8);
+  background: linear-gradient(180deg, #ff8df0 0, #ff1fd6 14%, #b8008f 100%);
+  box-shadow: 0 5px 0 #5d0052, 0 0 34px rgba(255,0,255,.65), inset 0 1px 0 rgba(255,255,255,.7);
+}
+/* the invitation: only the Play key breathes, and only while the set is off */
+.dk-play:not(.on) { animation: dk-invite 2.2s ease-in-out infinite; }
+@keyframes dk-invite {
+  50% { box-shadow: 0 5px 0 #5d0052, 0 0 14px rgba(255,0,255,.4), 0 0 0 9px rgba(255,0,255,.16), inset 0 1px 0 rgba(255,255,255,.7); }
+}
+.dk-play.on { background: linear-gradient(180deg, #b7fbff 0, #00d5ec 16%, #007f9e 100%); color: #06203a; text-shadow: none; box-shadow: 0 1px 0 #004a5c, 0 0 30px rgba(0,242,255,.6), inset 0 1px 0 rgba(255,255,255,.8); }
+.dk-glyph { display: block; width: 0; height: 0; border-left: 17px solid currentColor; border-top: 10px solid transparent; border-bottom: 10px solid transparent; }
+.dk-play.on .dk-glyph { width: 17px; height: 17px; border: 0; margin: 2px 0 1px; background: currentColor; }
+.dk-key:focus-visible, .dk-rec:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 4px; }
+
+.dk-dial-l { display: block; font-family: var(--font-osd); font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: var(--osd-amber); line-height: 1.2; }
+.dk-dial-l span { color: rgba(233,237,245,.78); letter-spacing: .04em; text-transform: none; margin-left: .5em; }
+.dk-band {
+  position: relative; height: 62px; margin-top: 6px; border-radius: 7px; padding: 0 16px;
+  border: 1px solid rgba(233,237,245,.35);
+  background:
+    repeating-linear-gradient(90deg, rgba(207,239,255,.42) 0 1px, transparent 1px 3.333%) 16px 100% / calc(100% - 32px) 11px no-repeat,
+    linear-gradient(90deg, #3d0547, #2a0a5e 50%, #062c5a);
+  box-shadow: inset 0 3px 14px rgba(0,0,0,.65), 0 0 18px rgba(0,242,255,.14);
+}
+.dk-marks { position: absolute; inset: 7px 16px auto; height: 20px; }
+.dk-marks i { position: absolute; translate: -50% 0; font: normal 19px/1 var(--font-osd); color: #ffdf7d; text-shadow: 0 0 8px rgba(255,204,0,.6); }
+.dk-marks i::after { content: ''; position: absolute; left: 50%; top: 19px; border: 4px solid transparent; border-top-color: currentColor; translate: -50% 0; }
+/* the native slider stays on top at full size: it is the needle */
+.dk-band input {
+  position: absolute; left: 16px; right: 16px; top: 0; width: calc(100% - 32px); height: 100%; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: ew-resize; touch-action: pan-y;
+}
+.dk-band input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 4px; height: 36px; margin-top: 24px; border-radius: 2px; background: #ff3b62; box-shadow: 0 0 12px #ff2d78, 0 0 30px 5px rgba(255,45,120,.5);
+}
+.dk-band input::-moz-range-thumb { width: 4px; height: 36px; translate: 0 12px; border: 0; border-radius: 2px; background: #ff3b62; box-shadow: 0 0 12px #ff2d78, 0 0 30px 5px rgba(255,45,120,.5); }
+.dk-band input:focus { outline: none; }
+.dk-band:has(input:focus-visible) { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+
+.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dk-rec {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; cursor: pointer;
+  min-height: 76px; padding: 10px 14px 8px; border-radius: 7px; color: var(--chrome);
+  border: 1px solid rgba(233,237,245,.22); background: rgba(18,2,48,.6);
+  font-family: var(--font-osd); font-size: 18px; line-height: 1.1; transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.dk-n { grid-row: 1 / 4; font-family: var(--font-display); font-size: 26px; color: var(--neon-pink); text-shadow: 0 0 14px rgba(255,0,255,.7); }
+.dk-rt { font-size: 20px; color: #fff; }
+.dk-ra { color: rgba(233,237,245,.78); }
+.dk-bpm { color: var(--osd-amber); }
+.dk-rec:hover { border-color: var(--neon-pink); background: rgba(106,0,168,.45); }
+.dk-rec.cur { border-color: var(--signal-cyan); background: linear-gradient(90deg, rgba(0,242,255,.16), rgba(176,38,255,.20)); box-shadow: 0 0 20px rgba(0,242,255,.22), inset 0 0 20px rgba(0,242,255,.08); }
+.dk-rec.cur .dk-n { color: var(--signal-cyan); text-shadow: 0 0 14px rgba(0,242,255,.8); }
+.dk-hint { grid-column: 1 / -1; font-family: var(--font-osd); font-size: 19px; line-height: 1.3; color: rgba(233,237,245,.84); border-top: 1px dashed rgba(233,237,245,.22); padding-top: 14px; }
+.dk-hint b { font-weight: 400; color: var(--osd-amber); letter-spacing: .06em; text-transform: uppercase; }
+
+html.rm .dk-play { animation: none; }
+html.rm .dk-key { transition: none; }
+
+@media (max-width: 940px) {
+  .dk-panel { grid-template-columns: minmax(0, 1fr) auto; }
+  .dk-dial { grid-column: 1 / -1; }
+  .dk-recs { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .dk-stage { height: clamp(500px, 158vw, 86svh); }
+  .dk-panel { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; gap: 18px; margin-top: -24px; }
+  .dk-now { text-align: center; }
+  .dk-transport { justify-content: center; }
+  .dk-play { flex: 1; }
+  .dk-recs { grid-template-columns: 1fr; gap: 9px; }
+  .dk-rec { min-height: 58px; grid-template-columns: auto minmax(0, 1fr) auto; padding: 7px 14px 5px; }
+  .dk-n { grid-row: 1 / 3; }
+  .dk-bpm { grid-column: 3; grid-row: 1 / 3; }
+  .dk-dial-l span { display: block; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .dk-play, .dk-play:not(.on) { animation: none; } }

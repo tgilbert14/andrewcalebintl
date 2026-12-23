@@ -8,13 +8,42 @@ const fs = require('fs');
 const path = require('path');
 const src = p => path.join(__dirname, 'src', p);
 
+// Where this repo is actually served. Every absolute URL the site emits
+// (canonical, og:*, the vCard) derives from this one line. If a custom domain
+// is ever attached to THIS repo's Pages, change it here and rebuild.
+const SITE = 'https://tgilbert14.github.io/andrewcalebintl/';
+// The tape-flip opt-in has to be known before the page's first frame, and the
+// page styles sit in <body>, where that is a race. So it goes in <head>.
+const VT_OPT_IN = '<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>';
+const siteUrl = s => s.split('{{SITE}}').join(SITE);
+
+// src/fx: self-contained 3D modules. NAME.css joins one stylesheet, NAME.html
+// lands at <!--FX:NAME--> in the body, NAME.js gets its own <script> so one
+// module failing can never take another (or the house script) down with it.
+const readFx = (dir, ext) => (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+  .filter(f => f.endsWith(ext)).sort()
+  .filter(f => !process.env.ONLY || f.startsWith('00-gl') || process.env.ONLY.split(',').includes(path.basename(f, ext)))
+  .map(f => ({ name: path.basename(f, ext), text: fs.readFileSync(path.join(dir, f), 'utf8') }));
+const asScripts = list => list.map(f => `<script>\n${f.text}</script>`).join('\n');
+const asStyles = list => list.length ? `<style>\n${list.map(f => f.text).join('\n')}</style>` : '';
+// Dev only: OUT=/some/dir ONLY=globe,deck node build.js builds a page with just
+// those fx modules somewhere else, leaving the served files alone.
+const ROOT = process.env.OUT ? path.resolve(process.env.OUT) : __dirname;
+fs.mkdirSync(ROOT, { recursive: true });
+const FX = path.join(__dirname, 'src', 'fx');
+const GLCORE = readFx(FX, '.js').filter(f => f.name === '00-gl');
+
 let html = ['01-style-a.html', '02-style-b.html', '03-body.html', '05-app.html']
   .map(f => fs.readFileSync(src(f), 'utf8'))
+  .map((t, i) => i === 1 ? t + '\n' + asStyles(readFx(FX, '.css')) : t)
   .join('\n');
+for (const f of readFx(FX, '.html')) html = html.replace(`<!--FX:${f.name}-->`, () => f.text);
+html += '\n' + asScripts(readFx(FX, '.js'));
+html = siteUrl(html);
 
 // Map data injected as its own script before the app script
 const mapData = fs.readFileSync(src('04-mapdata.js'), 'utf8');
-html = html.replace('/*__MAPDATA__*/', mapData);
+html = html.replace('/*__MAPDATA__*/', () => mapData);
 
 // Operator feeds: profile.b64 is the broadcast portrait (feed A, shades on),
 // profile_alt.b64 is the frame that bleeds through on tracking slips and on
@@ -45,16 +74,21 @@ if (/__[A-Z]+__/.test(html)) {
   process.exit(1);
 }
 
-fs.writeFileSync(path.join(__dirname, 'fragment.html'), html);
+fs.writeFileSync(path.join(ROOT, 'fragment.html'), html);
 
 /* ---------- SIDE B: /drive/ (Night Drive) ---------- */
 /* Same law as the main tape: concatenate parts, inline fonts, zero external
    requests. Served by Pages at /drive/. */
 const driveSrc = p => path.join(__dirname, 'src', 'drive', p);
 if (fs.existsSync(driveSrc('01-style.html'))) {
-  let drive = ['01-style.html', '02-body.html', '03-app.html']
-    .map(f => fs.readFileSync(driveSrc(f), 'utf8'))
-    .join('\n');
+  // Side B gets the same GL core plus its own fx modules (src/drive/fx),
+  // loaded BEFORE the app: 03-app.html decides at ignition whether the 3D
+  // world or the 2D canvas renders.
+  const DFX = path.join(__dirname, 'src', 'drive', 'fx');
+  const driveParts = ['01-style.html', '02-body.html', '03-app.html']
+    .map(f => fs.readFileSync(driveSrc(f), 'utf8'));
+  let drive = siteUrl([driveParts[0], asStyles(readFx(DFX, '.css')), driveParts[1],
+    asScripts(GLCORE.concat(readFx(DFX, '.js'))), driveParts[2]].join('\n'));
   for (const [ph, file] of [
     ['__AUDIOWIDE__', 'fonts/audiowide.b64'],
     ['__VT323__', 'fonts/vt323.b64'],
@@ -81,12 +115,14 @@ if (fs.existsSync(driveSrc('01-style.html'))) {
 <meta property="og:type" content="website">
 <meta property="og:title" content="Night Drive — ACI Side B">
 <meta property="og:description" content="${DDESC}">
-<meta property="og:url" content="https://www.andrewcalebintl.com/drive/">
-<meta property="og:image" content="https://www.andrewcalebintl.com/og.png">
+<link rel="canonical" href="${SITE}drive/">
+<meta property="og:url" content="${SITE}drive/">
+<meta property="og:image" content="${SITE}og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
+${VT_OPT_IN}
 <script type="speculationrules">{"prerender":[{"urls":["../"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -94,7 +130,7 @@ ${driveBody}
 </body>
 </html>
 `;
-  const driveDir = path.join(__dirname, 'drive');
+  const driveDir = path.join(ROOT, 'drive');
   if (!fs.existsSync(driveDir)) fs.mkdirSync(driveDir);
   fs.writeFileSync(path.join(driveDir, 'index.html'), driveWrapped);
   console.log('built drive/index.html (' + (driveWrapped.length / 1024).toFixed(0) + 'KB)');
@@ -118,13 +154,15 @@ const wrapped = `<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Andrew Caleb International">
 <meta property="og:description" content="${DESC}">
-<meta property="og:url" content="https://www.andrewcalebintl.com/">
-<meta property="og:image" content="https://www.andrewcalebintl.com/og.png">
+<link rel="canonical" href="${SITE}">
+<meta property="og:url" content="${SITE}">
+<meta property="og:image" content="${SITE}og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
 <noscript><style>.boot{display:none}.fleet-wrap,.fleet-log,.fleet-actions{display:none}</style></noscript>
+${VT_OPT_IN}
 <script type="speculationrules">{"prerender":[{"urls":["drive/"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -132,5 +170,5 @@ ${bodyHtml}
 </body>
 </html>
 `;
-fs.writeFileSync(path.join(__dirname, 'index.html'), wrapped);
+fs.writeFileSync(path.join(ROOT, 'index.html'), wrapped);
 console.log('built index.html (' + (wrapped.length / 1024).toFixed(0) + 'KB) + fragment.html');

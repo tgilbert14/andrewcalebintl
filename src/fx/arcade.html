@@ -1,0 +1,109 @@
+<!-- ============ CH 09 : THE ARCADE ============ -->
+<!-- The markup below is the cabinet with its plug pulled: that is the honest
+     state for no-JS and no-WebGL. arcade.js adds .ar-live after the first good
+     frame, and only then do any controls exist for the visitor. -->
+<section class="channel" id="arcade" data-ch="CH 09" data-name="ARCADE" data-accent="#ff00ff">
+  <span class="ch-tab">CH 09 &middot; Arcade</span>
+  <h2 class="section-title">Seven Cities, One Quarter</h2>
+  <p class="section-kicker">You have the jet, the pouch and a list of people expecting you. Thread the rings, collect the handshakes, and decline to stop for customs.</p>
+
+  <div class="ar-cab" id="arCab">
+    <div class="ar-marquee" aria-hidden="true">
+      <span class="ar-mq-sun"></span>
+      <span class="ar-mq-grid"></span>
+      <span class="ar-mq-name"><i>Night</i><b>Courier</b></span>
+      <span class="ar-mq-l">Skywave<br>Amusements</span>
+      <span class="ar-mq-r">Go anywhere<br>Meet anyone</span>
+    </div>
+
+    <div class="ar-bezel">
+      <div class="ar-stage" id="arStage">
+        <canvas id="arCanvas" class="ar-canvas" tabindex="-1" role="img" aria-label="Night Courier, a 3D flying game. Steer with the arrow keys or WASD, Space to boost, P to pause."></canvas>
+        <div class="ar-glass" aria-hidden="true"></div>
+        <div class="ar-pops" id="arPops" aria-hidden="true"></div>
+
+        <div class="ar-hud" aria-hidden="true">
+          <div class="ar-h-score"><small>Score</small><b id="arScore">0000000</b><span>HI <i id="arHi">0000000</i></span></div>
+          <div class="ar-h-port"><small id="arPortN">Port 1/7</small><b id="arPort">New York</b><span class="ar-h-prog"><i id="arProg"></i></span></div>
+          <div class="ar-h-load"><small>Handshakes</small><b id="arHands">0</b><span class="ar-hulls" id="arHulls"><i></i><i></i><i></i></span></div>
+          <div class="ar-h-combo" id="arCombo"><b id="arMult">x1</b><small>Chain</small></div>
+          <div class="ar-h-boost"><small>Boost</small><span><i id="arBoost"></i></span></div>
+        </div>
+        <div class="ar-banner" id="arBanner" aria-hidden="true"><small></small><b></b><span></span></div>
+
+        <div class="ar-keys" role="group" aria-label="Cabinet controls">
+          <button type="button" id="arMute" aria-pressed="false" aria-label="Mute game sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path class="ar-snd" d="M15 9q3 3 0 6M17.5 6.5q5.5 5.5 0 11" fill="none" stroke="currentColor" stroke-width="2"/><path class="ar-mut" d="M15 9l6 6M21 9l-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+          <button type="button" id="arFull" aria-pressed="false" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+          <button type="button" id="arPause" class="ar-only-play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 5v14" stroke="currentColor" stroke-width="4"/></svg></button>
+        </div>
+        <button type="button" class="ar-boostbtn" id="arBoostBtn" aria-label="Boost">Boost</button>
+
+        <div class="ar-ov ar-ov-title">
+          <p class="ar-logo" aria-hidden="true"><i>Night</i><b>Courier</b></p>
+          <button type="button" class="ar-coin" id="arStart">Insert Coin</button>
+          <p class="ar-free">Free play. The house is paying.</p>
+        </div>
+
+        <div class="ar-ov ar-ov-pause" role="group" aria-label="Game paused">
+          <p class="ar-big">Holding Pattern</p>
+          <p class="ar-note" id="arPauseWhy">Paused. The jet will wait.</p>
+          <div class="ar-row">
+            <button type="button" class="btn btn-primary" id="arResume">Resume</button>
+            <button type="button" class="btn btn-ghost" id="arRestart">Restart</button>
+            <button type="button" class="btn btn-flip" id="arQuit">Walk away</button>
+          </div>
+        </div>
+
+        <div class="ar-ov ar-ov-over" role="group" aria-label="Game over">
+          <p class="ar-note">Final stamp</p>
+          <p class="ar-rank" id="arRank">Cleared Customs</p>
+          <dl class="ar-tally">
+            <div><dt>Score</dt><dd id="arFScore">0</dd></div>
+            <div><dt>Handshakes</dt><dd id="arFHands">0</dd></div>
+            <div><dt>Ports</dt><dd id="arFPorts">0</dd></div>
+            <div><dt>Best chain</dt><dd id="arFChain">0</dd></div>
+          </dl>
+          <form class="ar-init" id="arInit">
+            <p id="arInitL">Sign the logbook</p>
+            <div class="ar-slots" role="group" aria-labelledby="arInitL">
+              <div class="ar-slot"><button type="button" tabindex="-1" data-s="0" data-v="1" aria-label="First initial, next letter">&#9650;</button><span role="spinbutton" tabindex="0" aria-label="First initial" aria-valuemin="0" aria-valuemax="26" aria-valuenow="0" aria-valuetext="A">A</span><button type="button" tabindex="-1" data-s="0" data-v="-1" aria-label="First initial, previous letter">&#9660;</button></div>
+              <div class="ar-slot"><button type="button" tabindex="-1" data-s="1" data-v="1" aria-label="Second initial, next letter">&#9650;</button><span role="spinbutton" tabindex="0" aria-label="Second initial" aria-valuemin="0" aria-valuemax="26" aria-valuenow="0" aria-valuetext="A">A</span><button type="button" tabindex="-1" data-s="1" data-v="-1" aria-label="Second initial, previous letter">&#9660;</button></div>
+              <div class="ar-slot"><button type="button" tabindex="-1" data-s="2" data-v="1" aria-label="Third initial, next letter">&#9650;</button><span role="spinbutton" tabindex="0" aria-label="Third initial" aria-valuemin="0" aria-valuemax="26" aria-valuenow="0" aria-valuetext="A">A</span><button type="button" tabindex="-1" data-s="2" data-v="-1" aria-label="Third initial, previous letter">&#9660;</button></div>
+            </div>
+            <button type="submit" class="btn btn-deploy">Sign</button>
+          </form>
+          <div class="ar-row" id="arOverRow">
+            <button type="button" class="btn btn-primary" id="arAgain">Play again</button>
+            <button type="button" class="btn btn-ghost" id="arShare">Copy brag</button>
+          </div>
+          <p class="ar-note"><a href="#contact" id="arContact">Do this for real &#8594;</a></p>
+        </div>
+
+        <div class="ar-off">
+          <svg viewBox="0 0 220 90" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><path d="M0 62 C40 62 40 24 76 40 S104 62 122 48"/><rect x="122" y="34" width="26" height="26" rx="5" fill="#120230"/><path d="M148 41h13M148 53h13"/><rect x="184" y="24" width="32" height="46" rx="6"/><path d="M194 41v8M206 41v8"/></g></svg>
+          <p class="ar-big">Cabinet Unplugged</p>
+          <p class="ar-note" id="arOffWhy">Night Courier needs 3D graphics this browser is not offering. Everything else on the tape plays fine.</p>
+          <p class="ar-note"><a href="#contact">Skip the game, meet the operator &#8594;</a></p>
+        </div>
+        <div class="ar-warm" aria-hidden="true">Tube warming up</div>
+      </div>
+    </div>
+
+    <div class="ar-deck">
+      <div class="ar-ctl">
+        <div class="ar-stick" id="arStick" aria-hidden="true"><i></i></div>
+        <div class="ar-btns" aria-hidden="true"><i></i><i></i><i></i></div>
+        <ul class="ar-how">
+          <li><b>Steer</b> <span class="ar-k">Mouse, arrows or WASD</span><span class="ar-t">Drag anywhere on the screen</span></li>
+          <li><b>Boost</b> <span class="ar-k">Space or hold the mouse button</span><span class="ar-t">Boost button or a second finger</span></li>
+          <li><b>House rule</b> Cyan and gold pay. Red costs.</li>
+        </ul>
+      </div>
+      <div class="ar-board">
+        <h3>Logbook</h3>
+        <ol id="arBoard"></ol>
+      </div>
+    </div>
+  </div>
+  <p class="vh" id="arLive" role="status" aria-live="polite"></p>
+</section>
