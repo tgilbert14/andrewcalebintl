@@ -29,7 +29,7 @@
      keeps shut with display:none (the cabinet's overlays, a closed panel)
      stays shut. */
   #page, #page *, main, main * {
-    color: #000 !important; -webkit-text-fill-color: #000 !important;
+    color: #000 !important; -webkit-text-fill-color: #000 !important; -webkit-text-stroke: 0 !important;
     background: none !important; border-color: #9a9a9a !important; border-image: none !important;
     text-shadow: none !important; box-shadow: none !important;
     filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
@@ -38,8 +38,13 @@
     position: static !important; float: none !important; overflow: visible !important;
     height: auto !important; min-height: 0 !important; max-height: none !important; aspect-ratio: auto !important;
   }
-  /* Generated content on this site is frames, glows and tape furniture */
-  #page *::before, #page *::after, main *::before, main *::after { content: none !important; }
+  /* Generated content on this site is frames, glows and tape furniture. The
+     containers' own are named as well, and the page's: Side A hangs a fixed
+     scrim on #page for the HUD to sit on, and a fixed box is stamped on
+     every sheet. */
+  html::before, html::after, body::before, body::after,
+  #page::before, #page::after, #page *::before, #page *::after,
+  main::before, main::after, main *::before, main *::after { content: none !important; }
 
   /* One column, the width of the sheet, without a screen's worth of air
      around each section */

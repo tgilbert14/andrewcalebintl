@@ -26,19 +26,10 @@
 :root {
   --void: #120230;
   --night: #3a0f5e;
-  --dusk: #6a00a8;
-  --magenta-burn: #d4009f;
   --neon-pink: #ff00ff;
   --signal-cyan: #00f2ff;
-  --cyan-dim: #04d9ff;
   --chrome: #E9EDF5;
   --osd-amber: #ffcc00;
-  --orange: #ff6a00;
-  --violet: #b026ff;
-  --red-rec: #ff2b2b;
-  --sun-core: #fff6c9;
-  --sun-hi: #ffd91f;
-  --sun-lo: #ff2d78;
   --font-display: 'Audiowide', 'Arial Black', sans-serif;
   --font-osd: 'VT323', 'Courier New', monospace;
   --font-script: 'Yellowtail', 'Brush Script MT', cursive;
@@ -52,7 +43,6 @@
   --edge-r: max(18px, env(safe-area-inset-right, 0px));
   --safe-b: env(safe-area-inset-bottom, 0px);
   --ink: 8,1,26;
-  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -190,7 +180,7 @@ html.rm .fx-drift { opacity: 0 !important; }
 html:not(.js) #carLane, html:not(.js) .rail, html:not(.js) .dash,
 html:not(.js) .hud, html:not(.js) #world, html:not(.js) .fx-drift,
 html:not(.js) .fx-osdflash, html:not(.js) .rewind,
-html:not(.js) .btn-play, html:not(.js) .cue { display: none; }
+html:not(.js) .pk, html:not(.js) .cue { display: none; }
 
 /* ============================================================
    THE CAR (DOM layer above the flat canvas; the 3D set has its own).
@@ -263,8 +253,16 @@ html.rm .car-underglow { animation: none; opacity: .5; }
   letter-spacing: .1em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
   color: var(--osd-amber);
   text-shadow: 0 0 10px rgba(255,204,0,.45), 2px 2px 0 rgba(0,0,0,.85);
+  transition: color .18s ease;
 }
 .exits a:hover { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
+
+/* A faded strip must not take a press meant for what shows through it (the
+   end card's keys run under the tracklist on a phone on its side). The
+   strips themselves never take the pointer, only the links and keys in
+   them, and the state rules below switch those off with the fade. */
+.exits, .rail { pointer-events: none; }
+.exits a, .rail a { pointer-events: auto; }
 
 .hud, .exits, .dash, .rail { transition: opacity .45s ease; }
 html.rm .hud, html.rm .exits, html.rm .dash, html.rm .rail { transition: none; }
@@ -308,7 +306,7 @@ html.at-end .exits:has(:focus-visible), html.at-end .dash:has(:focus-visible), h
   font-family: var(--font-osd); font-size: 17px;
   letter-spacing: .08em; color: var(--osd-amber);
   text-transform: uppercase;
-  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 .dash .audio-btn:hover { border-color: var(--osd-amber); background: rgba(255,204,0,.12); }
 .dash .audio-btn:active { background: rgba(255,204,0,.24); }
@@ -416,7 +414,7 @@ html.js .scene {
   width: clamp(300px, 34vw, 520px);
   max-width: none;
   margin: 0; padding: 0;
-  transform: translate(var(--dx, 0px), var(--dy, 0px));
+  transform: translateY(var(--dy, 0px)); /* --dy: the card's rise and lift, written by choreo() */
   /* opacity only: visibility:hidden took five of six chapters out of the
      accessibility tree. Unseen cards stay readable, in order. */
   opacity: 0;
@@ -424,9 +422,8 @@ html.js .scene {
 }
 html.js .scene.on { pointer-events: auto; }
 /* COPY OVER A LIVE PICTURE: no plates. One soft pool of ink under the card,
-   wide enough to run off the frame's edges so it never reads as a box. The
-   .gl-drive forms out-rank the older pools in fx/world3d.css. */
-html.js .scene::before, html.js.gl-drive .scene::before {
+   wide enough to run off the frame's edges so it never reads as a box. */
+html.js .scene::before {
   content: ''; position: absolute; z-index: 0; opacity: 1;
   /* centred on the card, not under it: the read-out line at the top is the
      thinnest type on the card and sits over the brightest picture */
@@ -434,10 +431,6 @@ html.js .scene::before, html.js.gl-drive .scene::before {
   background: radial-gradient(closest-side, rgba(var(--ink),.8), rgba(var(--ink),.78) 50%, rgba(var(--ink),.52) 72%, rgba(var(--ink),.16) 90%, transparent);
   pointer-events: none;
 }
-html.js.gl-drive .scene::after,
-html.js.gl-drive .scene.scene-right::after,
-html.js.gl-drive .scene.center::after { content: none; }
-
 /* when and where: one line of read-out over the headline */
 .scene .meta {
   font-family: var(--font-osd); font-size: clamp(16px, 1.35vw, 20px); line-height: 1;
@@ -537,34 +530,45 @@ html.js .scene-intro { width: clamp(300px, 38vw, 580px); }
   font-size: clamp(1.05rem, 1.7vw, 1.45rem); letter-spacing: .06em; color: #fff;
   text-shadow: 1px 0 rgba(255,0,255,.7), -1px 0 rgba(0,242,255,.7), 0 2px 12px rgba(var(--ink),.9);
 }
-/* PRESS PLAY — the one amber key on the card: the deck runs the tape itself.
-   A lit face with a hard lower edge, like the transport keys on Side A. */
-.btn-play {
-  display: inline-flex; align-items: center; justify-content: center; gap: 14px;
-  margin-top: 26px; min-height: 58px; padding: 5px 36px 2px;
-  cursor: pointer; border: 0; white-space: nowrap;
-  font-family: var(--font-osd); font-size: clamp(24px, 2.1vw, 30px);
-  letter-spacing: .2em; text-transform: uppercase;
-  color: #1a0230; background: var(--osd-amber);
-  box-shadow: 0 5px 0 #8a5a00, 0 0 34px rgba(255,204,0,.4);
-  transition: box-shadow .18s ease, background-color .18s ease, transform .1s ease, opacity .4s ease;
+/* PRESS PLAY, the Play key of the tape and the one lit amber thing on the
+   card. src/shared/playkey.css draws the medallion and the lockup beside
+   it; here is only where it stands and how big it is. It sits under the
+   card's own lettering (z-index 0, where every other line has 1), so the
+   amber it throws lands on the road and never on the brief above it or the
+   line below. */
+.scene-intro .pk {
+  --pk-d: clamp(112px, 16vh, 148px); --pk-title-size: clamp(26px, 2.9vw, 42px);
+  z-index: 0; margin-top: 20px;
 }
-.btn-play:hover { background: #ffe066; box-shadow: 0 5px 0 #8a5a00, 0 0 52px rgba(255,204,0,.7); }
-.btn-play:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a5a00, 0 0 34px rgba(255,204,0,.4); }
-.btn-play:focus-visible { outline-color: #fff; outline-offset: 4px; }
-.btn-play .tri { font-size: .72em; transform: translateY(-.06em); }
+/* Nobody can see it (the card is dark, or the tape is running and the key
+   has gone): its loops stop where they are. keyState() in the app script
+   sets this; a keyboard still on the key keeps it turning. */
+.scene-intro .pk.rest:not(:focus-visible) { --pk-play: paused; }
+/* the quiet line under it: what the press does, and the other way to do it */
 .scene .cue {
-  font-family: var(--font-osd); font-size: clamp(16px, 1.3vw, 19px); line-height: 1.3;
-  letter-spacing: .14em; color: rgba(233,237,245,.92);
+  font-family: var(--font-osd); font-size: clamp(16px, 1.2vw, 18px); line-height: 1.3;
+  letter-spacing: .14em; color: rgba(255,255,255,.8);
   text-transform: uppercase;
   text-shadow: 2px 2px 0 rgba(0,0,0,.8), 0 0 12px rgba(var(--ink),.9);
-  margin-top: 16px; max-width: none;
+  margin-top: 12px; max-width: none;
   transition: opacity .4s ease;
 }
-/* pressed: the key has done its job and the card it sits on is still up for
-   a few seconds. It lets go at once (a keyboard that is still on it keeps it). */
-html.cruising .btn-play, html.cruising .scene .cue { opacity: 0; pointer-events: none; }
-html.cruising .btn-play:focus-visible { opacity: 1; }
+/* Pressed: the key is seen to go down, for a third of a second, and then it
+   and its line let go of the card, which is still up for a few seconds. The
+   key goes by ACI.playKey.gone(), which keeps it for a keyboard still on it. */
+html.cruising .scene .cue { opacity: 0; transition-delay: .34s; }
+
+/* ONE AMBER THING. While the Play key is on offer (html.pk-first, kept by
+   src/shared/playkey.js: the title card is up and the tape is not running)
+   the dash's keys and the two exits wait in white. Auto Drive is the same
+   action said twice, and the others can wait. They take their amber back
+   when the tape runs, or when the card has been left behind. */
+html.pk-first .dash .audio-btn { color: #fff; border-color: rgba(255,255,255,.3); }
+html.pk-first .dash .audio-btn:hover, html.pk-first .dash .audio-btn.on { border-color: #fff; background: rgba(255,255,255,.12); box-shadow: none; }
+html.pk-first .dash #fxBtn[aria-pressed="false"] { color: rgba(255,255,255,.7); border-color: rgba(255,255,255,.2); }
+html.pk-first .exits a { color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.85); }
+/* PLAY is printed under the track read-out, on the same left edge */
+html { --pk-stamp-left: var(--edge-l); }
 
 /* ---------- Scene 6, the payoff: lettering in the sky, last line on the
    road, and the sun and the car left alone between them ---------- */
@@ -573,7 +577,7 @@ html.js .scene.center, html.js .scene.center.on {
   pointer-events: none;
 }
 /* the sky darkens toward the top anyway: lean on that, not on a plate */
-html.js .scene.center::before, html.js.gl-drive .scene.center::before {
+html.js .scene.center::before {
   left: 0; right: 0; top: 0; bottom: auto; height: 46vh;
   background: linear-gradient(180deg, rgba(18,2,48,.66), rgba(18,2,48,.4) 52%, transparent);
 }
@@ -675,9 +679,10 @@ html.js .finale-foot::before {
 .endcard .strip span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .endcard .inner { padding: clamp(22px, 3.6vw, 38px) clamp(20px, 4.4vw, 44px) clamp(20px, 3vw, 30px); }
 .endcard .end-kicker {
-  font-family: var(--font-osd); font-size: clamp(16px, 1.4vw, 19px); letter-spacing: .26em;
+  font-family: var(--font-osd); font-size: clamp(16px, 1.4vw, 19px); letter-spacing: .26em; line-height: 1.3;
   color: var(--signal-cyan); text-transform: uppercase;
 }
+/* (its second line says what the company is, in the words Side A opens on) */
 .endcard h2 {
   font-family: var(--font-display);
   font-weight: 400;
@@ -698,7 +703,12 @@ html.js .finale-foot::before {
   font-family: var(--font-osd); font-size: 18px; letter-spacing: .06em; line-height: 1.3;
   color: rgba(233,237,245,.82); overflow-wrap: anywhere;
 }
-.endcard .end-mail a { color: var(--osd-amber); text-underline-offset: 4px; }
+/* a 44 px target on an 18 px line: the margin takes the padding back, so the
+   line and the card keep their height */
+.endcard .end-mail a {
+  display: inline-block; padding: 10px 0 14px; margin: -10px 0 -14px;
+  color: var(--osd-amber); text-underline-offset: 4px;
+}
 .endcard .end-mail a:hover { color: #fff; }
 .endcard .foot {
   display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap;
@@ -766,6 +776,8 @@ html.rm .fx-osdflash.on { animation: none; }
   .hud .tl { max-width: calc(100vw - 172px); overflow: hidden; text-overflow: ellipsis; }
   .exits a { padding: 2px 8px 0; letter-spacing: .06em; }
   .endcard .strip span:last-child { display: none; }
+  /* tracked tighter than the name above it: one line down to a 320 px phone */
+  .endcard .end-kicker span { font-size: clamp(13px, 4vw, 1em); letter-spacing: .1em; }
   .endcard .actions { gap: 12px 10px; }
   .endcard .btn-ghost { padding-left: 10px; padding-right: 10px; letter-spacing: .1em; font-size: 19px; }
 }
@@ -775,6 +787,7 @@ html.rm .fx-osdflash.on { animation: none; }
   .dash .cluster { gap: 5px; }
 }
 @media (max-width: 340px) {
+  .endcard .end-mail { font-size: 16px; letter-spacing: 0; } /* the address whole on one line, not broken inside ".com" */
   .dash .speed { display: none; }
   .hud .tl { letter-spacing: 0; } /* "TRK 03 · THE DEADLINE" beside two exits */
 }
@@ -789,7 +802,7 @@ html.rm .fx-osdflash.on { animation: none; }
     width: auto; max-width: 580px;
   }
   html.js .scene-intro { width: auto; }
-  html.js .scene::before, html.js.gl-drive .scene::before {
+  html.js .scene::before {
     left: -100vw; right: -100vw; top: -56px; bottom: -30vh;
     background: linear-gradient(180deg, transparent, rgba(var(--ink),.5) 56px, rgba(var(--ink),.7) 120px, rgba(var(--ink),.8));
   }
@@ -803,11 +816,12 @@ html.rm .fx-osdflash.on { animation: none; }
   .scene .eyebrow { font-size: clamp(12px, 3.5vw, 19px); letter-spacing: .22em; margin-bottom: 8px; }
   .scene .brief { margin-top: 6px; }
   .brief strong { font-size: clamp(1rem, 4.4vw, 1.45rem); }
-  .btn-play { margin-top: 16px; min-height: 54px; width: 100%; max-width: 420px; font-size: clamp(22px, 6vw, 30px); }
+  /* the lockup spans the card, just over the dash: the thumb's own ground */
+  .scene-intro .pk { --pk-d: 92px; --pk-title-size: clamp(22px, 6.9vw, 27px); --pk-gap: 14px; width: 100%; margin-top: 14px; }
   .scene .cue { margin-top: 12px; font-size: clamp(14px, 3.7vw, 19px); letter-spacing: .08em; }
 
   html.js .scene.center, html.js .scene.center.on { left: 0; right: 0; max-width: none; }
-  html.js .scene.center::before, html.js.gl-drive .scene.center::before {
+  html.js .scene.center::before {
     left: 0; right: 0; top: 0; bottom: auto; height: 34vh;
     background: linear-gradient(180deg, rgba(18,2,48,.7), rgba(18,2,48,.42) 58%, transparent);
   }
@@ -840,8 +854,9 @@ html.rm .fx-osdflash.on { animation: none; }
   .scene .meta { margin-bottom: 7px; }
   .scene .brief span, .scene .eyebrow { display: none; }
   .scene .script { font-size: clamp(1.6rem, 7.6vw, 3rem); }
-  .btn-play { margin-top: 12px; min-height: 48px; }
-  .scene .cue { margin-top: 10px; }
+  /* (72: in the flat world the car stands on the card's top edge, and every pixel of key lifts the card into it) */
+  .scene-intro .pk { --pk-d: 72px; --pk-title-size: clamp(20px, 6.6vw, 25px); margin-top: 10px; }
+  .scene .cue { margin-top: 8px; }
   /* the end card, whole, between the top of a small phone and its dash */
   .endcard { padding-top: 12px; padding-bottom: calc(var(--dash-h) + var(--safe-b) + 8px); }
   .endcard .inner { padding-top: 16px; padding-bottom: 14px; }
@@ -856,6 +871,14 @@ html.rm .fx-osdflash.on { animation: none; }
 }
 @media (max-aspect-ratio: 82/100) and (max-height: 580px) {
   html.js .scene:not(.scene-intro) .meta { display: none; }
+  /* the smallest phones: the key and its line stand no taller than the key
+     they replaced, or the card climbs into the flat world's car */
+  .scene-intro .pk { --pk-d: 56px; margin-top: 8px; }
+  .scene .cue { margin-top: 6px; }
+}
+/* the narrowest phones: the line under the Play key keeps to one line */
+@media (max-aspect-ratio: 82/100) and (max-width: 340px) {
+  .scene .cue { letter-spacing: .05em; }
 }
 
 /* Short landscape windows (a laptop with a dock, half a screen, a phone on
@@ -866,15 +889,15 @@ html.rm .fx-osdflash.on { animation: none; }
   .scene .h1 { font-size: clamp(1.9rem, min(8vw, 10.5vh), 5.4rem); }
   .scene .script { font-size: clamp(1.6rem, min(5.3vw, 7.4vh), 3.8rem); }
   .scene .brief { margin-top: 1.2vh; }
-  .btn-play { margin-top: 2.6vh; min-height: clamp(44px, 8vh, 58px); font-size: clamp(20px, 3.6vh, 28px); }
+  /* the key shrinks with the height like the rest (the key it replaced was half as tall) */
+  .scene-intro .pk { --pk-d: clamp(64px, 15vh, 112px); margin-top: 2.6vh; }
   .scene .cue { margin-top: 1.6vh; }
   .scene h2 { font-size: clamp(1.4rem, min(3.2vw, 6vh), 3.1rem); }
   .scene.center h2 { font-size: clamp(1.9rem, min(6.4vw, 11vh), 6.2rem); }
 }
 @media (min-aspect-ratio: 82/100) and (max-height: 480px) {
-  /* a phone on its side: a third of 800 px is too narrow for the cue line */
+  /* a phone on its side: a third of 800 px is too narrow for the title card (its cue line is set tighter below) */
   html.js .scene { bottom: calc(var(--dash-h) + var(--safe-b) + 10px); width: clamp(300px, 44vw, 420px); }
-  .scene .cue { letter-spacing: .08em; }
   .scene .signal { letter-spacing: .1em; }
   .scene .brief span { display: none; }
   html.js .scene .more, html.js .finale-foot p:not(.payoff) {
@@ -887,6 +910,33 @@ html.rm .fx-osdflash.on { animation: none; }
   html.js .scene.center h2 { top: 50px; }
   html.js .finale-foot { bottom: calc(var(--dash-h) + var(--safe-b) + 6px); }
   .endcard { padding-top: 56px; }
+}
+/* THE PLAY KEY on landscape windows that are short or narrow. These come
+   after the rules above so that they have the last word.
+   A narrow card: the line under the key keeps to one line. */
+@media (min-aspect-ratio: 82/100) and (max-width: 960px) {
+  .scene .cue { letter-spacing: .08em; }
+}
+/* The title card stands nearer the top bar: PLAY is printed close under
+   the track read-out, clear of the card's first line. */
+@media (min-aspect-ratio: 82/100) and (max-height: 800px) {
+  html { --pk-stamp-top: calc(40px + env(safe-area-inset-top, 0px)); }
+}
+/* A phone on its side has no room for the full medallion: the small one,
+   its title to match, and the line under it set tighter. */
+@media (min-aspect-ratio: 82/100) and (max-height: 520px) {
+  .scene-intro .pk { --pk-d: 64px; --pk-title-size: 24px; margin-top: 8px; }
+  .scene .cue { margin-top: 6px; font-size: 15px; letter-spacing: .04em; }
+}
+/* ...and no room under the read-out either: PLAY is printed beside it, on
+   the same line (the key is only ever pressed on TRK 01, a short name). */
+@media (min-aspect-ratio: 82/100) and (max-height: 400px) {
+  html { --pk-stamp-left: calc(var(--edge-l) + 168px); --pk-stamp-top: calc(5px + env(safe-area-inset-top, 0px)); }
+}
+/* the smallest of them: the card gives up its first line to stay under the top bar */
+@media (min-aspect-ratio: 82/100) and (max-height: 340px) {
+  .scene .eyebrow { display: none; }
+  .scene-intro .pk { --pk-d: 56px; }
 }
 
 /* Reduced motion: the drive survives as a slideshow.

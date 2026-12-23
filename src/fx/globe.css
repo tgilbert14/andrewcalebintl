@@ -39,12 +39,12 @@ html.gl-globe .fleet-frame {
    the transmission log lives off the same build. */
 html.gl-globe #fleetMap { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 html.gl-globe #fleetMap * { animation: none !important; pointer-events: none !important; }
-/* Capped to what is left of one screen under the section header, so a nav
-   stop lands on header and planet together. */
+/* The stage fills the frame, and the frame's height is the house's
+   (--fleet-h, beside .fleet-frame): the same for the planet as for the map,
+   so the page does not move when one replaces the other. */
 html.gl-globe .gb-stage {
   display: block; position: relative; width: 100%;
-  height: clamp(440px, calc(100vh - 290px), 740px);
-  height: clamp(440px, calc(100svh - 290px), 740px);
+  height: var(--fleet-h);
 }
 /* A blur filter over a live GL surface re-rasterises it every scroll tick. */
 @supports (animation-timeline: view()) {
@@ -141,7 +141,7 @@ html.rm .gb-card.hit .st { animation: none; }
 .gb-card .x:hover { color: #fff; }
 .gb-hint {
   position: absolute; left: 50%; bottom: 10px; translate: -50% 0; z-index: 3; pointer-events: none; white-space: nowrap;
-  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .12em; text-transform: uppercase; color: #ff9dff;
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .12em; text-transform: uppercase; color: var(--c-copy);
   text-shadow: 0 0 6px #120230, 0 0 10px rgba(255, 0, 255, .7); transition: opacity .6s;
 }
 .gb-hint.off { opacity: 0; }
@@ -160,7 +160,7 @@ html.rm .gb-card.hit .st { animation: none; }
   .gb-rail li { flex: none; scroll-snap-align: center; }
   .gb-rail button { min-height: 44px; white-space: nowrap; }
   .gb-rail button:hover { translate: 0 0; }
-  html.gl-globe .fleet-osd.bl, html.gl-globe .fleet-osd.br { bottom: 68px; }
+  html.gl-globe .fleet-osd.bl { bottom: 68px; }
   html.gl-globe .fleet-osd.tr { right: 118px; }
   .gb-zoom { bottom: auto; top: 10px; right: 10px; }
   .gb-card { top: auto; translate: none; right: 8px; left: 8px; bottom: 66px; width: auto; padding: 10px 12px; font-size: var(--fs-osd); }
@@ -176,12 +176,10 @@ html.rm .gb-card.hit .st { animation: none; }
   .gb-hint { bottom: 92px; font-size: var(--fs-osd); letter-spacing: .06em; }
   /* the card sits on this strip; two layers of text there is noise */
   .gb-stage.carded .gb-hint { visibility: hidden; }
-  html.gl-globe .fleet-frame:has(.gb-stage.carded) .fleet-osd:is(.bl, .br) { visibility: hidden; }
+  html.gl-globe .fleet-frame:has(.gb-stage.carded) .fleet-osd.bl { visibility: hidden; }
 }
 @media (max-width: 620px) {
   html.gl-globe .fleet-osd { font-size: var(--fs-osd-s); letter-spacing: .06em; }
-  html.gl-globe .fleet-osd.tl { display: none; }
-  html.gl-globe .fleet-osd.tr { right: auto; left: 14px; }
   .gb-lab.geo { font-size: var(--fs-osd-s); letter-spacing: .18em; }
 }
 html.rm .gb-card { animation: none; }

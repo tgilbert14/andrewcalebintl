@@ -5,9 +5,10 @@
 .dk-stage {
   position: relative; width: 100vw; margin-left: calc(50% - 50vw); margin-top: -18px;
   /* what is left of one screen under the header, less the first row of the
-     panel: a nav stop lands on the set and its transport together */
-  height: clamp(400px, calc(100vh - 380px), 800px);
-  height: clamp(400px, calc(100svh - 380px), 800px); overflow: hidden;
+     panel and the HUD's keys under it: a nav stop lands on the set, its
+     transport and the tuning dial together */
+  height: clamp(364px, calc(100vh - 410px), 800px);
+  height: clamp(364px, calc(100svh - 410px), 800px); overflow: hidden;
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 13%, #000 88%, transparent);
   mask-image: linear-gradient(180deg, transparent, #000 13%, #000 88%, transparent);
 }
@@ -114,7 +115,7 @@ html:not(.js) .dk-panel { display: none; }
   box-shadow: inset 0 3px 14px rgba(0,0,0,.65), 0 0 18px rgba(0,242,255,.14);
 }
 .dk-marks { position: absolute; inset: 7px 16px auto; height: 20px; }
-.dk-marks i { position: absolute; translate: -50% 0; font: normal var(--fs-osd-l)/1 var(--font-osd); color: #ffdf7d; text-shadow: 0 0 8px rgba(255,204,0,.6); }
+.dk-marks i { position: absolute; translate: -50% 0; font: normal var(--fs-osd-l)/1 var(--font-osd); color: var(--c-info); text-shadow: 0 0 8px rgba(0,242,255,.5); }
 .dk-marks i::after { content: ''; position: absolute; left: 50%; top: 19px; border: 4px solid transparent; border-top-color: currentColor; translate: -50% 0; }
 /* the native slider stays on top at full size: it is the needle */
 .dk-band input {

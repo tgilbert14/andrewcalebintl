@@ -11,14 +11,23 @@
     <span class="play" aria-hidden="true">Play</span>
     <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
     <span class="sub">SP &middot; Stereo Hi-Fi</span>
-    <span class="bt-press" aria-hidden="true"><i></i>Press Play</span>
+    <span class="bt-press" aria-hidden="true">Press Play</span>
     <span class="sub" id="bootStatus">Tracking...</span>
     <span class="track" aria-hidden="true"></span>
   </div>
   <div class="bt-foot">
+    <!-- The sound door is the Play key (src/shared/playkey.js dresses it as
+         the medallion). The line under its title and the spoken name carry
+         the intro's length: the show (src/fx/boot.js) writes the number from
+         the score that will play, and this 7 is the room's cut, rounded. The
+         silent door is a line of lettering, and beside it the countdown the
+         show writes over the last five seconds of the wait. -->
     <span class="bt-doors">
-      <button type="button" class="bt-door bt-go" id="bootPlay"><i aria-hidden="true"></i><span id="bootPlayText">Play with sound</span></button>
-      <button type="button" class="bt-door" id="bootQuiet">Play silent</button>
+      <button type="button" class="pk pk--stack" id="bootPlay" data-pk="count floor nostamp" aria-label="Play with sound: a 7 second intro film with music, then the radio stays on"><span class="pk-text"><span class="pk-title" id="bootPlayText">Play with sound</span><span class="pk-line">7&nbsp;second&nbsp;intro&nbsp;<span class="pk-dot">&middot;</span> radio&nbsp;stays&nbsp;on</span></span></button>
+      <span class="bt-alt">
+        <button type="button" class="bt-quiet" id="bootQuiet">Or play silent</button>
+        <span class="bt-count" id="bootCount" aria-hidden="true"></span>
+      </span>
     </span>
     <span class="bt-note" id="bootNote" role="status"></span>
   </div>
@@ -26,8 +35,9 @@
 </div>
 <script>
 /* Repeat visits (this tab's session, or this device within a week) skip the
-   boot curtain immediately, before the ~380KB document (map data included)
-   finishes parsing. The house script makes the same test and removes it.
+   boot curtain immediately, before the rest of the document (over a megabyte
+   with the map data and the 3D modules; build.js holds the budget) finishes
+   parsing. The house script makes the same test and removes it.
    style.display, not [hidden]: the author-level display:flex would win over
    the hidden attr. */
 (function () {
@@ -60,7 +70,6 @@ document.documentElement.classList.add('js');
      out (CSS scroll timelines; hidden entirely where unsupported) -->
 <div class="fx-nightfall" aria-hidden="true"></div>
 <div class="fx-nightstars" aria-hidden="true"></div>
-<div class="fx-moon" aria-hidden="true"></div>
 <div class="fx-scanlines" aria-hidden="true"></div>
 <div class="fx-vignette" aria-hidden="true"></div>
 <canvas class="fx-static" id="staticfx" width="160" height="90" aria-hidden="true"></canvas>
@@ -92,6 +101,15 @@ document.documentElement.classList.add('js');
   <div class="tr osd" aria-hidden="true"><span id="recWrap"><span class="recdot"></span>REC</span></div>
   <div class="bl osd np" id="npTicker" hidden><span class="np-inner" id="npText"></span></div>
   <div class="br osd">
+    <!-- The Play key that follows the visitor down the page (src/fx/show.js
+         docks it: html.sw-dock, only once the hero's key is out of view,
+         and never after the tape has been played). A press on it presses
+         the hero's key. Wide screens: it stands where the CH readout does,
+         top left, and the readout steps aside. Narrower: a round key at
+         the head of this row, named once by a tag. It lives in this row so
+         that it leaves with the row, and it comes first so a keyboard
+         reaches it first. -->
+    <button type="button" id="playMini" class="pk pk--mini" data-pk-for="heroPlay" data-pk-tag="(max-width: 1279px)" data-pk-title="Play the tape" data-pk-line="80 sec &middot; sound on" aria-label="Play the whole tape: an 80 second hands-free tour, sound on">Play the tape</button>
     <button class="audio-btn" id="fxBtn" aria-pressed="false" aria-label="Toggle visual effects">FX [On]</button>
     <!-- the Remote sits between the two switches: FX off takes the motion away, and should not be one slip from the radio -->
     <button class="audio-btn" id="remoteBtn" popovertarget="remote" aria-label="Open remote control">Remote</button>
@@ -107,7 +125,7 @@ document.documentElement.classList.add('js');
   <div class="rc-brand" aria-hidden="true"><span>ACI</span> RC-86 <span class="rc-ir"></span></div>
   <div class="rc-chans">
     <a class="rc-key" href="#top" data-ch="CH 01" data-name="SIGNAL"><b>1</b><i>Signal</i></a>
-    <a class="rc-key" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER"><b>2</b><i>Fleet</i></a>
+    <a class="rc-key" href="#fleet" data-ch="CH 02" data-name="FLEET SIMULATION"><b>2</b><i>Fleet</i></a>
     <a class="rc-key" href="#ethos" data-ch="CH 03" data-name="THE WORK"><b>3</b><i>Services</i></a>
     <a class="rc-key" href="#channels" data-ch="CH 04" data-name="VENTURES"><b>4</b><i>Ventures</i></a>
     <a class="rc-key" href="#operator" data-ch="CH 05" data-name="THE OPERATOR"><b>5</b><i>Operator</i></a>
@@ -123,7 +141,10 @@ document.documentElement.classList.add('js');
     <button type="button" class="rc-key rc-js" id="rcFm" aria-pressed="false" aria-label="Toggle radio"><b>FM</b><i>99.9</i></button>
     <button type="button" class="rc-key rc-js" id="rcShare" aria-label="Share current channel"><b>&#8599;</b><i>Share</i></button>
   </div>
-  <button type="button" class="rc-key rc-show sw-go" aria-label="Play the whole tape: a hands-free tour of both sides, with sound. Key P."><b>&#9654; Play the Whole Tape</b><i>Hands free &middot; or press P</i></button>
+  <!-- the handset's copy of the Play key: the same amber dome at its head
+       (src/shared/playkey.css), and its press gets the same answer on the
+       picture (data-pk-echo) -->
+  <button type="button" class="rc-key rc-show sw-go" data-pk-echo aria-label="Play the whole tape: a hands-free tour of both sides, with sound. Key P."><span class="pk-dome" aria-hidden="true"></span><b>Play the Whole Tape</b><i>Sound on<span class="rc-hf"> &middot; hands free</span><span class="rc-kb"> &middot; or press P</span></i></button>
   <div class="rc-codes">
     <span class="rc-codes-t">Codes</span>
     <span>&#8593;&#8593;&#8595;&#8595;&#8592;&#8594;&#8592;&#8594;BA &mdash; the car</span>
@@ -139,7 +160,7 @@ document.documentElement.classList.add('js');
      phone (.navcta), so the ask is on screen from the first frame. -->
 <nav class="tapenav" aria-label="Sections">
   <a href="#top" data-ch="CH 01" data-name="SIGNAL" class="active sidea" aria-current="location">Side A <span aria-hidden="true">&#9679;</span></a>
-  <a href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER">Fleet</a>
+  <a href="#fleet" data-ch="CH 02" data-name="FLEET SIMULATION">Fleet</a>
   <a href="#ethos" data-ch="CH 03" data-name="THE WORK">Services</a>
   <a href="#channels" data-ch="CH 04" data-name="VENTURES">Ventures</a>
   <a href="#operator" data-ch="CH 05" data-name="THE OPERATOR">Operator</a>
@@ -198,20 +219,34 @@ document.documentElement.classList.add('js');
     </h1>
     <p class="hero-script" aria-hidden="true">International</p>
     <p class="hero-tagline">Go Anywhere, Meet Anyone</p>
+    <!-- THE PLAY KEY (src/shared/playkey.js dresses it, src/fx/show.js runs
+         it). One press and the site performs itself, so it stands alone at
+         the vanishing point, first thing after the name; everything under
+         it is quiet. The tour turns the radio on, and the key says so
+         before the press: in its line and in its spoken name. The number
+         is the show's own running time: show.js writes it from the cue
+         sheet, and the markup carries the same figure for the moment
+         before. Without script the key is not shown and Pick a Place
+         stands in; with motion off it stays, still, and plays the radio
+         (show.js changes its words and its name). -->
+    <div class="hero-play">
+      <button type="button" id="heroPlay" class="pk pk--stack sw-go" data-pk-title="Play the whole tape" data-pk-line="80 seconds &middot; sound on &middot; hands free" aria-label="Play the whole tape: an 80 second hands-free tour of both sides, sound on">Play the whole tape</button>
+    </div>
     <p class="hero-sub">Markets, partners, properties, people: we find what you're looking for before the rest of the world knows it's available.</p>
+    <!-- One quiet row. Make Contact is the same key in white outline until
+         the tape has been played (html.sw-played gives it its amber back);
+         the bar's Contact key and the tour's last card carry the ask
+         meanwhile. Pick a Place only shows where the tour cannot run. -->
     <div class="hero-ctas">
       <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
-      <!-- SHOWTIME (src/fx/show.js). Hidden without script and with FX off;
-           the fleet link stands in for it there. -->
-      <button type="button" class="btn btn-show sw-go"><span class="sw-tri" aria-hidden="true"></span>Play the Whole Tape</button>
-      <a class="btn btn-ghost sw-else" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER">Track the Fleet</a>
+      <a class="hero-side sw-else" href="#fleet" data-ch="CH 02" data-name="FLEET SIMULATION">Pick a Place <span aria-hidden="true">&#9656;</span></a>
+      <a class="hero-side hero-down" href="#ethos" data-ch="CH 03" data-name="THE WORK">What we do <span aria-hidden="true">&#9662;</span></a>
     </div>
-    <p class="hero-side"><a href="#ethos" data-ch="CH 03" data-name="THE WORK">What we do <span aria-hidden="true">&#9662;</span></a></p>
   </div>
 </header>
 
-<!-- ============ CH 02 : OPERATIONS FLEET TRACKER ============ -->
-<section class="channel" id="fleet" data-ch="CH 02" data-name="FLEET TRACKER" data-accent="#00f2ff">
+<!-- ============ CH 02 : FLEET SIMULATION ============ -->
+<section class="channel" id="fleet" data-ch="CH 02" data-name="FLEET SIMULATION" data-accent="#00f2ff">
   <!-- The traffic on this map is theatre, and says so (tab, frame label, hub
        cards). The offer under it is real, so the copy is the offer. -->
   <span class="ch-tab">CH 02 &middot; Fleet Simulation</span>
@@ -377,7 +412,7 @@ document.documentElement.classList.add('js');
   <h2 class="section-title">The Man on the Ground</h2>
   <div class="operator-grid">
     <div class="feed" id="opFeed" role="group" aria-label="Portrait feed">
-      <span class="osd-top osd" id="feedOsd">&#9612;&#9612; Pause</span>
+      <span class="osd-top osd" id="feedOsd"><span aria-hidden="true">&#9612;&#9612;</span> Pause</span>
       <svg class="silhouette" viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true">
         <circle cx="100" cy="78" r="46"/>
         <path d="M100 130 C56 130 24 162 16 214 L16 250 L184 250 L184 214 C176 162 144 130 100 130 Z"/>
@@ -406,7 +441,7 @@ document.documentElement.classList.add('js');
            a LinkedIn or other public profile). Until then this slot ships
            empty: nothing about the company is invented on this page. -->
       <div class="freeze">
-        <span class="pausebar">&#9612;&#9612; Freeze Frame</span>
+        <span class="pausebar"><span aria-hidden="true">&#9612;&#9612;</span> Freeze Frame</span>
         <q>Everything is reachable. Most people just stop dialing.</q>
       </div>
       <p class="dossier-cta"><a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a></p>
@@ -515,7 +550,7 @@ document.documentElement.classList.add('js');
 <section class="channel" id="text" data-ch="CH 07" data-name="ACI TEXT" data-accent="#33ff33">
   <span class="ch-tab">CH 07 &middot; ACI Text</span>
   <h2 class="section-title">The Company Pages</h2>
-  <p class="section-kicker">Who we are and how to engage us, broadcast the 1986 way.<span class="jsonly"> Dial a page number on the keypad or ride the colour keys. Click the set and your keyboard dials too.</span></p>
+  <p class="section-kicker">Who we are and how to engage us, broadcast the 1986 way.<span class="jsonly"> Dial a page number on the keypad or ride the colour keys.<span id="ttKbdTip"> Click the set and your keyboard dials too.</span></span></p>
   <div class="tt-set">
     <!-- Focusable so the digit keys have somewhere to belong: they dial only
          while focus is inside the set, never from anywhere else on the page. -->
@@ -639,7 +674,7 @@ document.documentElement.classList.add('js');
         THE DAY'S REF NUMBER AND ANSWERED.
         NO EXCEPTIONS.</p>
         <p class="tt-sep" aria-hidden="true"></p>
-        <p class="tt-ix"><a href="#contact" data-ch="CH 06" data-name="TRANSMISSION">GO TO THE TRAFFIC DESK &#9654;</a></p>
+        <p class="tt-ix"><a href="#contact" data-ch="CH 06" data-name="TRANSMISSION">GO TO THE TRAFFIC DESK <span aria-hidden="true">&#9654;</span></a></p>
       </article>
 
       <article class="tt-page" id="tt-888" data-page="888" data-pname="Cipher Desk">
@@ -698,8 +733,8 @@ document.documentElement.classList.add('js');
     <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
     <a class="email" href="mailto:contactandrewcalebintl@gmail.com">contactandrewcalebintl@gmail.com</a>
   </div>
-  <a class="rewind flip" href="drive/">&#9654; Flip Tape &middot; Side B</a>
-  <button class="rewind" id="rewBtn">&#9664;&#9664; Rew &middot; Back to Top</button>
+  <a class="rewind flip" href="drive/"><span aria-hidden="true">&#9654;&nbsp;</span>Flip Tape &middot; Side B</a>
+  <button class="rewind" id="rewBtn"><span aria-hidden="true">&#9664;&#9664;&nbsp;</span>Rew &middot; Back to Top</button>
   <p class="signoff">Be Kind, Rewind.</p>
   <p class="legal">&copy; 2026 Andrew Caleb International. All rights reserved. Operates worldwide.</p>
   <p class="cheat">Cheat Code // <b>&#8593; &#8593; &#8595; &#8595; &#8592; &#8594; &#8592; &#8594; B A</b> // No keyboard? Tap REC three times. You did not hear it from us.</p>

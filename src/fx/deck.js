@@ -144,7 +144,7 @@
 
   /* ---------- the physics: one step, whoever is drawing ---------- */
   function step(dt, still) {
-    var A = ACI.audio(), n = performance.now() / 1000, i, k = function (r) { return still ? 1 : 1 - Math.exp(-dt * r); };
+    var A = ACI.audio(), i, k = function (r) { return still ? 1 : 1 - Math.exp(-dt * r); };
     S.t = still ? 3.2 : S.t + dt;
     S.power += ((S.on ? 1 : 0) - S.power) * k(5);
     S.dial += (S.dialTo - S.dial) * k(S.hold ? 22 : 6);
@@ -731,7 +731,6 @@
       face(2, L.dial, ZF - 0.04, tx.dial, [(S.dial - LO) / (HI - LO), 0, 0, 0]);
     }
 
-    var lastRow = 0;
     function draw(dt, still) {
       if (gone() || !L) return;
       gov.fit(cv, W, H); gov.tick(dt * 1000);
@@ -769,7 +768,11 @@
       post.begin(w, h);
       gl.clearColor(0.05, 0.005, 0.12, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      var p = S.power, idle = 0.5 + 0.5 * Math.sin(S.t * 3.2);
+      /* Standby is the set most visitors meet first, so it is plugged in: lamps
+         and neon at a little under half, and Play is still a clear step up.
+         What says "playing" (reels, cones, needles, the beat) runs on S.power
+         and the music itself, and stays still until Play. */
+      var p = 0.45 + 0.55 * S.power, idle = 0.5 + 0.5 * Math.sin(S.t * 3.2);
       var rig = [0.80 + 0.10 * p, 0.62 + 0.30 * p + 0.22 * S.beat, 0.58 + 0.30 * p + 0.16 * S.beat, 0.95];
       var ga = [0.26 + p * (0.80 + S.cone * 1.5), 0.26 + p * (0.80 + S.cone * 1.5), p * 1.25 + (1 - p) * (0.45 + 1.0 * idle), p];
       var gb = [0.30 + 0.7 * p, 0.9 + 0.3 * p, 1, 0.5 + 1.6 * (p > 0.5 ? 1 : idle)];

@@ -1,9 +1,11 @@
 /* ============================================================
    THE COLD OPEN. The curtain (#boot) is a picture with four things on it:
-   who this is (top left), the two doors (bottom: with sound, silent) and
-   Skip (top right). States arrive as classes from src/fx/boot.js:
+   who this is (top left), the two doors (bottom centre: the Play key for
+   sound, and under it a line for silent) and Skip (top right). States
+   arrive as classes from src/fx/boot.js:
      bt-ask    the doors are on offer  bt-stand  the picture is waiting
      bt-cue    a door was chosen, the tape is being cued
+     bt-seen   the Play key was pressed and is kept up while that is seen
      bt-roll   film running            bt-mute   running silent
      bt-play   tape is playing         bt-hush   captions leaving
      bt-end    arrived                 bt-cut    skipped
@@ -11,8 +13,8 @@
    html.gl-boot = a finished 3D frame is up; html.bt-on = the page behind
    keeps its lettering back until the camera gets there (html.bt-land, or
    html.bt-fast.bt-land after a skip: they asked for the page, not a reveal).
-   Colour: amber is what you can press, cyan is what you are told, white is
-   the name.
+   Colour: amber is the Play key and nothing else, cyan is what you are
+   told, white is the name and the two quiet controls.
    ============================================================ */
 .boot { touch-action: none; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .bt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
@@ -22,8 +24,13 @@ html.gl-boot .boot { background: transparent; }
 .bt-stage {
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  /* the blue screen's legend is centred in what the name (above) and the
+     doors (--bt-lock, below) leave of the picture; in the room nothing is
+     laid out in here */
+  box-sizing: border-box; padding: calc(5vh + 66px) 0 var(--bt-lock);
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
+.bt-stage > .label, .bt-stage > .sub { line-height: 1.2; }
 
 /* who this is: the first words on the site, set where the page's own PLAY
    readout will stand, and gone by the time that lights up */
@@ -42,15 +49,13 @@ html.gl-boot .boot { background: transparent; }
 .bt-id i { display: none; } /* the separator is for readers without the layout */
 .bt-play .bt-id, .bt-hush .bt-id, .bt-cut .bt-id { opacity: 0; }
 
-/* the invitation, on the blue screen (in the room it is on the television) */
+/* The invitation, on the blue screen (in the room it is on the television).
+   Words only: the Play key under it holds the one play triangle. Sized by
+   the height as well as the width, so it clears the name on a short screen. */
 .bt-press {
-  display: none; align-items: center; margin: 26px 0 10px;
-  font-size: clamp(46px, 9vw, 92px); line-height: 1; letter-spacing: .06em;
+  display: none; align-items: center; margin: clamp(4px, 3vh, 26px) 0 clamp(2px, 1.2vh, 10px);
+  font-size: clamp(40px, min(9vw, 12vh), 92px); line-height: 1; letter-spacing: .06em;
   text-shadow: -3px 0 rgba(255,0,255,.75), 3px 0 rgba(0,242,255,.75), 0 0 34px rgba(255,255,255,.35);
-}
-.bt-press i {
-  width: 0; height: 0; margin-right: .34em;
-  border-left: .56em solid currentColor; border-top: .35em solid transparent; border-bottom: .35em solid transparent;
 }
 .bt-stand .bt-press { display: flex; animation: btbreath 2.4s ease-in-out infinite; }
 /* pressed: it leaves, its place does not, or the title would jump */
@@ -58,49 +63,82 @@ html.gl-boot .boot { background: transparent; }
 @keyframes btbreath { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
 
 /* the doors, and under them one line of what is going on */
+/* --bt-d is the Play key's diameter. It is set on the curtain because two
+   things are sized by it: the key (.boot .pk) and --bt-lock, the height the
+   doors take from the foot of the picture, which the blue screen's legend
+   keeps clear of (.bt-stage). */
+.boot { --bt-d: clamp(124px, 18vh, 164px); --bt-lock: calc(var(--bt-d) + 160px); }
 .bt-foot {
   position: absolute; z-index: 2; pointer-events: none;
-  left: max(5vw, env(safe-area-inset-left, 0px)); right: max(5vw, env(safe-area-inset-right, 0px)); bottom: calc(4.5vh + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  left: max(5vw, env(safe-area-inset-left, 0px)); right: max(5vw, env(safe-area-inset-right, 0px)); bottom: calc(max(10px, 1.6vh) + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
   transition: opacity .5s ease; text-shadow: 2px 2px 0 rgba(0,0,0,.9);
 }
-.bt-doors { display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 14px; }
-.bt-ask .bt-doors, .bt-mute .bt-doors { display: flex; }
-.bt-door {
-  pointer-events: auto; display: inline-flex; align-items: center; justify-content: center;
-  min-height: 50px; padding: 9px 24px 7px; border: 1px solid rgba(255,204,0,.6); background: rgba(11,0,26,.66);
-  font-family: var(--font-osd); font-size: clamp(21px, 1.9vw, 25px); line-height: 1; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--osd-amber); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: background .18s ease, color .18s ease, box-shadow .18s ease, border-color .18s ease;
+/* The house lights go down under the key. The room's floor is wet and
+   throws the television back; while the doors are on offer it is taken
+   toward black from the bottom up, so the key is the one lit thing in the
+   lower half of the picture. It comes back the moment a door is chosen.
+   One gradient, painted once; only its opacity moves. The blue screen has
+   no floor and gets no shade. */
+.bt-foot::before {
+  content: ''; position: absolute; z-index: -1; left: -50vw; right: -50vw; bottom: -6vh; height: 50vh; pointer-events: none;
+  background: linear-gradient(0deg, #04000e 0, #04000e 20%, rgba(4,0,14,.9) 44%, rgba(4,0,14,.5) 70%, rgba(4,0,14,0));
+  opacity: 0; transition: opacity .35s ease;
 }
-.bt-door i { width: 0; height: 0; margin-right: .5em; border-left: .56em solid currentColor; border-top: .36em solid transparent; border-bottom: .36em solid transparent; }
-.bt-door:hover { border-color: var(--osd-amber); box-shadow: 0 0 22px rgba(255,204,0,.4); }
-.bt-door:focus-visible, .bt-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-/* the one loud thing on the curtain */
-.bt-go { min-width: min(300px, 78vw); color: var(--void); background: var(--osd-amber); border-color: var(--osd-amber); text-shadow: none; box-shadow: 0 0 30px rgba(255,204,0,.45); }
-.bt-ask .bt-go { animation: btglow 2.4s ease-in-out infinite; }
-.bt-go:hover { background: #ffe066; box-shadow: 0 0 40px rgba(255,204,0,.7); }
-@keyframes btglow { 0%, 100% { box-shadow: 0 0 18px rgba(255,204,0,.3); } 50% { box-shadow: 0 0 40px rgba(255,204,0,.65); } }
-/* running silent: the film has the screen, the offer of sound stays, smaller */
-.bt-mute #bootQuiet { display: none; }
-.bt-mute .bt-go { min-width: 0; min-height: 44px; padding: 7px 18px 5px; font-size: 20px; color: var(--osd-amber); background: rgba(11,0,26,.66); box-shadow: none; text-shadow: 2px 2px 0 rgba(0,0,0,.9); }
-.bt-mute .bt-go:hover { background: rgba(255,204,0,.14); }
-.bt-mute .bt-go i { display: none; } /* it is not a Play key any more */
-.bt-note { min-height: 1.1em; font-size: 19px; letter-spacing: .2em; color: var(--signal-cyan); opacity: .9; }
+html.gl-boot .bt-ask .bt-foot::before { opacity: 1; }
+.bt-doors { display: none; flex-direction: column; align-items: center; gap: 6px; }
+.bt-ask .bt-doors, .bt-seen .bt-doors, .bt-mute .bt-doors { display: flex; }
+/* The sound door is the Play key (src/shared/playkey.css): the medallion on
+   the television's axis, "Play with sound" under it and one line of what
+   that starts. Its light on the floor is for the room, at full size. */
+.boot .pk { --pk-d: var(--bt-d); pointer-events: auto; }
+.boot .pk-floor { display: none; }
+html.gl-boot .boot .pk--stack .pk-floor { display: block; }
+/* Chosen: the house takes the doors down on that frame, and the key is kept
+   a moment longer (bt-seen) so its press is seen to land: down for a third
+   of a second, then it fades (.pk-gone), with the keyboard on it or not.
+   The other door goes at once, but its place is kept, or the key would
+   drop as it is pressed. */
+.boot .pk-gone:focus-visible { opacity: 0; }
+/* the other door: a line, not a box. White, underlined, 44 px of target.
+   Above the key's pool of light, which would tint it otherwise. */
+.bt-alt { position: relative; z-index: 2; display: none; flex-direction: column; align-items: center; pointer-events: none; }
+.bt-ask .bt-alt { display: flex; }
+.bt-seen .pk--stack + .bt-alt { display: flex; visibility: hidden; }
+.bt-quiet {
+  pointer-events: auto; min-height: 44px; margin: 0; padding: 4px 14px 0; border: 0; border-radius: 0; background: none;
+  font: 400 clamp(18px, 1.5vw, 20px)/1 var(--font-osd); letter-spacing: .16em; text-transform: uppercase;
+  color: rgba(255,255,255,.82); text-shadow: 2px 2px 0 rgba(0,0,0,.9);
+  text-decoration: underline; text-decoration-color: rgba(255,255,255,.4); text-underline-offset: 5px; text-decoration-thickness: 1px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color .18s ease, text-decoration-color .18s ease;
+}
+.bt-quiet:hover { color: #fff; text-decoration-color: #fff; }
+.bt-quiet:active { color: #fff; opacity: .7; }
+.bt-quiet:focus-visible, .bt-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* What happens if nobody chooses, in the tape counter's face, for the last
+   five seconds of the wait (boot.js). It holds its line before it has
+   anything to say, so nothing moves when it does. */
+.bt-count {
+  min-height: 1em; margin-top: -4px; font: 400 clamp(18px, 1.5vw, 20px)/1 var(--font-osd); letter-spacing: .16em;
+  color: var(--signal-cyan); font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 rgba(0,0,0,.9);
+}
+/* Running silent, the key is the small one (.pk--compact, 64 px, "Turn
+   sound on"), bottom centre for as long as there is a film to put sound to. */
+.bt-note { position: relative; z-index: 2; min-height: 1.1em; font-size: 19px; letter-spacing: .2em; color: var(--signal-cyan); opacity: .9; }
 .bt-note:empty { display: none; }
-.bt-cue .bt-note { animation: btbreath 1.6s ease-in-out infinite; }
+.bt-cue .bt-note { animation: btbreath 2.4s ease-in-out infinite; }
 .bt-hush .bt-foot, .bt-hush .bt-skip, .bt-cut .bt-foot, .bt-cut .bt-skip { opacity: 0; }
 
-/* Skip is a word, not a box: it must never compete with the doors */
+/* Skip is a word, not a box, and it is white: it must never compete with the key */
 .bt-skip {
   position: absolute; z-index: 3; right: max(14px, env(safe-area-inset-right, 0px)); top: calc(5vh - 12px + env(safe-area-inset-top, 0px));
   min-width: 92px; min-height: 44px; padding: 8px 12px 6px; border: 0; background: none;
   font-family: var(--font-osd); font-size: 20px; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--osd-amber); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  text-shadow: 2px 2px 0 rgba(0,0,0,.9); transition: opacity .4s ease, text-shadow .18s ease;
+  color: rgba(255,255,255,.78); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.9); transition: opacity .4s ease, color .18s ease, text-shadow .18s ease;
 }
 .bt-skip b { font-weight: 400; font-size: .72em; letter-spacing: 0; margin-left: .3em; vertical-align: .1em; }
-.bt-skip:hover { text-shadow: 0 0 16px rgba(255,204,0,.8), 2px 2px 0 rgba(0,0,0,.9); }
+.bt-skip:hover { color: #fff; text-shadow: 0 0 14px rgba(255,255,255,.6), 2px 2px 0 rgba(0,0,0,.9); }
 
 /* PLAY, top left, exactly where the page's own readout will be */
 .boot .play { opacity: 0; animation: none; transition: opacity .25s ease; text-shadow: 0 0 14px rgba(0,242,255,.8), 2px 2px 0 rgba(0,0,0,.85); }
@@ -121,23 +159,35 @@ html.gl-boot .boot .label, html.gl-boot .boot .sub, html.gl-boot .boot .track, h
 /* ---------- the page takes its places ---------- */
 /* Individual transforms, so nothing here fights a rotate or a centring
    translate the house styles already put on these elements. */
-html.bt-on .hud, html.bt-on .tapenav, html.bt-on .hero-content > *, html.bt-on .hero-cue { opacity: 0; }
-html.bt-on .hero-cue { animation: none; } /* its blink sets opacity too */
+html.bt-on .hud, html.bt-on .tapenav, html.bt-on .hero-content > * { opacity: 0; }
 html.bt-land .hud, html.bt-land .tapenav { animation: btfade .8s ease-out .35s both; }
-html.bt-land .hero-cue { animation: btfade .8s ease-out 1.1s backwards; }
 html.bt-land .hero-content > * { animation: btsettle 1.05s cubic-bezier(.16,.9,.24,1) both; }
+/* In reading order, a beat apart: the name, its two lines, the promise,
+   then the offer (sixth) and the quiet row (seventh). The Play key
+   (.hero-play, the fifth child) comes last of all and by another road: it
+   drops in from nearer the glass, lands a hair past its place and settles,
+   so the last thing to move on the first screen is the thing to press. It
+   is all over inside the 2.2 s that html.bt-land lasts. */
 html.bt-land .hero-content > :nth-child(1) { animation-delay: .16s; }
 html.bt-land .hero-content > :nth-child(2) { animation-delay: 0s; }
 html.bt-land .hero-content > :nth-child(3) { animation-delay: .14s; }
 html.bt-land .hero-content > :nth-child(4) { animation-delay: .30s; }
-html.bt-land .hero-content > :nth-child(5) { animation-delay: .42s; }
-html.bt-land .hero-content > :nth-child(n+6) { animation-delay: .54s; }
+html.bt-land .hero-content > :nth-child(n+6) { animation-delay: .42s; }
+html.bt-land .hero-content > :nth-child(n+7) { animation-delay: .52s; }
+html.bt-land .hero-content > .hero-play { animation: btland .95s linear .74s both; }
 /* after a skip (or a scroll at the curtain) the page is simply there */
-html.bt-fast.bt-land .hud, html.bt-fast.bt-land .tapenav, html.bt-fast.bt-land .hero-cue { animation-duration: .3s; animation-delay: 0s; }
+html.bt-fast.bt-land .hud, html.bt-fast.bt-land .tapenav { animation-duration: .3s; animation-delay: 0s; }
 html.bt-fast.bt-land .hero-content > * { animation-duration: .42s; }
 html.bt-fast.bt-land .hero-content > :nth-child(n) { animation-delay: 0s; }
 @keyframes btfade { from { opacity: 0; } }
 @keyframes btsettle { from { opacity: 0; translate: 0 18px; scale: 1.05; } }
+/* the fall gathers speed, the landing gives a little, the settle is slow */
+@keyframes btland {
+  0% { opacity: 0; translate: 0 -18px; scale: 1.3; animation-timing-function: cubic-bezier(.55,0,.85,.45); }
+  30% { opacity: 1; }
+  52% { translate: 0 3px; scale: .972; animation-timing-function: cubic-bezier(.2,.7,.25,1); }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
 
 .footer .bt-again { margin-left: 14px; }
 @media (max-width: 700px) {
@@ -148,20 +198,37 @@ html.bt-fast.bt-land .hero-content > :nth-child(n) { animation-delay: 0s; }
   /* title-safe: on a narrow screen the tape hovers right behind the name */
   html.gl-boot .bt-id::before { content: ''; position: absolute; z-index: -1; inset: -12vh -8vw -34px; background: linear-gradient(rgba(7,0,20,.78), rgba(7,0,20,.5) 62%, rgba(7,0,20,0)); }
   .bt-skip { min-width: 0; padding: 8px 6px 6px; font-size: 19px; letter-spacing: .1em; }
-  .bt-doors { flex-direction: column; gap: 10px; }
-  .bt-door { min-height: 48px; }
+  .boot { --bt-d: clamp(112px, 15.5vh, 136px); } /* the key's centre lands in the thumb's reach */
   .boot .label { font-size: 18px; letter-spacing: .1em; } /* the blue screen's tape label, on one line */
-  .bt-foot { bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); }
+  .bt-foot { bottom: calc(1.8vh + env(safe-area-inset-bottom, 0px)); }
   .footer .bt-again { margin-left: 0; }
 }
-/* a phone on its side: the picture needs the height, so the doors share a line */
 @media (max-height: 480px) {
   .bt-id { top: calc(14px + env(safe-area-inset-top, 0px)); }
   .bt-id b { font-size: 16px; } .bt-id span { font-size: 16px; }
   .bt-skip { top: calc(2px + env(safe-area-inset-top, 0px)); }
-  .bt-doors { flex-direction: row; }
-  .bt-door { min-height: 44px; font-size: 20px; }
-  .bt-go { min-width: 0; }
-  .bt-foot { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .bt-stage { padding-top: 58px; }
 }
-html.rm .boot .bt-press, html.rm .boot .bt-note, html.rm .boot .bt-go { animation: none; opacity: 1; }
+/* A phone on its side: the picture needs the height. The key lies down
+   (playkey.css does that under 520 px) and the two doors share a line. */
+@media (max-height: 520px) {
+  .boot { --bt-d: 76px; --bt-lock: 96px; }
+  .bt-foot { bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .bt-doors { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0 22px; }
+  .bt-alt { align-items: flex-start; }
+  .bt-quiet { padding-left: 0; }
+}
+/* A short window that still stacks the key (a laptop with its toolbars
+   open): the blue screen's second line of small print goes (the tape
+   speed, not the status line under the legend), so the legend stands clear
+   of the name above it and of the key's dial below. */
+@media (min-height: 521px) and (max-height: 620px) {
+  .bt-stage > .label + .sub { display: none; }
+}
+html.rm .boot .bt-press, html.rm .boot .bt-note { animation: none; opacity: 1; }
+/* While the pressed key is kept up (bt-seen) the line of what is going on
+   is written, and read out, but takes no place and is not shown: under the
+   key it would push the key up in the middle of its press. It appears when
+   the key has gone, where it is laid here. (Last, and from html: it has to
+   outrank the note's breath and the reduced-motion rule above.) */
+html .boot.bt-seen .bt-note { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; opacity: 0; animation: none; }

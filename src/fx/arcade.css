@@ -226,9 +226,10 @@ html.rm .ar-marquee::after { animation: none; }
   pointer-events: none;
 }
 .ar-ov-title > * { pointer-events: auto; }
-/* The marquee above the tube is the logo. On the tube it is a caption over
-   the coin slot, not a second title. */
+/* The marquee above the tube is the logo, so the tube shows the name only
+   when the marquee is out of the picture: the tube filling the screen. */
 .ar-logo { display: flex; align-items: center; font-size: min(8cqw, 14cqh, 76px); line-height: 1; pointer-events: none; }
+.ar-stage:not(:fullscreen):not(.ar-max) .ar-logo { display: none; }
 .ar-coin {
   margin-top: 5cqh; padding: 15px 34px 12px; cursor: pointer; min-height: 56px;
   font: 400 clamp(20px, 3cqw, 28px)/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em;
@@ -300,7 +301,7 @@ html.rm .ar-marquee::after { animation: none; }
 .ar-btns i { width: 36px; height: 36px; border-radius: 50%; border: 4px solid #0d0224; background: radial-gradient(circle at 36% 28%, #fff, var(--c) 45%); box-shadow: 0 0 16px var(--c), 0 4px 0 #0a0118; }
 .ar-btns i:nth-child(1) { --c: #ff00ff; } .ar-btns i:nth-child(2) { --c: #00f2ff; transform: translateY(-9px); } .ar-btns i:nth-child(3) { --c: #ffcc00; }
 .ar-how { list-style: none; font: var(--fs-osd-l)/1.28 var(--font-osd); letter-spacing: .03em; color: #f2ebff; }
-.ar-how b { font-weight: 400; color: var(--osd-amber); text-transform: uppercase; letter-spacing: .1em; margin-right: 4px; }
+.ar-how b { font-weight: 400; color: var(--c-info); text-transform: uppercase; letter-spacing: .1em; margin-right: 4px; }
 .ar-t { display: none; }
 @media (hover: none) and (pointer: coarse) { .ar-t { display: inline; } .ar-k { display: none; } }
 .ar-board h3 { font: 400 var(--fs-osd-l)/1 var(--font-osd); letter-spacing: .2em; text-transform: uppercase; color: var(--signal-cyan); margin-bottom: 7px; }
@@ -321,8 +322,6 @@ html.ar-room .fx-scanlines { opacity: 0; animation: none; }
 html.ar-lock { overflow: hidden; }
 /* .channel sections may sit in their own stacking contexts; lift this one while maximised */
 html.ar-lock .ar-cab { isolation: auto; }
-/* a transform on the page would re-anchor the fixed screen to the document */
-html.ar-lock .page.hjitter { animation: none; }
 
 @media (max-width: 860px) {
   .ar-deck { grid-template-columns: minmax(0, 1fr); gap: 20px; }

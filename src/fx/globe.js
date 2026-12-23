@@ -1,5 +1,5 @@
 /* ============================================================
-   CH 02 / THE GLOBE. The Operations Fleet Tracker, in the round.
+   CH 02 / THE GLOBE. The Fleet Simulation, in the round.
    The planet is ray-cast in one quad (a perfect limb at any zoom,
    no sphere mesh); everything above the surface is thin geometry
    that hides behind it analytically, so no depth pass is needed
@@ -360,7 +360,7 @@
   }
   var regionEl = document.getElementById('fleetRegion'), coordsEl = document.getElementById('fleetCoords'), tip = document.getElementById('fleetTip');
   var REGION0 = '';
-  var bar = mk('div', 'gb-switch'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Fleet tracker view');
+  var bar = mk('div', 'gb-switch'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Fleet simulation view');
   var bGlobe = mk('button', '', bar, 'Globe'), bFlat = mk('button', '', bar, 'Flat map');
   bGlobe.type = bFlat.type = 'button';
   var stage = mk('div', 'gb-stage');
@@ -368,7 +368,7 @@
   view.tabIndex = 0;
   view.setAttribute('role', 'application');
   view.setAttribute('aria-roledescription', 'globe');
-  view.setAttribute('aria-label', 'Interactive globe of Andrew Caleb International operations. Arrow keys spin it, plus and minus zoom, Enter sends a flight to the centre of the view. Station buttons follow.');
+  view.setAttribute('aria-label', 'Simulated globe: the fleet simulation in the round. Arrow keys spin it, plus and minus zoom, Enter sends a simulated flight to the centre of the view. Station buttons follow.');
   var canvas = mk('canvas', '', view); canvas.setAttribute('aria-hidden', 'true');
   var labs = mk('div', '', view); labs.setAttribute('aria-hidden', 'true');
   var GEO = [['NORTH AMERICA', -100, 47], ['SOUTH AMERICA', -58, -16], ['EUROPE', 18, 50], ['AFRICA', 20, 5], ['ASIA', 92, 46], ['OCEANIA', 134, -25],
@@ -413,7 +413,7 @@
   var gl = null, R = null, ok = false, on = false, visible = false, running = false, enrolled = false, claimed = false, dead = false;
   var W = 0, H = 0, coarseLayout = false, gov = null, sun = sunVec(), sunAt = 0;
   var cam = { lon: -74, lat: 22, z: 1, sx: 0, sy: 0 }, vel = { lon: 0, lat: 0 }, anim = null, idleAt = 0;
-  var zGoal = 1, entered = false, reveal = 0, T = 0, last = 0, prevT = 0;
+  var zGoal = 1, entered = false, reveal = 0, T = 0, last = 0;
   var sel = -1, hoverC = -1, lockC = -1, hiC = -1, hiK = 0, curK = 0, cur = [0, 0, 1], ptr = null, hoverV = null;
   var rips = [{ d: [0, 1, 0], t: 9 }, { d: [0, 1, 0], t: 9 }], ripN = 0;
   var flight = null, pins = [], cardTimer = 0, cardFn = null;
@@ -513,7 +513,7 @@
     } catch (e) {
       if (gl && gl.isContextLost()) return false; /* onRestored will try again */
       /* No sphere: take the switch away too, or it offers a view we can't show */
-      dead = true; ok = false; bar.remove(); stage.remove(); root.classList.remove('gl-globe');
+      dead = true; ok = false; steady(function () { bar.remove(); stage.remove(); root.classList.remove('gl-globe'); });
       if (e) GL.oops('globe', e);
       GL.note('globe', 'retired', 'no sphere');
     }
@@ -521,11 +521,11 @@
   }
   function open() {
     if (!gl) gl = GL.create(canvas, { name: 'globe',
-        onLost: function () { ok = false; running = false; root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; hold(); },
+        onLost: function () { ok = false; running = false; steady(function () { root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; }); hold(); },
         onRestored: function () {
           R = null;
           if (!stage.parentNode) { bar.hidden = false; bar.style.display = ''; return; } /* still warming up: mount() builds it */
-          if (init()) { bar.hidden = false; bar.style.display = ''; if (want()) show(true); }
+          steady(function () { if (init()) { bar.hidden = false; bar.style.display = ''; if (want()) show(true); } });
         }
     });
     return gl;
@@ -533,17 +533,22 @@
   function want() { return ACI.store.get('aci_globe') !== '0'; }
 
   /* ---------- view switch ---------- */
+  /* The globe's frame and the map's are different heights, and the switch
+     takes a row of its own. The view can change with nobody looking at it (a
+     context goes and comes back while the visitor is three sections further
+     down), so every change to either goes through steady(), which holds the
+     reader's place. */
   function show(g) {
     if (g && !init()) return;
     on = g;
-    root.classList.toggle('gl-globe', g);
+    steady(function () { root.classList.toggle('gl-globe', g); });
     bGlobe.setAttribute('aria-pressed', g ? 'true' : 'false');
     bFlat.setAttribute('aria-pressed', g ? 'false' : 'true');
     if (tip) tip.hidden = true;
     if (regionEl) regionEl.textContent = REGION0;
     if (g) {
       measure();
-      try { render(); } catch (e) { dead = true; on = false; root.classList.remove('gl-globe'); bar.remove(); GL.oops('globe', e); GL.note('globe', 'retired', 'error'); return; }
+      try { render(); } catch (e) { dead = true; on = false; steady(function () { root.classList.remove('gl-globe'); bar.remove(); }); GL.oops('globe', e); GL.note('globe', 'retired', 'error'); return; }
       clocks(); wakeLoop();
     } else {
       if (coordsEl) coordsEl.textContent = 'LAT --.- | LON --.-';
@@ -560,7 +565,7 @@
   function retire() {
     GL.note('globe', 'retired', 'beaten');
     dead = true; ok = false; on = false; running = enrolled = false; hold();
-    root.classList.remove('gl-globe'); bar.remove(); stage.remove();
+    steady(function () { root.classList.remove('gl-globe'); bar.remove(); stage.remove(); });
     var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
   }
   /* Eight seconds off screen and the post chain goes back to the GPU; the next
@@ -1109,7 +1114,7 @@
      sits one screen down, so "on approach" is already true at load: wait for
      the cold open to finish, then prepare in slices with the flat map up. */
   function warm() {
-    if (!want() || !open()) { mount(); return; }
+    if (!want() || !open()) { steady(mount); return; }
     var jobs = [buildCountries, function () { worldCv = rasterWorld(2048, 1024); }];
     (function next() {
       var j = jobs.shift();

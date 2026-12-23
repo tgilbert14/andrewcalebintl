@@ -224,10 +224,10 @@
   <h1 class="h1" id="trk01h"><span class="chrome-text">NIGHT DRIVE</span></h1>
   <p class="script">The Long Way West</p>
   <p class="brief"><span>21:47 &middot; Incoming</span> <strong>West. Before Sunrise.</strong></p>
-  <button type="button" class="btn-play" id="playCue" aria-pressed="false" aria-label="Press play: sound on, and the tape drives itself to the end">
-    <span class="tri" aria-hidden="true">&#9654;</span> Press Play
-  </button>
-  <p class="cue">Sound on, hands off &middot; or scroll to steer</p>
+  <!-- The Play key: src/shared/playkey.js dresses this button as the
+       medallion. The words inside stand until it has. -->
+  <button type="button" class="pk pk--row" id="playCue" data-pk="floor" data-pk-title="Press Play" data-pk-line="Sound on &middot; hands off" aria-pressed="false" aria-label="Press play: sound on, and the tape drives itself to the end">Press Play: sound on, hands off</button>
+  <p class="cue">The tape drives itself &middot; or scroll to steer</p>
 </section>
 
 <!-- ============ TRK 02 : THE CITY ============ -->
@@ -277,11 +277,14 @@
   <div class="tape-card">
     <div class="strip"><span>Mission 001 &middot; Signal Complete</span><span>Master Tape 001 &middot; Side B</span></div>
     <div class="inner">
-      <p class="end-kicker">Andrew Caleb International</p>
+      <p class="end-kicker">Andrew Caleb International<br><span>An International Prospecting Company</span></p>
       <h2 id="endh"><span class="chrome-text">The Line Is Open</span></h2>
       <p class="end-copy">Every serious thing starts the same way: someone goes first. Tell us where you're trying to get&mdash;or who you're trying to meet.</p>
+      <!-- The amber key goes to the contact desk on Side A (the flip carries
+           the hash), which works without a mail app. The address under the
+           keys is the plain mail route. -->
       <div class="actions">
-        <a class="btn btn-primary" href="mailto:contactandrewcalebintl@gmail.com">&#9679; Make Contact</a>
+        <a class="btn btn-primary" href="../#contact">&#9679; Make Contact</a>
         <button type="button" class="btn btn-ghost rewind" id="rewBtn">&#9664;&#9664; Replay</button>
         <a class="btn btn-ghost" href="../">&#9654; Side A</a>
       </div>

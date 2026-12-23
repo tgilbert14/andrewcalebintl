@@ -76,13 +76,36 @@
     return (a + (v - paceY[a]) / (paceY[b] - paceY[a])) / PN;
   }
 
+  /* The track is laid on the viewport's height, so a new height is a new
+     ruler, and a scroll position kept in pixels would be another scene: a
+     phone turned on its side at the city would land in the desert. The tape
+     keeps its place in journey time; on the end card, which is past the
+     track, it keeps its distance from the card's top. The place is the one
+     the last frame read: by the time the resize is announced a phone's
+     browser may have shifted the scroll for the new window already. */
   function layout() {
+    var was = scrollY, moved = trackH > 1 && vh > 1 && innerHeight !== vh && was > 0 && vtForce < 0;
+    var keep = targetT, past = was - trackH;
     vh = innerHeight; laidW = innerWidth;
     /* the extra is room for the whiteout to finish before the card arrives */
     trackH = Math.round(yOf(N) + vh * 0.8);
     track.style.height = trackH + 'px';
+    if (moved) {
+      /* html { scroll-behavior: smooth } would animate the correction */
+      var se = document.documentElement.style, sb = se.scrollBehavior;
+      se.scrollBehavior = 'auto';
+      scrollTo(0, Math.round(past > 0 ? trackH + past : yOf(keep)));
+      se.scrollBehavior = sb;
+    }
     read();
   }
+  /* The last scroll position there is (the end card settled). Auto Drive
+     stops there and the dash comes back there, so it is measured again
+     whenever the page can have changed height: a new layout, a phone's URL
+     bar sliding (which changes the window and not the track), the fonts
+     arriving, and at each arrival in the light. */
+  var tapeEnd = 0;
+  function relaid() { tapeEnd = document.documentElement.scrollHeight - innerHeight; }
   var vtForce = -1; /* ?vt=N pins journey time without scrolling (capture rig) */
   function read() { targetT = vtForce >= 0 ? vtForce : tOf(scrollY); }
 
@@ -104,12 +127,13 @@
   function snap() { curX = targetT; velX = 0; curT = clamp(curX, 0, N); }
 
   /* URL-bar rule: on touch, a height-only resize must not rebuild the track
-     (it yanks the scroll position); the canvas backing store still resizes. */
+     (that rewrites the scroll position under a finger that is still
+     scrolling); the canvas backing store still resizes. */
   addEventListener('resize', function () {
-    if (COARSE && innerWidth === laidW) { resizeCanvas(); return; }
-    layout(); resizeCanvas();
+    if (COARSE && innerWidth === laidW) { resizeCanvas(); relaid(); return; }
+    layout(); resizeCanvas(); relaid();
   });
-  addEventListener('orientationchange', function () { layout(); resizeCanvas(); });
+  addEventListener('orientationchange', function () { layout(); resizeCanvas(); relaid(); });
 
   /* ============================================================
      THE WORLD — one canvas, everything procedural.
@@ -468,8 +492,9 @@
     }
 
     /* CITY RAIN — a quiet moving scrim that makes the first departure feel
-       materially different from the clear coast that follows. */
-    var aRain = env(T, 0.55, 0.9, 1.75, 2.2);
+       materially different from the clear coast that follows. It comes in
+       with the towers (MID CITY below). */
+    var aRain = env(T, 0.75, 1.1, 1.75, 2.2);
     if (aRain > 0.01) {
       ctx.lineWidth = 1;
       for (i = 0; i < rain.length; i++) {
@@ -587,8 +612,10 @@
     var aFar = env(T, -0.5, 0, 2.0, 2.6);
     if (aFar > 0.01) drawLayerStrip(FAR, FAR_P, 0.07, hor + 2, '#0a0122', true, aFar * 0.9);
 
-    /* MID CITY (TRK 02) */
-    var aCity = env(T, 0.5, 0.95, 1.8, 2.35);
+    /* MID CITY (TRK 02). The city line is the end of TRK 01, where the 3D
+       film has it: the first track is the road, the dusk and the far
+       skyline, and the towers arrive as the track id changes. */
+    var aCity = env(T, 0.7, 1.15, 1.8, 2.35);
     if (aCity > 0.01) drawLayerStrip(MID, MID_P, 0.3, roadTop + 4, null, false, aCity);
 
     /* OCEAN (TRK 04) */
@@ -803,6 +830,7 @@
       op = RM ? smooth(op * 2.2) : smooth((op - 0.12) / 0.88);
       var el = scenes[i];
       if (Math.abs(op - sceneOps[i]) > 0.002 || (op !== sceneOps[i] && (op === 0 || op === 1))) {
+        var was = sceneOps[i];
         sceneOps[i] = op;
         /* opacity alone: a hidden card must stay in the accessibility tree, or
            a screen reader goes from the title straight to the end card */
@@ -813,6 +841,8 @@
           /* ...so the one control inside a card leaves the tab order with it */
           if (!i && playCue) playCue.tabIndex = on ? 0 : -1;
         }
+        /* the Play key is the title card's: on offer while the card is up, at rest once it is dark */
+        if (!i && ((op > 0.5) !== (was > 0.5) || !op !== !was)) keyState();
       }
       if (op > 0 && !RM) {
         /* a card comes up off the dash and lifts away; the last one only
@@ -835,10 +865,13 @@
     if (endNow !== atEnd) {
       atEnd = endNow;
       root.classList.toggle('at-end', atEnd);
+      if (atEnd) relaid();
     }
-    /* ...and the dash comes back when the end card has all but settled: any
-       sooner and it is a dark bar across a white frame */
-    var inNow = atEnd && vtForce < 0 && scrollY > trackH - vh * 0.12;
+    /* ...and the dash comes back when the page has run out: the end card
+       keeps room for it under its last line. Any sooner and it is a dark bar
+       across a white frame, or across the card's own keys where the card is
+       taller than the window (a phone on its side). */
+    var inNow = atEnd && vtForce < 0 && scrollY > tapeEnd - 16;
     if (inNow !== endIn) {
       endIn = inNow;
       root.classList.toggle('end-in', endIn);
@@ -1243,24 +1276,28 @@
 
   /* ---------- the car ----------
      A film about a drive needs the drive in it. One engine, built once and
-     left running under the radio switch: two saws a hair apart and a square
-     an octave down through a valve that bends one way (the burble), a
-     filter the throttle opens, and a band of exhaust noise chopped by the
-     firing itself. It follows the speedo, through a gearbox: revs climb
-     with speed, fall at each change, and a boot of throttle kicks down.
+     left running under the radio switch: two saws a hair apart, a saw and a
+     triangle an octave up and a little square an octave down, through a
+     valve that bends one way (the burble), a filter the throttle opens, and
+     a band of exhaust noise chopped by the firing itself. Most of it sits
+     above 200 Hz on purpose: a phone has nothing under that, and what is
+     down there only leans on the desk's compressors. It follows the speedo,
+     through a gearbox: revs climb with speed, fall at each change, and a
+     boot of throttle kicks down.
      Road and wind are bands of the same noise reel, by speed. */
   var eng = null, road = null, wind = null;
   var GEARS = [48, 80, 120, 165, 215, 280]; /* mph each gear would be doing at the red line */
-  var ENG = 0.1, ROAD = 0.11, WIND = 0.08, SEA = 0.85; /* against the record: docs/sound.md */
+  var ENG = 0.26, ROAD = 0.11, WIND = 0.08, SEA = 0.85; /* against the record: docs/sound.md */
   function buildCar() {
-    var c = audioCtx, sh = c.createWaveShaper(), cv = new Float32Array(513), i, pre = G(0.5);
+    var c = audioCtx, sh = c.createWaveShaper(), cv = new Float32Array(513), i, pre = G(0.5), thin = BQ('lowshelf', 150);
     for (i = 0; i < 513; i++) cv[i] = Math.tanh(2.6 * (i / 256 - 1) + 0.3) - Math.tanh(0.3);
+    thin.gain.value = -8; /* the weight is for a speaker that can play it; the level is carried above it */
     sh.curve = cv;
     eng = { mph: 0, g: 0, load: 0.3, os: [], at: 0, dip: 0, next: 0, lp: BQ('lowpass', 300, 2.2), out: G(0), pan: PAN(0), rasp: BQ('bandpass', 700, 0.9), am: G(0), raspG: G(0.3) };
-    [['sawtooth', 1, 0.5], ['sawtooth', 1.007, 0.5], ['square', 0.5, 0.42], ['triangle', 2, 0.3]].forEach(function (d) {
+    [['sawtooth', 1, 0.5], ['sawtooth', 1.007, 0.5], ['square', 0.5, 0.2], ['triangle', 2, 0.3], ['sawtooth', 2.01, 0.22]].forEach(function (d) {
       var o = c.createOscillator(); o.type = d[0]; o.frequency.value = 62 * d[1]; chain(o, G(d[2]), pre); o.start(0); eng.os.push([o, d[1]]);
     });
-    chain(pre, sh, eng.lp, eng.out, eng.pan, sfxBus); eng.pan.connect(tunIn);
+    chain(pre, sh, eng.lp, thin, eng.out, eng.pan, sfxBus); eng.pan.connect(tunIn);
     chain(reel(0.3), eng.rasp, eng.am, eng.raspG, eng.out); eng.os[0][0].connect(eng.am.gain);
     road = { lp: [], g: G(0), whine: BQ('bandpass', 700, 9), wg: G(0) };
     [-0.6, 0.6].forEach(function (p, j) { var f = BQ('lowpass', 400, 0.5); chain(reel(0.9 + j * 0.53), f, PAN(p), road.g); road.lp.push(f); });
@@ -1292,7 +1329,7 @@
     e.os.forEach(function (o) { o[0].frequency.setTargetAtTime(f * o[1], t, 0.07); });
     e.lp.frequency.setTargetAtTime(280 + 760 * r + 1700 * e.load * r + (turboLeft > 0 ? 1300 : 0), t, 0.1);
     e.out.gain.setTargetAtTime(ENG * on * (0.55 + 0.45 * e.load) * (1 + 0.35 * room) * (t < e.dip ? 0.3 : 1), t, t < e.dip ? 0.015 : 0.06);
-    e.rasp.frequency.setTargetAtTime(400 + 1700 * r, t, 0.1); e.raspG.gain.setTargetAtTime(0.4 + 1.1 * e.load, t, 0.1);
+    e.rasp.frequency.setTargetAtTime(400 + 1700 * r, t, 0.1); e.raspG.gain.setTargetAtTime(0.7 + 1.6 * e.load, t, 0.1);
     if (e.pan.pan) e.pan.pan.setTargetAtTime(use3d === 2 && B3D.hit.s > 20 ? clamp((B3D.hit.x / Math.max(1, W) - 0.5) * 1.3, -0.6, 0.6) : 0, t, 0.2);
     road.lp.forEach(function (f) { f.frequency.setTargetAtTime(260 + 900 * k, t, 0.2); });
     road.g.gain.setTargetAtTime(ROAD * on * (1 - air) * (0.12 + 0.88 * k) * (1 + 0.4 * room), t, 0.2);
@@ -1546,6 +1583,7 @@
       audioBtn.setAttribute('aria-label', on ? 'Stop radio: Night Drive FM, Skywave 99.9' : (AE.asking ? 'Tap for sound: Night Drive FM is waiting for a press' : 'Play radio: Night Drive FM, Skywave 99.9'));
     }
     if (npTicker) npTicker.hidden = !on;
+    keyState(); /* the Play key does not promise sound that is already playing (CRUISE, below) */
   }
   /* "Tap for sound". The listener chose sound, and this page is not allowed
      to make any yet: Safari and Firefox want a press on every new document,
@@ -1579,9 +1617,9 @@
      without a real activation stays suspended, silently. */
   function setAudio(on, fromPrimer) {
     if (!on) {
-      /* Side B keeps its own dial: turning the radio off on Side A must not
-         silence the drive, and only an off made here is remembered here. */
-      store.set('acib_audio', '0');
+      /* One radio for both sides of the tape, one key (Side A's): an off
+         made here holds there too, until a sound door is pressed again. */
+      store.set('aci_audio', '0');
       if (audioCtx) radioOff();
       if (DESK) DESK.sound(false);
       ask(false); applyAudioUI(false);
@@ -1589,7 +1627,7 @@
     }
     if (!fromPrimer) audioWanted = true; /* asked for outright: the radio key, the rig's &audio=1 */
     if (!audioCtx && !buildAudio()) return;
-    store.set('acib_audio', '1');
+    store.set('aci_audio', '1');
     DESK.sound(true);
     DESK.wake(); /* the playback session (a muted iPhone still plays what was asked for), then resume */
     var settle = function () {
@@ -1622,24 +1660,26 @@
     setAudio(audioWanted);
     if (audioWanted && DESK) DESK.ui('on');
   });
-  /* Play is a sound choice too (a tape deck's Play plays the sound), unless
-     the radio was switched off here. Only a real press counts: the Play
-     that Showtime presses for the visitor on arrival carries whatever choice
-     came across with the tape, and no more. Registered ahead of the cruise's
-     own handlers, which then find audioWanted set. */
-  ['#playCue', '#cruiseBtn'].forEach(function (id) {
-    var b = $(id);
-    if (b) b.addEventListener('click', function (e) { if (e.isTrusted && !cruising && !AE.on && store.get('acib_audio') !== '0') audioWanted = true; });
-  });
+  /* Press Play is a sound door (a tape deck's Play plays the sound, and the
+     key says so), and the listener's latest word: it brings the radio in
+     even after an earlier off. Auto Drive, in the dash, is not one: it
+     drives with whatever sound there already is. Only a real press counts:
+     the Play that Showtime presses for the visitor on arrival carries
+     whatever choice came across with the tape, and no more. Registered
+     ahead of the cruise's own handlers, which then find audioWanted set. */
+  var playDoor = $('#playCue');
+  if (playDoor) playDoor.addEventListener('click', function (e) { if (e.isTrusted && !cruising && !AE.on) audioWanted = true; });
 
-  /* The radio is opt-in: it starts from the radio key, from Play, or from a
-     tape that was already playing when it was turned over, and from nothing
-     else. The primer below only RESUMES a radio this visitor already chose
-     this session (after a reload, a flip, a phone call). Scrolling carries
-     no activation, so it only arms the intent; the record comes back on the
-     first press that follows. Someone who has not chosen gets one blink of
-     the radio key on their first scroll, so the offer is seen. */
-  var audioWanted = store.get('acib_audio') === '1';
+  /* The radio is opt-in: it starts from the radio key, from Press Play, or
+     from a tape that was already playing when it was turned over, and from
+     nothing else. It is the same radio as Side A's and the same stored
+     choice (aci_audio: '1' on, '0' off). The primer below only RESUMES a
+     radio this visitor already chose this session, on either side (after a
+     reload, a flip, a phone call). Scrolling carries no activation, so it
+     only arms the intent; the record comes back on the first press that
+     follows. Someone who has not chosen gets one blink of the radio key on
+     their first scroll, so the offer is seen. */
+  var audioWanted = store.get('aci_audio') === '1';
   var SCROLL_KEYS = { 'ArrowDown': 1, 'PageDown': 1, 'End': 1, ' ': 1, 'Spacebar': 1 };
   var PRIME_EVENTS = ['wheel', 'scroll', 'keydown', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'click'];
   var ACTIVATES = { 'keydown': 1, 'touchend': 1, 'pointerdown': 1, 'pointerup': 1, 'click': 1 };
@@ -1709,18 +1749,32 @@
      tape click alike. Delegated: the keys live in other people's markup. */
   document.addEventListener('click', function (e) {
     if (!DESK || !e.target || !e.target.closest) return;
-    var a = e.target.closest('.rail a, #rewBtn'), b = e.target.closest('.dash button, .btn-play');
+    var a = e.target.closest('.rail a, #rewBtn'), b = e.target.closest('.dash button, #playCue');
     if (a) {
       /* a jump along the tracklist is the tape spooling there */
       var dy = (a.dataset && a.dataset.i ? yOf(stop(+a.dataset.i)) : 0) - scrollY;
       if (Math.abs(dy) > 40) DESK.ui(dy < 0 ? 'rew' : 'ff', { dur: Math.min(0.9, 0.3 + Math.abs(dy) / 9000) });
-    } else if (b && b !== audioBtn) DESK.ui('key');
+    /* Press Play starting the tape has a sound of its own, the Play key's
+       (src/shared/playkey.js): two at once is a bang. Stopping it is a key
+       like the others. */
+    } else if (b && b !== audioBtn && (b !== playDoor || cruising)) DESK.ui('key');
   }, true);
 
   /* ---------- The tape flip (src/flip) ---------- */
+  /* One radio, two documents. While this one was away (the other side of
+     the tape, the back/forward cache, a prerender that read the storage
+     early) the dial may have been turned over there: read it again. An
+     "off" made there holds here; an "on" made there waits for a press,
+     and the radio key says so. */
+  function retune() {
+    var w = store.get('aci_audio');
+    if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); else ask(false); teardownPrimers(); }
+    else if (w === '1' && !audioWanted) { audioWanted = true; ask(true); }
+  }
   /* Tape stop (the desk's): what winds down is the record itself; the car
      and the sea just go quiet. The radio stays nominally on, so a page
-     brought back finds its music where it left it. */
+     brought back finds its music where it left it, unless it was switched
+     off on the other side in the meantime. */
   addEventListener('aci:flip', function (e) {
     var d = e.detail;
     if (d.phase === 'out') setCruise(false, true); /* the picture is being carried off: stop driving it */
@@ -1728,14 +1782,19 @@
       if (runout || desk.tapeStop(0.62)) e.preventDefault(); /* (a tape that has run out has nothing left to wind down) */
       flipping = true;
       sfxBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);
-    } else if (d.phase === 'back' && desk) {
-      flipping = false;
-      if (!runout && desk.tapeBack() && AE.on) desk.hiss(true); /* (a tape that had run out stays run out) */
-      if (AE.on) sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.2);
-    } else if (d.phase === 'in' && d.snd && !AE.on && store.get('acib_audio') !== '0') {
-      /* It was playing when it was turned over: so is this side, as soon as
-         the browser allows. Where it does not, setAudio puts "Tap for
-         sound" on the radio key and the next press anywhere starts it. */
+    } else if (d.phase === 'back') {
+      if (desk) {
+        flipping = false;
+        if (!runout && desk.tapeBack() && AE.on) desk.hiss(true); /* (a tape that had run out stays run out) */
+        if (AE.on) sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.2);
+      }
+      retune();
+    } else if (d.phase === 'in' && !d.snd) retune();
+    else if (d.phase === 'in' && !AE.on) {
+      /* It was playing when it was turned over, and that is the listener's
+         latest word, whatever was chosen here before: so is this side, as
+         soon as the browser allows. Where it does not, setAudio puts "Tap
+         for sound" on the radio key and the next press anywhere starts it. */
       audioWanted = true;
       setAudio(true, true);
     }
@@ -1998,15 +2057,22 @@
   /* ---------- Ignition ---------- */
   layout();
   resizeCanvas();
+  relaid();
+  /* the end card is set in the tape's own faces: when they replace the
+     system ones its height, and the page's, can change */
+  try { document.fonts.ready.then(relaid); } catch (e) {}
   /* Deep links: #trk04 (or ?trk=4) lands mid-track; #t=5.9 (or ?t=5.9)
      lands at a journey time. Query forms exist because headless fragment
      captures fire early — and they survive link unfurlers that strip hashes. */
   (function hashJump() {
     var ref = location.hash + ' ' + location.search;
-    /* capture-rig extras: &audio=1 tunes in without a gesture (only works
-       where the browser's autoplay policy allows it, i.e. test harnesses) */
-    if (/[#?&]audio=1/.test(ref)) setTimeout(function () { setAudio(true); }, 30);
-    var vm = /[#?&]vt=([0-9.]+)/.exec(ref);
+    /* Capture-rig extras, and only for a rig (a debug switch in the address
+       or a driven browser): in a visitor's link they do nothing. &audio=1
+       tunes in without a gesture, where the browser's autoplay policy
+       allows it; &vt=N pins the film at that journey time. */
+    var rig = !!(window.ACI && ACI.GL && ACI.GL.debug);
+    if (rig && /[#?&]audio=1/.test(ref)) setTimeout(function () { setAudio(true); }, 30);
+    var vm = rig && /[#?&]vt=([0-9.]+)/.exec(ref);
     if (vm && isFinite(parseFloat(vm[1]))) { vtForce = clamp(parseFloat(vm[1]), 0, 6); return; }
     var m = /(?:^|[#?&])trk=?0?([1-6])(?:$|[^0-9])/.exec(ref);
     var y = -1;
@@ -2041,8 +2107,44 @@
      every card, never enough to drag.
      ============================================================ */
   var CRUISE_SECS = 85;
-  var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0, cruiseMax = 0;
+  var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0;
   var playCue = $('#playCue'), cruiseBtn = $('#cruiseBtn');
+  /* THE PLAY KEY. #playCue is dressed as the medallion by the shared script
+     (src/shared/playkey.js), and the press is that script's: the cap going
+     down, PLAY on the picture, the deck's clunk. What this page tells it
+     is where things stand:
+       gone    the key is not on offer: the tape is running (it is seen to
+               go down for a third of a second first), or the title card is
+               not up. html.pk-first goes with it, and the dash and the
+               exits take their amber back (stylesheet).
+       latch   the cap stays down for as long as the deck drives, like a
+               deck's Play, and like the aria-pressed beside it (cruiseUI).
+       .rest   nobody can see it, so its loops stop (stylesheet): at once
+               when the card is dark, after the fade when the tape runs.
+       says    with the radio already on, a press starts the drive and
+               nothing else. The key does not ask for sound twice: where
+               it promised "Sound on" it says what the radio's own key
+               says, "On air". Written a moment late and never while the
+               deck drives, so the words do not change under a finger (the
+               tap that "Tap for sound" waits for can be this key's own). */
+  var PK = window.ACI && ACI.playKey, keyT = 0, saysT = 0, keySaid = false;
+  function keyState() {
+    if (!PK || !playCue) return;
+    var op = sceneOps[0];
+    PK.gone(playCue, cruising || !(op > 0.5));
+    clearTimeout(keyT);
+    if (!op || !cruising) playCue.classList.toggle('rest', !op);
+    else keyT = setTimeout(function () { playCue.classList.add('rest'); }, PK.SEEN_MS + 460);
+    clearTimeout(saysT);
+    saysT = setTimeout(keySays, 400);
+  }
+  function keySays() {
+    var on = !!AE.on;
+    if (cruising || on === keySaid) return;
+    keySaid = on;
+    PK.text(playCue, null, (on ? 'On air' : 'Sound on') + ' \u00B7 hands off');
+    playCue.setAttribute('aria-label', 'Press play: ' + (on ? 'the radio is on' : 'sound on') + ', and the tape drives itself to the end');
+  }
   function cruiseUI() {
     if (cruiseBtn) {
       /* one name, pressed or not (it sits beside the radio, where a bare
@@ -2052,6 +2154,10 @@
       cruiseBtn.setAttribute('aria-pressed', cruising ? 'true' : 'false');
     }
     if (playCue) playCue.setAttribute('aria-pressed', cruising ? 'true' : 'false');
+    if (PK && playCue) {
+      PK.latch(playCue, cruising); keyState();
+      if (!cruising) keySays(); /* the key is on its way back: it comes back saying the right thing */
+    }
     root.classList.toggle('cruising', cruising);
     stir(!cruising);
     awake(cruising);
@@ -2113,11 +2219,11 @@
     cruiseLastT = now;
     /* someone else moved the tape (anchor, restore) — re-sync, don't fight */
     if (Math.abs(scrollY - cruiseFloat) > 4) cruiseFloat = scrollY;
-    var top = (trackH - vh) / CRUISE_SECS, left = Math.max(0, cruiseMax - cruiseFloat);
+    var top = (trackH - vh) / CRUISE_SECS, left = Math.max(0, tapeEnd - cruiseFloat);
     /* pull away over a second and a bit; brake for the end of the tape */
     var want = cruising ? Math.min(top, left / 0.9 + 3) : 0;
     cruiseV += (want - cruiseV) * (1 - Math.exp(-dt * (cruising ? 1.7 : 3)));
-    cruiseFloat = Math.min(cruiseMax, cruiseFloat + cruiseV * dt);
+    cruiseFloat = Math.min(tapeEnd, cruiseFloat + cruiseV * dt);
     scrollTo(0, cruiseFloat);
     if (left < 1) { setCruise(false); stopRoll(); return; }
     if (!cruising && cruiseV < 2) { stopRoll(); return; }
@@ -2139,23 +2245,35 @@
        scrollTo into a self-cancelling smooth animation (net zero
        movement) — force instant stepping while the deck drives */
     document.documentElement.style.scrollBehavior = 'auto';
-    cruiseMax = document.documentElement.scrollHeight - innerHeight;
+    relaid();
     /* PLAY at the very end of the tape rewinds it first */
-    if (scrollY >= cruiseMax - 2) scrollTo(0, 0);
+    if (scrollY >= tapeEnd - 2) scrollTo(0, 0);
     cruiseFloat = scrollY;
-    /* pressing PLAY on a tape deck plays the sound too — a real
-       activation, so the resume is legal; prior explicit off wins */
+    /* A press that starts the drive is a real activation, so a radio the
+       listener already chose may start here. Press Play has just said so
+       itself (its listener in NIGHT DRIVE FM runs first); Auto Drive only
+       resumes a choice made earlier, and after an off it drives silent. */
     if (audioWanted && !AE.on) setAudio(true, true);
     if (!rolling) { rolling = true; requestAnimationFrame(function (t) { cruiseLastT = t; requestAnimationFrame(cruiseFrame); }); }
   }
   if (playCue) playCue.addEventListener('click', function () { setCruise(!cruising); });
   if (cruiseBtn) cruiseBtn.addEventListener('click', function () { setCruise(!cruising); });
+  /* Play is a toggle for a keyboard that is still on it (focus keeps the key
+     in view while the deck drives). A press that stops the tape is not a
+     Play, so it must not reach the key's own answer, PLAY on the picture and
+     the transport taking up: it is taken here on its way down, after the
+     delegated listener in NIGHT DRIVE FM has given it the ordinary click. */
+  document.addEventListener('click', function (e) {
+    if (!cruising || !playCue || !e.target || !playCue.contains(e.target)) return;
+    e.stopPropagation();
+    setCruise(false);
+  }, true);
   /* taking the wheel disengages instantly */
   addEventListener('wheel', function () { setCruise(false, true); }, { passive: true });
   function grab(e) {
     /* dash controls (FM/FX) and the play keys themselves don't count: a tap
        on Stop that already stopped here would start again on its click */
-    if (e.target && e.target.closest && e.target.closest('.dash, .btn-play')) return;
+    if (e.target && e.target.closest && e.target.closest('.dash, #playCue')) return;
     if (AE.ask && AE.ask(e)) return; /* "Tap for sound": this press is for the radio, the deck keeps driving */
     setCruise(false, true);
   }
@@ -2183,5 +2301,6 @@
   if (use3d) { firstPaint = true; } /* the CSS sunset covers the compile */
   else render(RM ? (curT < 1 ? 0.2 : clamp(Math.floor(curT), 0, 5) + 0.5) : curT, 0);
   choreo(curT);
+  keyState();
 })();
 </script>

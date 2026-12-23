@@ -14,6 +14,16 @@
  *                           result to the house laws (see check() below) and
  *                           compare it with the files on disk. Exits 1 on
  *                           any failure.
+ *   KEEP_COMMENTS=1         with either: ship every script and stylesheet as
+ *                           it is written, comments and indentation included
+ *                           (see THE STRIP below). Build and check with the
+ *                           same setting, or the check will say the disk
+ *                           differs.
+ *
+ * `npm run build` and `npm run check` are the same two commands, and
+ * `npm run prove` is tools/strip-proof.js: the proof that a stripped page is
+ * the page as written. There is nothing to install: the build needs Node and
+ * no packages.
  */
 const fs = require('fs');
 const os = require('os');
@@ -23,9 +33,12 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 
 const CHECK = process.argv.includes('--check');
+const STRIP = !/^(?:1|true|yes|on)$/i.test(process.env.KEEP_COMMENTS || '');
 const src = p => path.join(__dirname, 'src', p);
 const has = p => fs.existsSync(p);
-const read = p => fs.readFileSync(p, 'utf8');
+// Every source the build reads, by path: --check goes back over the stylesheets among them
+const SOURCES = new Set();
+const read = p => { SOURCES.add(p); return fs.readFileSync(p, 'utf8'); };
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 // Where this repo is actually served. Every absolute URL the site emits
@@ -51,9 +64,10 @@ const FAVICON_B = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
 // tracking", which is a widget on CH 02 and not something the company sells.
 // The pictures (og.jpg, the PNG icons) are cut from the running site by
 // `node tools/og.js`; `alt` describes what that script composes.
-// `budget` is what the built page may weigh, in KB, raw and gzip -9. It sits
-// a little above today's size so that growth is a decision somebody makes
-// here, with the number in front of them, and not something that happens.
+// `budget` is what the built page may weigh as it ships (stripped, see THE
+// STRIP), in KB, raw and gzip -9. It sits a little above today's size so that
+// growth is a decision somebody makes here, with the number in front of
+// them, and not something that happens.
 const SIDES = {
   a: {
     file: 'index.html',
@@ -70,7 +84,7 @@ const SIDES = {
     // founding date: facts like those come from the owner, not the build.
     more: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: NAME, url: SITE })}</script>
 <noscript><style>.boot{display:none}.fleet-wrap,.fleet-log,.fleet-actions{display:none}</style></noscript>`,
-    budget: { raw: 1500, gz: 580 },
+    budget: { raw: 1300, gz: 500 },
   },
   b: {
     file: 'drive/index.html',
@@ -82,7 +96,7 @@ const SIDES = {
     favicon: FAVICON_B,
     other: '../',
     more: '',
-    budget: { raw: 580, gz: 230 },
+    budget: { raw: 490, gz: 196 },
   },
 };
 // The other side is fetched and brought up in the background as soon as a
@@ -237,6 +251,211 @@ function sideB() {
   ].join('\n')));
 }
 
+/* ---------- THE STRIP ---------- */
+// What is edited is not what ships. The sources are written to be read: a
+// comment on most decisions, two-space indentation. A phone pays for every
+// byte of that and reads none of it, so on the way to the page the build
+// takes the comments and the leading indentation out of every inline
+// <script> and <style>. That is all it does: nothing is renamed, no lines
+// are joined, and markup, HTML comments and JSON blocks are never touched.
+// A line break stays wherever one stood between two tokens, so automatic
+// semicolons fall where they fell, and the inside of every string, template
+// literal and regular expression is copied byte for byte (the Side B shaders
+// are template literals). A comment that opens with /*! or names a licence,
+// a copyright or the public domain stays in.
+// Whether the stripped page is still the same program is not taken on trust:
+// tools/strip-proof.js compares syntax trees and CSS rule lists, before and
+// after. Where a script or stylesheet cannot be followed with certainty the
+// function returns null and that block ships as written.
+const KEPT = /^\/\*!|licen[cs]e|copyright|public domain|\u00a9/i;
+// Words a regular expression may follow; after any other word a slash divides
+const RE_AFTER = new Set('return typeof instanceof in of new delete void throw case do else yield await'.split(' '));
+// ...and the statements whose closing parenthesis one may follow
+const HEADS = new Set(['if', 'while', 'for', 'with']);
+const NUM = /0[xX][\da-fA-F_]+n?|0[oO][0-7_]+n?|0[bB][01_]+n?|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?n?/y;
+const WORD = /[\w$\u0080-\uffff]+/y;
+const EOL = /[\n\r\u2028\u2029]/g;
+const blank = c => c === 32 || c === 9 || c === 13;
+// The finished lines of a block, and the one being written
+function lines() {
+  const done = [];
+  return {
+    cur: '',
+    end() { let e = this.cur.length; while (e && blank(this.cur.charCodeAt(e - 1))) e--; if (e) done.push(this.cur.slice(0, e)); this.cur = ''; },
+    text() { this.end(); return done.join('\n'); },
+  };
+}
+
+function stripJS(s) {
+  const n = s.length, o = lines(), parens = [], holes = [];
+  let i = 0, depth = 0;
+  let quoted = 0;   // template literals open around this point: inside one, and inside its ${ }, nothing is removed
+  let re = true;    // would a slash here open a regular expression?
+  let word = '';    // the last token, when it was a bare word
+  let dot = false;  // the last token was a dot: the next word is a property, whatever it spells
+  const tok = (text, slash) => { o.cur += text; re = slash; word = ''; dot = false; };
+  // From i, the text of a template literal up to its closing tick or its next ${
+  const template = () => {
+    for (let j = i; j < n; j++) {
+      if (s[j] === '\\') j++;
+      else if (s[j] === '`') { tok(s.slice(i, j + 1), false); i = j + 1; quoted--; return true; }
+      else if (s[j] === '$' && s[j + 1] === '{') { tok(s.slice(i, j + 2), true); i = j + 2; holes.push(depth); depth = 0; return true; }
+    }
+    return false;
+  };
+  while (i < n) {
+    const c = s[i], d = s[i + 1];
+    if (c === '\n') { i++; if (quoted) o.cur += c; else o.end(); continue; }
+    if (c === ' ' || c === '\t' || c === '\r') { i++; if (quoted || o.cur) o.cur += c; continue; }
+    if (c === '/' && d === '/') {
+      EOL.lastIndex = i; const m = EOL.exec(s), j = m ? m.index : n, text = s.slice(i, j);
+      if (quoted || KEPT.test(text)) o.cur += text;
+      i = j; continue;
+    }
+    if (c === '/' && d === '*') {
+      const j = s.indexOf('*/', i + 2);
+      if (j < 0) return null;
+      const text = s.slice(i, j + 2);
+      EOL.lastIndex = 0;
+      if (quoted || KEPT.test(text)) o.cur += text;
+      // a comment with a line break in it counts as a line break; any other as a space
+      else if (EOL.test(text)) o.end();
+      else if (o.cur && !blank(o.cur.charCodeAt(o.cur.length - 1))) o.cur += ' ';
+      i = j + 2; continue;
+    }
+    // HTML's comment marks are comments in a classic script too. Nothing here uses them.
+    if ((c === '<' && s.startsWith('<!--', i)) || (c === '-' && s.startsWith('-->', i) && !o.cur.trim())) return null;
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      for (; j < n && s[j] !== c; j++) {
+        if (s[j] === '\\') { j++; if (s[j] === '\r' && s[j + 1] === '\n') j++; }
+        else if (s[j] === '\n' || s[j] === '\r') return null;
+      }
+      if (j >= n) return null;
+      tok(s.slice(i, j + 1), false); i = j + 1; continue;
+    }
+    if (c === '`') { tok(c, false); i++; quoted++; if (!template()) return null; continue; }
+    if (c === '{') { depth++; i++; tok(c, true); continue; }
+    if (c === '}') {
+      i++;
+      if (!depth && holes.length) { o.cur += c; depth = holes.pop(); if (!template()) return null; continue; }
+      if (!depth) return null;
+      // after a block a statement may open with a regular expression; nothing divides a block
+      depth--; tok(c, true); continue;
+    }
+    if (c === '(') { parens.push(HEADS.has(word)); i++; tok(c, true); continue; }
+    if (c === ')') { if (!parens.length) return null; i++; tok(c, parens.pop()); continue; }
+    if (c === '/' && re) {
+      let j = i + 1, set = false;
+      for (; j < n; j++) {
+        const e = s[j];
+        if (e === '\\') j++;
+        else if (e === '\n' || e === '\r') return null;
+        else if (e === '[') set = true;
+        else if (e === ']') set = false;
+        else if (e === '/' && !set) break;
+      }
+      if (j >= n) return null;
+      WORD.lastIndex = j + 1; const flags = WORD.exec(s);
+      j += flags ? flags[0].length : 0;
+      tok(s.slice(i, j + 1), false); i = j + 1; continue;
+    }
+    if ((c >= '0' && c <= '9') || (c === '.' && d >= '0' && d <= '9')) {
+      NUM.lastIndex = i; const m = NUM.exec(s);
+      if (m) { tok(m[0], false); i += m[0].length; continue; }
+    }
+    WORD.lastIndex = i; const w = WORD.exec(s);
+    if (w) {
+      const prop = dot;
+      tok(w[0], !prop && RE_AFTER.has(w[0]));
+      if (!prop) word = w[0];
+      i += w[0].length; continue;
+    }
+    // x++ leaves a value a value, ++x leaves an operator an operator
+    if ((c === '+' || c === '-') && d === c) { o.cur += c + c; i += 2; word = ''; dot = false; continue; }
+    i++; tok(c, c !== ']'); dot = c === '.';
+  }
+  return quoted || depth || holes.length || parens.length ? null : o.text();
+}
+
+// CSS has one hazard JavaScript does not: a comment can be all that stands
+// between two tokens (a/**/b is two names, ab is one, a b is a descendant).
+// One goes only where white space or the edge of a block already keeps its
+// neighbours apart; anywhere else it stays. And the value of a custom
+// property is kept to the letter, comments and line breaks included: it is
+// the one value a script can read back as text.
+function stripCSS(s) {
+  const n = s.length, o = lines(), apart = c => !c || /[\s{};,]/.test(c);
+  let custom = false, nest = 0;
+  for (let i = 0; i < n;) {
+    const c = s[i];
+    if (c === '\n') { i++; if (custom) o.cur += c; else o.end(); continue; }
+    if ((c === ' ' || c === '\t' || c === '\r') && !o.cur) { i++; continue; }
+    if (c === '/' && s[i + 1] === '*') {
+      const j = s.indexOf('*/', i + 2);
+      if (j < 0) return null;
+      const text = s.slice(i, j + 2);
+      if (custom || KEPT.test(text) || !(apart(o.cur.slice(-1)) || apart(s[j + 2]))) o.cur += text;
+      i = j + 2; continue;
+    }
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      for (; j < n && s[j] !== c; j++) { if (s[j] === '\\') j++; else if (s[j] === '\n') return null; }
+      if (j >= n) return null;
+      o.cur += s.slice(i, j + 1); i = j + 1; continue;
+    }
+    // an address written without quotes runs to its bracket, whatever is in it
+    if (c === '(' && /url$/i.test(o.cur.slice(-3)) && !/^\(\s*["']/.test(s.slice(i, i + 80))) {
+      let j = i + 1;
+      for (; j < n && s[j] !== ')'; j++) if (s[j] === '\\') j++;
+      if (j >= n) return null;
+      o.cur += s.slice(i, j + 1); i = j + 1; continue;
+    }
+    if (custom) {
+      if (c === '{' || c === '(' || c === '[') nest++;
+      else if (c === ')' || c === ']') nest--;
+      else if (c === '}' ? --nest <= 0 : c === ';' && nest <= 0) custom = false;
+    } else if (c === '-' && s[i + 1] === '-' && apart(o.cur.slice(-1))) { custom = true; nest = 0; }
+    o.cur += c; i++;
+  }
+  return o.text();
+}
+
+// Every <script> and <style> in a page, the way a browser finds them: in
+// order, each running to its own closing tag, none inside an HTML comment.
+// `fn(tag, body, opening tag, offset)` returns the new body, or null to leave it.
+function blocks(html, fn) {
+  const open = /<!--|<(script|style)\b[^>]*>/gi;
+  let out = '', at = 0;
+  for (let m; (m = open.exec(html));) {
+    if (!m[1]) { const e = html.indexOf('-->', m.index + 2); open.lastIndex = e < 0 ? html.length : e + 3; continue; }
+    const tag = m[1].toLowerCase(), from = open.lastIndex;
+    const close = new RegExp('</' + tag + '\\b', 'gi');
+    close.lastIndex = from;
+    const e = close.exec(html);
+    if (!e) break;
+    open.lastIndex = e.index;
+    const body = fn(tag, html.slice(from, e.index), m[0], m.index);
+    if (body === null) continue;
+    out += html.slice(at, from) + body; at = e.index;
+  }
+  return out + html.slice(at);
+}
+// JSON-LD and speculation rules are data, not programs
+const isCode = (tag, opening) => tag === 'style' || !/\stype=(?!["']?(?:text\/javascript|module)\b)/i.test(opening);
+// Blocks the strip could not follow: [file, line, tag]. They ship as written.
+const UNSTRIPPED = [];
+function strip(html, f) {
+  return blocks(html, (tag, body, opening, index) => {
+    if (!isCode(tag, opening)) return null;
+    // "<!--" anywhere in a script, a comment included, changes where HTML
+    // itself takes the script to end: one that has it is left alone
+    const t = tag === 'style' ? stripCSS(body) : body.includes('<!--') ? null : stripJS(body);
+    if (t === null) { UNSTRIPPED.push([f, html.slice(0, index).split('\n').length, tag]); return null; }
+    return t && (/^[ \t\r]*\n/.test(body) ? '\n' : '') + t + (/\n[ \t\r]*$/.test(body) ? '\n' : '');
+  });
+}
+
 /* ---------- OUTPUTS ---------- */
 // fragment.html keeps its own <title> (artifact embeds use it as the tab
 // name); the served pages get theirs from the share kit instead.
@@ -253,6 +472,10 @@ out['404.html'] = fonts(siteUrl(read(src('404.html')))).split('{{FAVICON}}').joi
 // starts to count the day SITE becomes a domain of its own. The sitemap works
 // either way once its URL is handed to a search console.
 const pages = Object.values(SIDES).filter(p => out[p.file]);
+// What ships is stripped; `written` keeps each page as its sources have it,
+// for --check to hold the stripped one against.
+const written = {};
+for (const f of Object.keys(out)) if (/\.html$/.test(f)) { written[f] = out[f]; if (STRIP) out[f] = strip(out[f], f); }
 out['robots.txt'] = `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`;
 out['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -278,7 +501,8 @@ if (!CHECK) {
   }
   // A build somewhere else is a whole site: the pictures come along
   if (ROOT !== __dirname) for (const f of PICTURES) if (has(path.join(__dirname, f))) fs.copyFileSync(path.join(__dirname, f), path.join(ROOT, f));
-  console.log('built ' + Object.keys(out).map(f => `${f} (${kb(Buffer.byteLength(out[f]))})`).join(', '));
+  console.log('built ' + Object.keys(out).map(f => `${f} (${kb(Buffer.byteLength(out[f]))})`).join(', ') + (STRIP ? '' : '  [KEEP_COMMENTS: as written]'));
+  for (const [f, line, tag] of UNSTRIPPED) console.log(`note: ${f}: the <${tag}> opening on line ${line} could not be followed and ships as written`);
 } else {
   process.exit(check() ? 0 : 1);
 }
@@ -291,22 +515,76 @@ function leftovers(html) {
 }
 
 // Zero external requests is the first law of the house. Nothing in a page may
-// make the browser fetch: no script, stylesheet, image, frame or font by URL,
-// no url() that is not data or a fragment, no network API. The declared
-// exceptions are the icon links (a file beside the page, for browsers that
-// cannot draw the inline one) and addresses that are only ever read or
+// make the browser fetch: no script, stylesheet, image, frame, track or font
+// by URL, no url() that is not data or a fragment, no network API. The
+// declared exceptions are the icon links (a file beside the page, for browsers
+// that cannot draw the inline one) and addresses that are only ever read or
 // followed: canonical, og:*, anchors.
+// It reads text, not behaviour: a URL assembled at run time gets past it. What
+// it holds is the plain cases, which is how a request would arrive here: a
+// pasted embed, a CDN line, a tracking pixel.
 function fetches(html) {
   const bad = [];
-  for (const m of html.matchAll(/<(script|img|iframe|video|audio|source|embed|object|link)\b[^>]*>/g)) {
-    const tag = m[0], ref = (/\s(?:src|href|data|srcset)=["']([^"']*)/.exec(tag) || [])[1];
+  const code = [
+    /url\(\s*(?!["']?(?:data:|#|%23))[^)]{0,40}/g,
+    /@import\b[^;]{0,40}/g,
+    /image-set\(\s*["'](?!data:)[^"']{0,40}/g,
+    /\b(?:fetch|importScripts)\s*\(/g,
+    /\bimport\s*(?:\(|["'`{*])/g,
+    /\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|serviceWorker)\b/g,
+    // a picture, a sound or a worker made in script and pointed at an address
+    /\bnew\s+(?:Image|Audio|Worker|SharedWorker)\s*\(\s*["'`](?!data:|blob:)[^"'`]{0,40}/g,
+    /\.(?:src|srcset|poster)\s*=(?!=)\s*(["'`])(?!data:|blob:|\1)[^"'`]{0,40}/g,
+    /\.setAttribute\(\s*["'](?:src|srcset|poster)["']\s*,\s*["'`](?!data:|blob:)[^"'`]{0,40}/g,
+  ];
+  for (const m of html.matchAll(/<(script|img|iframe|video|audio|source|track|embed|object|link|input|use|image|feImage)\b[^>]*>/g)) {
+    const tag = m[0], ref = (/\s(?:src|(?:xlink:)?href|data|srcset)=["']([^"']*)/.exec(tag) || [])[1];
     if (ref === undefined || /^data:/.test(ref)) continue;
     if (m[1] === 'link' && /rel="canonical"/.test(tag)) continue;
     if (m[1] === 'link' && /rel="(?:icon|apple-touch-icon)"/.test(tag) && /^[\w.-]+\.png$/.test(ref)) continue;
+    // inside an SVG, a fragment points at another part of the same drawing
+    if (/^(?:use|image|feImage)$/.test(m[1]) && /^#/.test(ref)) continue;
     bad.push(tag.slice(0, 90));
   }
-  for (const m of html.matchAll(/url\(\s*(?!["']?(?:data:|#|%23))[^)]{0,40}|@import\b[^;]{0,40}|\b(?:fetch|importScripts)\s*\(|\b(?:XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/g)) bad.push(m[0]);
+  // attributes that fetch or send by themselves: a poster frame, a click ping, a form that posts somewhere
+  for (const m of html.matchAll(/<(video|a|area|form|button|input|body|table|td|th)\b[^>]*?\s((?:poster|ping|action|formaction|background)=(?!["']?(?:data:|mailto:))["']?[^"'\s>]{0,40})/g)) bad.push(`<${m[1]} ${m[2]}`);
+  for (const re of code) for (const m of html.matchAll(re)) bad.push(m[0]);
   return bad;
+}
+
+// A stylesheet whose braces do not pair up loses every rule after the slip,
+// and the browser says nothing. Returns what is wrong and where, or ''.
+function braces(css, line = 1) {
+  const open = [];
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === '\n') line++;
+    else if (c === '/' && css[i + 1] === '*') {
+      const j = css.indexOf('*/', i + 2);
+      if (j < 0) return `the comment opened on line ${line} never closes`;
+      line += css.slice(i, j).split('\n').length - 1; i = j + 1;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      for (; j < css.length && css[j] !== c; j++) { if (css[j] === '\\') j++; else if (css[j] === '\n') break; }
+      if (css[j] !== c) return `the string opened on line ${line} never closes`;
+      i = j;
+    } else if (c === '{') open.push(line);
+    else if (c === '}' && !open.pop()) return `the "}" on line ${line} closes nothing`;
+  }
+  return open.length ? `the "{" on line ${open[0]} is never closed` : '';
+}
+// The stylesheet text of a source file, each piece with the line it starts
+// on. A .css file is one piece. A page part holds what stands between its
+// <style> tags, and Side A's sheet is opened by one part and closed by the next.
+function sheets(p) {
+  const t = fs.readFileSync(p, 'utf8'), found = [];
+  if (/\.css$/.test(p)) return [[t, 1]];
+  const piece = (from, to) => found.push([t.slice(from, to), t.slice(0, from).split('\n').length]);
+  const end = from => { const e = t.indexOf('</style', from); return e < 0 ? t.length : e; };
+  const first = t.search(/<style\b/), shut = t.indexOf('</style');
+  if (shut >= 0 && (first < 0 || shut < first)) piece(0, shut);
+  for (const m of t.matchAll(/<style\b[^>]*>/g)) piece(m.index + m[0].length, end(m.index));
+  return found;
 }
 
 // Width and height of a JPEG, from its first start-of-frame marker
@@ -321,11 +599,24 @@ function jpegSize(buf) {
 function check() {
   const fails = [], fail = (f, msg) => fails.push(`${f}: ${msg}`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aci-check-'));
+  // Each source stylesheet by itself first, so a slip is named by file and line
+  const SRC = path.join(__dirname, 'src') + path.sep;
+  for (const p of SOURCES) if (p.startsWith(SRC) && /\.(?:css|html)$/.test(p)) for (const [css, line] of sheets(p)) {
+    const why = braces(css, line);
+    if (why) fail(path.relative(__dirname, p), why);
+  }
+  const sourcesBalance = !fails.length;
+  const found = html => { const list = []; blocks(html, (tag, body, opening, index) => { list.push({ tag, body, opening, index }); return null; }); return list; };
   for (const f of Object.keys(out)) {
     const html = out[f];
     for (const l of leftovers(html)) fail(f, `unreplaced placeholder ${l}`);
     if (!/\.html$/.test(f)) continue;
     for (const b of fetches(html)) fail(f, `would make a request: ${b}`);
+
+    // The strip may only have touched the inside of scripts and stylesheets
+    const here = found(html), asWritten = found(written[f]);
+    const shell = h => blocks(h, (tag, body, opening) => isCode(tag, opening) ? '' : null);
+    if (here.length !== asWritten.length || shell(html) !== shell(written[f])) fail(f, 'the strip changed something outside the scripts and stylesheets. KEEP_COMMENTS=1 builds without it');
 
     // Every script, parsed two ways. `node --check` is the reference; the vm
     // pass reads it the way a browser does, as a classic script, where a
@@ -333,19 +624,29 @@ function check() {
     // One <script> per module means a syntax error is otherwise silent: the
     // module just never runs and its fallback shows.
     let n = 0;
-    for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
-      const at = html.slice(0, m.index).split('\n').length, code = m[2];
-      if (/type="(?:application\/ld\+json|speculationrules)"/.test(m[1])) {
+    here.forEach((b, k) => {
+      const at = html.slice(0, b.index).split('\n').length, code = b.body;
+      if (b.tag === 'style') {
+        // ...and every stylesheet as the page carries it, the ones the build writes included
+        const why = sourcesBalance && braces(code, at);
+        if (why) fail(f, `<style> opening on line ${at}: ${why}`);
+        return;
+      }
+      if (/type="(?:application\/ld\+json|speculationrules)"/.test(b.opening)) {
         try { JSON.parse(code); } catch (e) { fail(f, `line ${at}: JSON block does not parse: ${e.message}`); }
-        continue;
+        return;
       }
       const file = path.join(tmp, `${f.replace(/\W/g, '_')}-${++n}.js`);
       fs.writeFileSync(file, code);
       const r = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
       let err = r.status ? r.stderr.split('\n').slice(0, 5).join('\n    ').replace(file, 'script') : '';
       if (!err) try { new vm.Script(code); } catch (e) { err = String(e); }
-      if (err) fail(f, `<script> opening on line ${at} does not parse:\n    ${err}`);
-    }
+      if (!err) return;
+      // a script that parses as written and not as shipped was broken by the strip, not by its author
+      let blame = '';
+      if (STRIP && asWritten[k]) try { new vm.Script(asWritten[k].body); blame = '\n    It parses as written: the strip broke it. KEEP_COMMENTS=1 builds without the strip; node --expose-internals tools/strip-proof.js says where.'; } catch (e) {}
+      fail(f, `<script> opening on line ${at} does not parse:\n    ${err}${blame}`);
+    });
 
     // An id is a promise to every script and anchor that uses it
     const ids = {}, markup = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
@@ -361,10 +662,12 @@ function check() {
     if (f === SIDES.a.file && !ONLY) for (const mod of readDir(FX, '.html')) if (!read(src('03-body.html')).includes(`<!--FX:${mod.name}-->`)) fail(f, `src/fx/${mod.name}.html has no <!--FX:${mod.name}--> slot in src/03-body.html`);
 
     const raw = Buffer.byteLength(html), gz = zlib.gzipSync(html, { level: 9 }).length;
-    console.log(`${f.padEnd(17)} ${kb(raw).padStart(7)} raw (budget ${p.budget.raw}KB)  ${kb(gz).padStart(6)} gzip (budget ${p.budget.gz}KB)  ${n} scripts`);
-    if (raw > p.budget.raw * 1024) fail(f, `${kb(raw)} raw is over its ${p.budget.raw}KB budget`);
-    if (gz > p.budget.gz * 1024) fail(f, `${kb(gz)} gzip is over its ${p.budget.gz}KB budget`);
+    console.log(`${f.padEnd(17)} ${kb(raw).padStart(7)} raw (budget ${p.budget.raw}KB)  ${kb(gz).padStart(6)} gzip (budget ${p.budget.gz}KB)  ${n} scripts` + (STRIP ? '' : '  [KEEP_COMMENTS: as written, not held to the budget]'));
+    // the budgets are for what ships by default, the stripped page
+    if (STRIP && raw > p.budget.raw * 1024) fail(f, `${kb(raw)} raw is over its ${p.budget.raw}KB budget`);
+    if (STRIP && gz > p.budget.gz * 1024) fail(f, `${kb(gz)} gzip is over its ${p.budget.gz}KB budget`);
   }
+  for (const [f, line, tag] of UNSTRIPPED) console.log(`note: ${f}: the <${tag}> opening on line ${line} could not be followed and ships as written`);
   fs.rmSync(tmp, { recursive: true, force: true });
 
   // What is served is what is built: the outputs are committed, so a source
@@ -385,6 +688,6 @@ function check() {
   }
 
   if (fails.length) console.error('\nFAILED\n  ' + fails.join('\n  '));
-  else console.log('ok: scripts parse, no leftovers, no requests, inside budget, disk matches the build');
+  else console.log(`ok: scripts parse, stylesheets balance, no leftovers, no requests, ${STRIP ? 'inside budget' : 'budget not held'}, disk matches the build`);
   return !fails.length;
 }

@@ -34,7 +34,7 @@
   if (!ACI.GL) return;
   ACI.B3D_ACTS = function (K) {
     var GL = ACI.GL, M = GL.m4, S = {}, E = {}, P = null, gl = null;
-    var clamp = K.clamp, smooth = K.smooth, mix = K.mix, env = K.env, rnd = K.rnd, line = K.line, box = K.box;
+    var clamp = K.clamp, smooth = K.smooth, mix = K.mix, env = K.env, rnd = K.rnd, line = K.line, box = K.box, m4 = K.m4;
     var TAU = 6.283185307;
 
     /* ============================================================
@@ -173,7 +173,7 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
     /* nose at -z, 18 m, swing wings swept: the silhouette everyone's bedroom
        wall had in 1986 */
     function jetMesh() {
-      var s = sculpt(), i;
+      var s = sculpt();
       s.m(0).loft([[-9.6, 0, .0, .04, .04], [-8.2, 0, .02, .34, .32], [-6.2, 0, .12, .62, .62], [-4.2, 0, .2, .85, .8], [-2.2, 0, .15, 1.05, .85], [0, 0, .1, 1.1, .72], [3, 0, .15, .95, .55], [6, 0, .15, .6, .34], [8, 0, .12, .2, .12]], 14, 2, 3);
       s.m(1).loft([[-6.4, 0, .6, .12, .1], [-5.4, 0, .82, .42, .42], [-4.2, 0, .95, .5, .5], [-2.8, 0, .85, .42, .36], [-1.6, 0, .7, .1, .1]], 10, 2, 2);
       [1, -1].forEach(function (k) {
@@ -258,7 +258,13 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
        ============================================================ */
     var bones = new Float32Array(160), ID = M.ident(), A = {}; /* A: this frame's cue sheet */
     function setBones(list) { for (var i = 0; i < 10; i++) bones.set(list && list[i] || ID, i * 16); }
-    function pivot(y, z, a) { return M.chain(M.trans(0, y, z), M.rotX(a), M.trans(0, -y, -z)); }
+    /* Its matrices and points are made once and refilled. At sixty frames a
+       second whatever a frame makes fresh is the collector's to clear. */
+    var MS = new Float32Array(16), MF = new Float32Array(16), RA = [0, 0, 0], V3 = [0, 0, 0], V4 = [0, 0, 0, 0], HBN = [ID, new Float32Array(16), new Float32Array(16)];
+    A.jm = M.ident(); A.mm = M.ident(); A.hm = M.ident(); A.wm = M.ident(); A.mb = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(M.ident);
+    A.hp = [0, 0, 0]; A.hb = [0, 0, 0]; A.hl = [0, 0, 0, 0]; A.p1 = [0, 0, 0]; A.p2 = [0, 0, 0]; A.lp = [0, 0, 0]; A.bc = [0, 0, 0, 0]; A.bd = [.62, .04, -.8];
+    function pivot(o, y, z, a) { m4.tr(o, 0, y, z); M.mulTo(o, o, m4.rx(MS, a)); return M.mulTo(o, o, m4.tr(MS, 0, -y, -z)); }
+    function knee(p) { return -.12 - .85 * Math.pow(Math.max(0, Math.cos(p)), 2) * (Math.cos(p) > 0 ? 1 : 0); }
 
     /* unit direction (azimuth right of straight ahead, elevation), metres */
     function dir(az, el, d, out) { var a = az * .0174533, e = el * .0174533; out[0] = Math.sin(a) * Math.cos(e) * d; out[1] = Math.sin(e) * d; out[2] = -Math.cos(a) * Math.cos(e) * d; return out; }
@@ -274,13 +280,22 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
        also what shows us its belly and both burners instead of a line. */
     function jetAt(t, port, eye, out) {
       var d = t < 0 ? t * 120 : t * (26 + 13 * t), u = mix(port ? 5 : 9, port ? 1 : 3, smooth(t / 3)), h = port ? 4 + .12 * d : 5 + .17 * d;
-      var p = K.roadP(u, h, d - 8); out[0] = p[0]; out[1] = p[1]; out[2] = p[2]; return out;
+      return K.roadP(u, h, d - 8, out);
     }
     /* metres the rival is ahead of us. We come up on it at the city line, it
        holds a few lengths off down the avenue (clear of the copy, and never
        past the lens), is still a nose in front when the camera crosses to
        the side, and is dropped on the expressway. */
-    var j0 = [0, 0, 0], j1 = [0, 0, 0], RIV = K.bake([[0, 150], [.97, 150], [1.05, 60], [1.15, 26], [1.32, 18], [1.6, 20], [1.82, 14], [1.98, 10], [2.14, 9], [2.3, 4], [2.46, -7.2], [2.56, -26], [2.7, -90], [6, -90]], .03), rv = [0];
+    /* a point in the jet's own frame, and a stroke along its tail from one
+       engine (jSd: which) */
+    var jX = null, jY = null, jZ = null, jSc = 1.55, jEn = 0, jSd = 1, N0 = [0, 0, 0], N1 = [0, 0, 0], N2 = [0, 0, 0], N3 = [0, 0, 0];
+    function jN(o, u, v, w) { o[0] = j0[0] + (jX[0] * u + jY[0] * v + jZ[0] * w) * jSc; o[1] = j0[1] + (jX[1] * u + jY[1] * v + jZ[1] * w) * jSc; o[2] = j0[2] + (jX[2] * u + jY[2] * v + jZ[2] * w) * jSc; return o; }
+    function jdl(r, l0, l1, R, G, B, h) { var p = jN(N2, jSd * 1.25, -.1, 8.5 + l0), g = jN(N3, jSd * 1.25, -.1, 8.5 + l1); line(p[0], p[1], -p[2], r, g[0] - p[0], g[1] - p[1], -(g[2] - p[2]), 0, R * jEn, G * jEn, B * jEn, h); }
+    /* the bridge's cable: side span up, main span down and up, side span down */
+    function cable(s, SP) { return s < -SP ? 12 + 42 * Math.pow((s + SP + 90) / 90, 1.5) : (s > 0 ? 12 + 42 * Math.pow(1 - s / 90, 1.5) : 14 + 40 * Math.pow((s + SP / 2) / (SP / 2), 2)); }
+    /* where the sea closed over something: two rings going out */
+    function ring(tt, p, w, e, sea) { if (tt < 0 || tt > 6) return; for (var r = 0; r < 2; r++) { var R = 6 + (tt - r * .7) * 13; if (tt < r * .7) continue; var al = e * w * .9 * Math.exp(-tt * .7); for (var i = 0; i < 26; i++) { var g0 = i / 26 * TAU, g1 = (i + 1) / 26 * TAU; line(p[0] + Math.cos(g0) * R, sea + .3, -p[2] + Math.sin(g0) * R, .9, (Math.cos(g1) - Math.cos(g0)) * R, 0, (Math.sin(g1) - Math.sin(g0)) * R, 0, .06 * al, .7 * al, 1.1 * al, .2); } } }
+    var j0 = [0, 0, 0], j1 = [0, 0, 0], GIRD = [27, 41, 52], RIV = K.bake([[0, 150], [.97, 150], [1.05, 60], [1.15, 26], [1.32, 18], [1.6, 20], [1.82, 14], [1.98, 10], [2.14, 9], [2.3, 4], [2.46, -7.2], [2.56, -26], [2.7, -90], [6, -90]], .03), rv = [0];
 
     /* called by world3d's dress(): fills the cue sheet and stands the parts
        of each act that are boxes and capsules. c: {T, D, time, rm, port,
@@ -302,18 +317,18 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
           A.jet = e; jetAt(t, port, c.eye, j0); jetAt(t + .06, port, c.eye, j1);
           var f = M.norm([j1[0] - j0[0], j1[1] - j0[1], j1[2] - j0[2]]), fl = rm ? .9 : .86 + .14 * Math.sin(time * 41) * Math.sin(time * 27), len = 9 + 3 * fl;
           /* right over the lens the plume is the whole frame: it is turned up as the machine gets clear */
-          var nr = .25 + .75 * smooth((t - .3) / .9);
+          var nr = .06 + .94 * smooth((t - .75) / .9);
           var bank = -.62 * smooth(t / 1.6) * (1 - smooth((t - 3.6) / 2)), z = [-f[0], -f[1], -f[2]], x = M.norm(M.cross([Math.sin(bank) * -.9, 1, 0], z)), y = M.cross(z, x);
-          var s = 1.55; A.jm = new Float32Array([x[0] * s, x[1] * s, x[2] * s, 0, y[0] * s, y[1] * s, y[2] * s, 0, z[0] * s, z[1] * s, z[2] * s, 0, j0[0], j0[1], j0[2], 1]);
-          var N = function (u, v, w) { return [j0[0] + (x[0] * u + y[0] * v + z[0] * w) * s, j0[1] + (x[1] * u + y[1] * v + z[1] * w) * s, j0[2] + (x[2] * u + y[2] * v + z[2] * w) * s]; };
+          var s = jSc, jm = A.jm; jm[0] = x[0] * s; jm[1] = x[1] * s; jm[2] = x[2] * s; jm[4] = y[0] * s; jm[5] = y[1] * s; jm[6] = y[2] * s; jm[8] = z[0] * s; jm[9] = z[1] * s; jm[10] = z[2] * s; jm[12] = j0[0]; jm[13] = j0[1]; jm[14] = j0[2];
+          jX = x; jY = y; jZ = z; jEn = e;
           for (k = -1; k <= 1; k += 2) {
-            var n0 = N(k * 1.25, -.1, 8.5), dl = function (r, l0, l1, R, G, B, h) { var p = N(k * 1.25, -.1, 8.5 + l0), g = N(k * 1.25, -.1, 8.5 + l1); line(p[0], p[1], -p[2], r, g[0] - p[0], g[1] - p[1], -(g[2] - p[2]), 0, R * e, G * e, B * e, h); };
-            dl(2.6, 0, len * 1.25, .85 * nr, .26 * nr, .5 * nr, 0); dl(1.05, 0, len, 2.2 * fl, .95 * fl, .4 * fl, 0); dl(.34, 0, len * .4, 1.6, 1.35, 1.5, .5);
-            for (i = 0; i < 4; i++) dl(.42 - i * .06, 1.3 + i * 1.55, 1.5 + i * 1.55, 1.3 - i * .25, .95 - i * .2, 1.1 - i * .15, .2); /* shock diamonds */
+            jSd = k; var n0 = jN(N0, k * 1.25, -.1, 8.5);
+            jdl(2.6, 0, len * 1.25, .85 * nr, .26 * nr, .5 * nr, 0); jdl(1.05, 0, len, 2.2 * fl, .95 * fl, .4 * fl, 0); jdl(.34, 0, len * .4, 1.6, 1.35, 1.5, .5);
+            for (i = 0; i < 4; i++) jdl(.42 - i * .06, 1.3 + i * 1.55, 1.5 + i * 1.55, 1.3 - i * .25, .95 - i * .2, 1.1 - i * .15, .2); /* shock diamonds */
             line(n0[0], n0[1], -n0[2], 5.6, 0, 0, 0, 0, .9 * fl * e * nr, .38 * fl * e * nr, .24 * fl * e * nr, 0);
-            q = N(k * 9.6, .1, 5); line(q[0], q[1], -q[2], .55, 0, 0, 0, 0, (k > 0 ? .1 : 1.4) * e, (k > 0 ? 1.4 : .1) * e, .2 * e, .3);
+            q = jN(N1, k * 9.6, .1, 5); line(q[0], q[1], -q[2], .55, 0, 0, 0, 0, (k > 0 ? .1 : 1.4) * e, (k > 0 ? 1.4 : .1) * e, .2 * e, .3);
             /* vapour off the wing tips while it is pulling */
-            var vp = clamp(1.4 - Math.abs(t - 1.6), 0, 1) * .16 * e; if (vp > .01) { b = N(k * 9.6, .1, 30); line(q[0], q[1], -q[2], .3, b[0] - q[0], b[1] - q[1], -(b[2] - q[2]), 0, vp, vp * .7, vp, 0); }
+            var vp = clamp(1.4 - Math.abs(t - 1.6), 0, 1) * .16 * e; if (vp > .01) { b = jN(V3, k * 9.6, .1, 30); line(q[0], q[1], -q[2], .3, b[0] - q[0], b[1] - q[1], -(b[2] - q[2]), 0, vp, vp * .7, vp, 0); }
           }
           /* its light on us as it goes over */
           var lk = e * Math.exp(-Math.pow((t - .55) / .62, 2)); if (lk > .01) { kd[0] = f[0] * .5; kd[1] = .86; kd[2] = f[2] * .5; kc[0] = 1.5 * lk; kc[1] = .55 * lk; kc[2] = .34 * lk; }
@@ -336,12 +351,11 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
             line(i * 11.3, 1, ts - 1.7, .5, 0, 52, 0, 1, 1.25 * v, .46 * v, .2 * v, .7); line(i * 11.3, 2, ts - 1.7, 3.2, 0, 0, 0, 1, .5 * v, .2 * v, .1 * v, 0);
             line(i * 12.6, 55.5, ts, 2.6, 0, 0, 0, 1, 1.1 * v, .12 * v, .12 * v, .1);
           }
-          [27, 41, 52].forEach(function (y, n) { box(0, y, ts, 0, 25, n ? 1.4 : 2.2, 2, 0, .2, .07, .22, 0, 0, 1, 0, v); line(-11, y - (n ? 1 : 1.4), ts - 1.2, .2, 22, 0, 0, 1, (n ? 1.1 : 1.3) * v, (n ? .22 : .5) * v, (n ? .6 : .2) * v, .6); });
+          for (var n = 0; n < 3; n++) { var gy = GIRD[n]; box(0, gy, ts, 0, 25, n ? 1.4 : 2.2, 2, 0, .2, .07, .22, 0, 0, 1, 0, v); line(-11, gy - (n ? 1 : 1.4), ts - 1.2, .2, 22, 0, 0, 1, (n ? 1.1 : 1.3) * v, (n ? .22 : .5) * v, (n ? .6 : .2) * v, .6); }
         }
         /* cables: side span up, main span down and up, side span down */
         for (i = -1; i <= 1; i += 2) for (k = 0; k < 40; k++) {
-          var c0 = -SP - 90 + k * 8.75, cy = function (s) { return s < -SP ? 12 + 42 * Math.pow((s + SP + 90) / 90, 1.5) : (s > 0 ? 12 + 42 * Math.pow(1 - s / 90, 1.5) : 14 + 40 * Math.pow((s + SP / 2) / (SP / 2), 2)); };
-          var h0 = cy(c0), h1 = cy(c0 + 8.75); if (Math.abs(bs + c0) > 460) continue;
+          var c0 = -SP - 90 + k * 8.75, h0 = cable(c0, SP), h1 = cable(c0 + 8.75, SP); if (Math.abs(bs + c0) > 460) continue;
           line(i * 12.6, h0, bs + c0, .16, 0, h1 - h0, 8.75, 1, .5 * v, .16 * v, .36 * v, .5); line(i * 12.6, h0, bs + c0, 1.0, 0, 0, 0, 1, 1.6 * v, 1.15 * v, .6 * v, .25);
           if (k % 2 && !port) line(i * 12.6, 1, bs + c0, .07, 0, h0 - 1, 0, 1, .46 * v, .17 * v, .4 * v, .4);
         }
@@ -354,14 +368,16 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
          nearer than that: a hologram you can drive through is a pink blob. */
       e = env(T, 1.16, 1.42, 1.86, 1.95);
       if (e > .01) {
-        A.man = e; var ms = (port ? 54 : 64) + 76 * smooth((1.86 - T) / .62), g = rm ? 1.05 : time * 1.75, sc = port ? 12.5 : 18, hd, st, lift = Math.abs(Math.cos(g)) * .035, mu = port ? -6.6 : -9.4;
-        hd = K.heading(ms); a = K.roadP(mu, 0, ms);
-        A.mm = M.chain(M.trans(a[0], a[1] + (lift - .02) * sc, a[2]), M.rotY(hd + (port ? -.10 : -.18)), M.scale(sc, sc, sc));
-        var L = Math.sin(g) * .46, kn = function (p) { return -.12 - .85 * Math.pow(Math.max(0, Math.cos(p)), 2) * (Math.cos(p) > 0 ? 1 : 0); };
-        /* forward is -z: a positive turn about x swings the foot forward */
-        var lL = pivot(.9, 0, L), lR = pivot(.9, 0, -L), aL = pivot(1.42, 0, -L * .7), aR = pivot(1.42, 0, L * .34);
-        st = pivot(.0, 0, -.03 + .012 * Math.sin(g * 2));
-        A.mb = [st, lL, M.mul(lL, pivot(.51, 0, kn(g))), lR, M.mul(lR, pivot(.51, 0, kn(g + 3.1416))), aL, M.mul(aL, pivot(1.19, 0, .28 + .18 * Math.max(0, -Math.sin(g)))), aR, M.mul(aR, pivot(1.19, 0, .1))];
+        A.man = e; var ms = (port ? 54 : 64) + 76 * smooth((1.86 - T) / .62), g = rm ? 1.05 : time * 1.75, sc = port ? 12.5 : 18, hd, lift = Math.abs(Math.cos(g)) * .035, mu = port ? -6.6 : -9.4;
+        hd = K.heading(ms); a = K.roadP(mu, 0, ms, RA);
+        M.mulTo(A.mm, m4.tr(A.mm, a[0], a[1] + (lift - .02) * sc, a[2]), m4.ry(MS, hd + (port ? -.10 : -.18))); M.mulTo(A.mm, A.mm, m4.sc(MS, sc, sc, sc));
+        /* stance, then each leg and its shin, each arm and its forearm.
+           Forward is -z: a positive turn about x swings the foot forward */
+        var L = Math.sin(g) * .46, mb = A.mb;
+        pivot(mb[0], .0, 0, -.03 + .012 * Math.sin(g * 2));
+        pivot(mb[1], .9, 0, L); pivot(mb[3], .9, 0, -L); pivot(mb[5], 1.42, 0, -L * .7); pivot(mb[7], 1.42, 0, L * .34);
+        M.mulTo(mb[2], mb[1], pivot(mb[2], .51, 0, knee(g))); M.mulTo(mb[4], mb[3], pivot(mb[4], .51, 0, knee(g + 3.1416)));
+        M.mulTo(mb[6], mb[5], pivot(mb[6], 1.19, 0, .28 + .18 * Math.max(0, -Math.sin(g)))); M.mulTo(mb[8], mb[7], pivot(mb[8], 1.19, 0, .1));
         line(mu, .4, ms, 13, 0, 0, 0, 1, .02 * e, .13 * e, .2 * e, 0); /* the projector's spill */
       }
       /* the rival. White, louder than us, and out of its depth past midnight */
@@ -393,14 +409,14 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
         A.heli = 1; var out = 1 - e, sw = rm ? 4.6 : time;
         var hu = (port ? 23 : -15) + Math.sin(sw * .5) * 3.2, hs = (port ? 41 : -44) + Math.sin(sw * .37 + 1) * (port ? 2 : 5), hh = (port ? 9 : 16.5) + Math.sin(sw * .9) * .8 + out * out * 60;
         if (port) { q = ((c.D + hs - 620) % 320 + 480) % 320 - 160; hh += 6.5 * Math.exp(-q * q / 900); } /* down in the portrait frame he has to hop the overpasses */
-        a = K.roadP(hu, hh, hs); b = K.roadP(c.cu + Math.sin(sw * .8) * .8, .4, c.cs + Math.sin(sw * .6 + 2) * 1.1);
-        A.hp = a; A.hb = b;
+        a = K.roadP(hu, hh, hs, A.hp); b = K.roadP(c.cu + Math.sin(sw * .8) * .8, .4, c.cs + Math.sin(sw * .6 + 2) * 1.1, A.hb);
         var face = Math.atan2(b[0] - a[0], b[2] - a[2]) + Math.PI, toward = K.heading(hs);
-        A.hm = M.chain(M.trans(a[0], a[1], a[2]), M.rotY(mix(face, port ? face : toward, .35) + Math.sin(sw * .5) * .1), M.rotX(-.14), M.rotZ(-Math.cos(sw * .5) * .12), M.scale(port ? 1.7 : 1.5, port ? 1.7 : 1.5, port ? 1.7 : 1.5));
+        M.mulTo(A.hm, m4.tr(A.hm, a[0], a[1], a[2]), m4.ry(MS, mix(face, port ? face : toward, .35) + Math.sin(sw * .5) * .1)); M.mulTo(A.hm, A.hm, m4.rx(MS, -.14)); M.mulTo(A.hm, A.hm, m4.rz(MS, -Math.cos(sw * .5) * .12));
+        M.mulTo(A.hm, A.hm, m4.sc(MS, port ? 1.7 : 1.5, port ? 1.7 : 1.5, port ? 1.7 : 1.5));
         A.hr = rm ? .5 : time * 23;
-        q = M.pt(A.hm, [0, -1.2, -2.2]); A.hl = q; A.sI = e * (1 - (c.tun.a || 0));
+        q = m4.pt(A.hl, A.hm, 0, -1.2, -2.2); A.sI = e * (1 - (c.tun.a || 0));
         line(q[0], q[1], -q[2], 2.4, 0, 0, 0, 0, .8 * A.sI, .85 * A.sI, 1.05 * A.sI, .1);
-        q = M.pt(A.hm, [0, 2.75, 9]); line(q[0], q[1], -q[2], .8, 0, 0, 0, 0, 1.2 * e * (rm ? .6 : .5 + .5 * Math.sin(time * 4)), .05, .08, .1);
+        q = m4.pt(V4, A.hm, 0, 2.75, 9); line(q[0], q[1], -q[2], .8, 0, 0, 0, 0, 1.2 * e * (rm ? .6 : .5 + .5 * Math.sin(time * 4)), .05, .08, .1);
         A.spot = A.sI * .62; A.su = c.cu; A.ss = c.cs;
         f = M.norm([a[0] - b[0], a[1] - b[1], a[2] - b[2]]); kd[0] = f[0]; kd[1] = f[1]; kd[2] = f[2]; k = A.sI * 1.15; kc[0] = .82 * k; kc[1] = .9 * k; kc[2] = 1.12 * k;
       }
@@ -414,20 +430,20 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       e = env(T, 3.44, 3.54, 3.92, 3.98);
       if (e > .01) {
         var FL = 4.4; t = rm ? 2.05 : (T - 3.56) / .32 * FL + .2 * Math.sin(time * .5); A.wt = t;
-        var tr = clamp(t / FL, 0, 1), wd = port ? 190 : 122, wa = stage(c, port ? -.12 : .08), wr = stage(c, port ? .16 : .30) - wa;
+        var tr = clamp(t / FL, 0, 1), wd = port ? 190 : 250, wa = stage(c, port ? -.12 : .08), wr = stage(c, port ? .16 : .30) - wa;
         dir(wa + wr * tr, 0, wd, j0); j0[0] += c.eye[0]; j0[2] += c.eye[2];
         if (t > -.2 && t < FL + .5) {
-          A.whale = e; var top = port ? 30 : 34, WY = c.sea - 22 + (top + 22) * 4 * tr * (1 - tr), pitch = mix(1.18, -1.0, smooth(tr * 1.02)) , W2 = port ? 44 : 50;
-          j0[1] = WY; A.wm = M.chain(M.trans(j0[0], WY, j0[2]), M.rotY((-wa - 64) * .0174533), M.rotX(pitch), M.rotZ(-.55 * smooth(tr * 1.6)), M.scale(W2, W2, W2)); A.wb = mix(-1.5, 1.7, smooth(tr * 1.1));
+          A.whale = e; var top = port ? 30 : 70, dip = port ? 22 : 45, WY = c.sea - dip + (top + dip) * 4 * tr * (1 - tr), pitch = mix(1.18, -1.0, smooth(tr * 1.02)), W2 = port ? 44 : 102;
+          j0[1] = WY; M.mulTo(A.wm, m4.tr(A.wm, j0[0], WY, j0[2]), m4.ry(MS, (-wa - 64) * .0174533)); M.mulTo(A.wm, A.wm, m4.rx(MS, pitch)); M.mulTo(A.wm, A.wm, m4.rz(MS, -.55 * smooth(tr * 1.6))); M.mulTo(A.wm, A.wm, m4.sc(MS, W2, W2, W2)); A.wb = mix(-1.5, 1.7, smooth(tr * 1.1));
           line(j0[0], WY, -j0[2], 30, 0, 0, 0, 0, .008 * e, .05 * e, .085 * e, 0);
         }
         /* out, and back in: the sea answers twice */
-        A.splash = e; A.s1 = t - .75; A.s2 = t - FL * .86; dir(wa, 0, wd, j0); A.p1 = [j0[0] + c.eye[0], c.sea, j0[2] + c.eye[2]]; dir(wa + wr, 0, wd, j0); A.p2 = [j0[0] + c.eye[0], c.sea, j0[2] + c.eye[2]];
-        [[A.s1, A.p1, .7], [A.s2, A.p2, 1]].forEach(function (w) { var tt = w[0]; if (tt < 0 || tt > 6) return; for (var r = 0; r < 2; r++) { var R = 6 + (tt - r * .7) * 13; if (tt < r * .7) continue; var al = e * w[2] * .9 * Math.exp(-tt * .7); for (var i = 0; i < 26; i++) { var g0 = i / 26 * TAU, g1 = (i + 1) / 26 * TAU; line(w[1][0] + Math.cos(g0) * R, c.sea + .3, -w[1][2] + Math.sin(g0) * R, .9, (Math.cos(g1) - Math.cos(g0)) * R, 0, (Math.sin(g1) - Math.sin(g0)) * R, 0, .06 * al, .7 * al, 1.1 * al, .2); } } });
+        A.splash = e; A.s1 = t - .75; A.s2 = t - FL * .86; dir(wa, 0, wd, j0); A.p1[0] = j0[0] + c.eye[0]; A.p1[1] = c.sea; A.p1[2] = j0[2] + c.eye[2]; dir(wa + wr, 0, wd, j0); A.p2[0] = j0[0] + c.eye[0]; A.p2[1] = c.sea; A.p2[2] = j0[2] + c.eye[2];
+        ring(A.s1, A.p1, .7, e, c.sea); ring(A.s2, A.p2, 1, e, c.sea);
       }
       e = env(T, 2.95, 3.14, 3.92, 4.2); A.lh = e;
       if (e > .01) {
-        a = K.lhAz(T, port); A.lp = [Math.sin(a) * 250, c.sea + 25.5, -Math.cos(a) * 250];
+        a = K.lhAz(T, port); A.lp[0] = Math.sin(a) * 250; A.lp[1] = c.sea + 25.5; A.lp[2] = -Math.cos(a) * 250;
         A.lth = rm ? 2.2 : time * .42 + T * 9; A.beams = e; /* the journey turns the lamp too: it finds you as you pass, not when the clock says */
         /* th runs in (x, ahead). How squarely is a beam looking at the car? */
         for (k = 0; k < 2; k++) { var th = A.lth + k * Math.PI, co = Math.cos(th) * -Math.sin(a) + Math.sin(th) * -Math.cos(a); if (co > .5) { b = e * Math.pow(co, 140); if (b > .01) { kd[0] = Math.sin(a) * .97; kd[1] = .24; kd[2] = -Math.cos(a) * .97; kc[0] = 1.7 * b; kc[1] = 1.45 * b; kc[2] = 1.05 * b; line(A.lp[0], A.lp[1], -A.lp[2], 14, 0, 0, 0, 0, .8 * b, .68 * b, .5 * b, 0); } } }
@@ -450,7 +466,7 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       e = env(T, 5.0, 5.12, 5.6, 5.74);
       if (e > .01) {
         A.bird = e; t = rm ? .5 : (T - 5.0) / .74 + .01 * Math.sin(time * .4);
-        dir(mix(-24, 24, t) * (port ? .5 : 1), (port ? 11 : 12) + Math.sin(t * 3.14) * 1.5, port ? 175 : 128, j0); A.bc = [c.eye[0] + j0[0], c.eye[1] + j0[1], c.eye[2] + j0[2], 0]; A.bd = [.62, .04, -.8];
+        dir(mix(-24, 24, t) * (port ? .5 : 1), (port ? 11 : 12) + Math.sin(t * 3.14) * 1.5, port ? 175 : 128, j0); A.bc[0] = c.eye[0] + j0[0]; A.bc[1] = c.eye[1] + j0[1]; A.bc[2] = c.eye[2] + j0[2];
       }
       /* the finale is the one place the extras are the picture: a machine
          that had to shed them still gets its rays and a thinner fall of
@@ -482,11 +498,12 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       [-.635, .865, -.665, .50, -.685, .22, -.375, .22, -.41, .50, -.40, .74],
       [-.49, .925, -.42, .87, -.22, .77, 0, .72], [-.40, .74, -.21, .69, 0, .66],
       [-.61, .22, -.60, 0, -.50, 0, -.525, .22], [-.47, .22, -.44, 0, -.34, 0, -.39, .22]
-    ]], FA = [0, 0, 0], FB = [0, 0, 0];
+    ]], FA = [0, 0, 0], FB = [0, 0, 0], sAz = 0, sEl = 0, sSc = 1, sE = 0;
+    function at(x, y, out) { dir(sAz + x * sSc, sEl + y * sSc * .86, 700, out); }
+    function star(x, y, r, g) { var a = FA, e = sE; at(x, y, a); line(a[0], a[1], -a[2], r * 3, 0, 0, 0, 0, .20 * g * e, .17 * g * e, .22 * g * e, 0); line(a[0], a[1], -a[2], r, 0, 0, 0, 0, 1.5 * g * e, 1.45 * g * e, 1.6 * g * e, .4); }
     function shake(p, e, port, time, rm) {
-      var az0 = port ? 0 : 1, el0 = port ? 6.5 : 8.4, sc = port ? 8.6 : 13.5, D = 700, a = FA, b = FB, i, j, k, f, q, w = port ? 1.35 : 1.5;
-      function at(x, y, out) { dir(az0 + x * sc, el0 + y * sc * .86, D, out); }
-      function star(x, y, r, g) { at(x, y, a); line(a[0], a[1], -a[2], r * 3, 0, 0, 0, 0, .20 * g * e, .17 * g * e, .22 * g * e, 0); line(a[0], a[1], -a[2], r, 0, 0, 0, 0, 1.5 * g * e, 1.45 * g * e, 1.6 * g * e, .4); }
+      var a = FA, b = FB, i, j, k, f, q, w = port ? 1.35 : 1.5;
+      sAz = port ? 0 : 1; sEl = port ? 6.5 : 8.4; sSc = port ? 8.6 : 13.5; sE = e;
       for (f = 0; f < 2; f++) {
         k = f ? -1 : 1;
         for (i = 0; i < FIG[f].length; i++) {
@@ -507,42 +524,52 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
     /* ---------- passes ---------- */
     var FLIP = M.scale(1, -1, 1);
     function body(c, mesh, mo, kind, col, em, bend, list, mir, rim) {
-      c.common(P.mdl, mir); P.mdl.set({ uMo: mir < 0 ? M.chain(M.trans(0, 2 * (kind ? c.sea : 0), 0), FLIP, mo) : mo, uBend: bend || 0, uTear: 0, uKind: kind, uCol: col, uEm: em, uKey: A.key, uKeyC: A.keyC, uRim: rim || WC });
+      c.common(P.mdl, mir);
+      if (mir < 0) { M.mulTo(MF, m4.tr(MF, 0, 2 * (kind ? c.sea : 0), 0), FLIP); M.mulTo(MF, MF, mo); }
+      UMDL.uMo = mir < 0 ? MF : mo; UMDL.uBend = bend || 0; UMDL.uKind = kind; UMDL.uCol = col; UMDL.uEm = em; UMDL.uKey = A.key; UMDL.uKeyC = A.keyC; UMDL.uRim = rim || WC;
+      P.mdl.set(UMDL);
       setBones(list); gl.uniformMatrix4fv(P.mdl.u('uB'), false, bones); mesh.draw();
     }
-    var JC = [.13, .10, .19], JE = [3.4, 2.2, 1.7], HC = [.10, .07, .16], HE = [2.2, 2.4, 2.8], WC = [0, 0, 0], JR = [.7, .2, .3], HR = [.95, .42, .1];
+    var JC = [.13, .10, .19], JE = [3.4, 2.2, 1.7], HC = [.10, .07, .16], HE = [2.2, 2.4, 2.8], WC = [0, 0, 0], JR = [.16, .05, .09], HR = [.95, .42, .1];
+    /* uniform blocks, one per program, refilled for each draw */
+    var UMDL = { uMo: MF, uBend: 0, uTear: 0, uKind: 0, uCol: WC, uEm: WC, uKey: WC, uKeyC: WC, uRim: WC };
+    var UHOL = { uVP: MF, uMo: MF, uCam: WC, uBend: 0, uTear: 0, uTime: 0, uCol: [.1, .92, 1], uEm: [1, .12, .82], uA: 0, uBeat: 0, uH: 0 };
+    var UBEM = { uVP: MF, uCam: WC, uP0: [0, 0, 0, 0], uP1: [0, 0, 0, 0], uCol: null, uTime: 0, uEnd: 0 }, UPRT = { uPx: null, uFl: 0, uQ0: [0, 0, 0, 0], uQ1: [0, 0, 0, 0] };
+    var UBRD = { uC: A.bc, uDir: A.bd, uSz: 0, uA: 0 }, UOVL = { uC: null, uAsp: 1, uTime: 0, uK: [0, 0, 0, 0] }, BQ = [0, 0, 0], BCOL = [0, 0, 0, 0], LCOL = [1, .86, .62, 0];
     function solids(c, mir) {
       if (A.jet > .3 && (mir > 0 || A.jt < 3)) body(c, E.jet, A.jm, 0, JC, JE, 0, null, mir, JR);
-      if (A.heli) body(c, E.heli, A.hm, 0, HC, HE, 0, [ID, M.rotY(A.hr), M.chain(M.trans(0, 1.1, 8.3), M.rotX(A.hr * 1.7))], mir, HR);
+      if (A.heli) { m4.ry(HBN[1], A.hr); M.mulTo(HBN[2], m4.tr(HBN[2], 0, 1.1, 8.3), m4.rx(MS, A.hr * 1.7)); body(c, E.heli, A.hm, 0, HC, HE, 0, HBN, mir, HR); }
       if (A.whale) body(c, E.whale, A.wm, 1, WC, WC, A.wb, null, mir);
     }
     function holo(c, mir) {
       if (!A.man) return;
-      var p = P.hol, mo = mir < 0 ? M.mul(FLIP, A.mm) : A.mm;
-      p.use().set({ uVP: c.vp, uMo: mo, uCam: c.eye, uBend: 0, uTear: c.rm ? 0 : 1.1, uTime: c.time, uCol: [.1, .92, 1], uEm: [1, .12, .82], uA: A.man * (mir < 0 ? .8 : 1), uBeat: c.beat, uH: (mir < 0 ? -1 : 1) * 40 });
+      var p = P.hol;
+      UHOL.uVP = c.vp; UHOL.uMo = mir < 0 ? M.mulTo(MF, FLIP, A.mm) : A.mm; UHOL.uCam = c.eye; UHOL.uTear = c.rm ? 0 : 1.1; UHOL.uTime = c.time; UHOL.uA = A.man * (mir < 0 ? .8 : 1); UHOL.uBeat = c.beat; UHOL.uH = (mir < 0 ? -1 : 1) * 40;
+      p.use().set(UHOL);
       setBones(A.mb); gl.uniformMatrix4fv(p.u('uB'), false, bones);
       /* first its depth, so you never see his far leg through his coat */
       gl.depthMask(true); gl.colorMask(false, false, false, false); E.man.draw(); gl.colorMask(true, true, true, true); gl.depthMask(false);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); E.man.draw(); gl.blendFunc(gl.ONE, gl.ONE);
     }
-    function beam(c, a, ra, b, rb, col, end) { P.bem.use().set({ uVP: c.vp, uCam: c.eye, uP0: [a[0], a[1], a[2], ra], uP1: [b[0], b[1], b[2], rb], uCol: col, uTime: c.time % 600, uEnd: end }); E.beam.draw(); }
-    function parts(c, mode, n, q0, q1) { c.common(P.prt, 1); P.prt.i('uMode', mode).set({ uPx: c.px, uFl: c.fl, uQ0: q0, uQ1: q1 }); E.prt.draw(undefined, n); }
+    function beam(c, a, ra, b, rb, col, end) { var p0 = UBEM.uP0, p1 = UBEM.uP1; p0[0] = a[0]; p0[1] = a[1]; p0[2] = a[2]; p0[3] = ra; p1[0] = b[0]; p1[1] = b[1]; p1[2] = b[2]; p1[3] = rb; UBEM.uVP = c.vp; UBEM.uCam = c.eye; UBEM.uCol = col; UBEM.uTime = c.time % 600; UBEM.uEnd = end; P.bem.use().set(UBEM); E.beam.draw(); }
+    /* q0: x, y, z, w of the first vector; q1x: the first of the second, whose rest is nought */
+    function parts(c, mode, n, x, y, z, w, q1x) { var q = UPRT.uQ0; q[0] = x; q[1] = y; q[2] = z; q[3] = w; UPRT.uQ1[0] = q1x; UPRT.uPx = c.px; UPRT.uFl = c.fl; c.common(P.prt, 1); P.prt.i('uMode', mode).set(UPRT); E.prt.draw(undefined, n); }
     /* additive, depth tested, depth writes off; world3d has set the state */
     function glow(c) {
       var i, n = E.n >> (c.lux > 0 ? 0 : 1);
       /* a phone sees him over the barrier: the shaft crosses walls and piers
          there, and a depth test would cut a hard bowl out of it */
-      if (A.heli && A.sI > .01) { if (c.port) gl.disable(gl.DEPTH_TEST); var h = A.hl, b = A.hb, d = [b[0] - h[0], b[1] - h[1], b[2] - h[2]]; beam(c, h, .25, [h[0] + d[0] * 1.04, h[1] + d[1] * 1.04, h[2] + d[2] * 1.04], 3.1, [.6, .72, 1.05, (c.port ? .52 : .40) * A.sI], c.port ? 1.1 : .35); if (c.port) gl.enable(gl.DEPTH_TEST); }
-      if (A.beams > .01) for (i = 0; i < 2; i++) { var th = A.lth + i * Math.PI, L = 330; beam(c, A.lp, 1.2, [A.lp[0] + Math.cos(th) * L, A.lp[1] - 5, A.lp[2] - Math.sin(th) * L], 30, [1, .86, .62, .34 * A.beams], 1.3); }
-      if (A.splash > .01) { if (A.s1 > 0 && A.s1 < 4) parts(c, 1, n, [A.p1[0], A.p1[1], A.p1[2], A.s1], [A.splash * .7, 0, 0, 0]); if (A.s2 > 0 && A.s2 < 5) parts(c, 1, n, [A.p2[0], A.p2[1], A.p2[2], A.s2], [A.splash, 0, 0, 0]); }
-      var wet = env(c.T, .92, 1.12, 1.86, 2.06), sp = clamp(c.sp / 70, .3, 1.5); if (wet > .02 && c.lux > 0 && !c.rm) { parts(c, 0, Math.min(n, 220), [c.cu, c.cs, sp, 0], [0, 0, 0, 0]); }
-      if (A.petal > .01) parts(c, 2, n, [0, 0, 0, 0], [A.petal, 0, 0, 0]);
-      if (A.bird > .02) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); c.common(P.brd, 1); P.brd.set({ uC: A.bc, uDir: A.bd, uSz: c.port ? 2.5 : 2.3, uA: A.bird }); E.brd.draw(undefined, c.lux > 0 ? 27 : 15); gl.blendFunc(gl.ONE, gl.ONE); }
+      if (A.heli && A.sI > .01) { if (c.port) gl.disable(gl.DEPTH_TEST); var h = A.hl, b = A.hb; BQ[0] = h[0] + (b[0] - h[0]) * 1.04; BQ[1] = h[1] + (b[1] - h[1]) * 1.04; BQ[2] = h[2] + (b[2] - h[2]) * 1.04; BCOL[0] = .6; BCOL[1] = .72; BCOL[2] = 1.05; BCOL[3] = (c.port ? .52 : .40) * A.sI; beam(c, h, .25, BQ, 3.1, BCOL, c.port ? 1.1 : .35); if (c.port) gl.enable(gl.DEPTH_TEST); }
+      if (A.beams > .01) for (i = 0; i < 2; i++) { var th = A.lth + i * Math.PI, L = 330; BQ[0] = A.lp[0] + Math.cos(th) * L; BQ[1] = A.lp[1] - 5; BQ[2] = A.lp[2] - Math.sin(th) * L; LCOL[3] = .34 * A.beams; beam(c, A.lp, 1.2, BQ, 30, LCOL, 1.3); }
+      if (A.splash > .01) { if (A.s1 > 0 && A.s1 < 4) parts(c, 1, n, A.p1[0], A.p1[1], A.p1[2], A.s1, A.splash * .7); if (A.s2 > 0 && A.s2 < 5) parts(c, 1, n, A.p2[0], A.p2[1], A.p2[2], A.s2, A.splash); }
+      var wet = env(c.T, .92, 1.12, 1.86, 2.06), sp = clamp(c.sp / 70, .3, 1.5); if (wet > .02 && c.lux > 0 && !c.rm) { parts(c, 0, Math.min(n, 220), c.cu, c.cs, sp, 0, 0); }
+      if (A.petal > .01) parts(c, 2, n, 0, 0, 0, 0, A.petal);
+      if (A.bird > .02) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); c.common(P.brd, 1); UBRD.uSz = c.port ? 2.5 : 2.3; UBRD.uA = A.bird; P.brd.set(UBRD); E.brd.draw(undefined, c.lux > 0 ? 27 : 15); gl.blendFunc(gl.ONE, gl.ONE); }
     }
     /* over everything, no depth. sun: its centre in NDC */
     function over(c, sunNdc) {
       var rays = A.rays * .8, fl = A.flare;
-      if (rays > .01 || fl > .01 || c.tb > .01) { gl.blendFunc(gl.ONE, gl.ONE); P.ovl.use().set({ uC: sunNdc, uAsp: c.asp, uTime: c.time % 600, uK: [rays, fl, c.tb, c.port ? .3 : -.12] }); GL.quad(gl); }
+      if (rays > .01 || fl > .01 || c.tb > .01) { gl.blendFunc(gl.ONE, gl.ONE); var k = UOVL.uK; k[0] = rays; k[1] = fl; k[2] = c.tb; k[3] = c.port ? .3 : -.12; UOVL.uC = sunNdc; UOVL.uAsp = c.asp; UOVL.uTime = c.time % 600; P.ovl.use().set(UOVL); GL.quad(gl); }
     }
 
     return {

@@ -105,7 +105,9 @@
   function stageGo() {
     var q = stageQ; stageQ = null;
     if (!q) return;
-    q.forEach(function (fn) { try { fn(); } catch (e) {} });
+    /* one module's failed start-up must not cost the others theirs, and it
+       goes in the logbook like any listener's */
+    q.forEach(function (fn) { try { fn(); } catch (e) { oops('stage', e); } });
     emit('stage');
   }
   (window.ACI = window.ACI || {}).onStage = function (fn) { if (stageQ) stageQ.push(fn); else fn(); };
@@ -212,7 +214,7 @@
   /* A tune, not a cut: snow swells in, thins out, and is gone well before the
      picture settles. One swell however many keys are hit, so it can never add
      up to a strobe. `ride` (ms) is how long the channel number stays up. */
-  var SWELL = 200, SNOW = 980, burstEnd = 0;
+  var SWELL = 200, SNOW = 980, LABEL = 900, burstEnd = 0, labelT = 0;
   function burst(ch, name, done, ride) {
     if (RM || !sctx || carBusy) { if (done) done(); return; }
     var now0 = performance.now(), hold = Math.max(SNOW, ride || 0);
@@ -220,6 +222,10 @@
       chlabel.querySelector('.num').textContent = ch;
       chlabel.querySelector('.name').textContent = name;
       chlabel.classList.add('on');
+      /* the number is a flash of OSD at take-off, not a caption for the
+         flight: it is gone before the page lands on anything */
+      clearTimeout(labelT);
+      labelT = setTimeout(function () { chlabel.classList.remove('on'); }, Math.min(hold, LABEL));
     }
     if (AE.on && AE.blip) AE.blip();
     /* Already between channels: change the number, keep the snow we have */
@@ -303,7 +309,9 @@
       if (done) done(true);
       return 0;
     }
-    var ms = Math.min(2600, 480 + 540 * Math.sqrt(far));
+    /* one screen in about 0.85 s, ten or more in 1.9 s: the static over a
+       hop lasts about a second, and the flight should not much outlive it */
+    var ms = Math.min(1900, 380 + 470 * Math.sqrt(far));
     var t00 = performance.now(), put = from, prevT = t00;
     /* a trackpad fling still coasting when the link was hit is not a new
        input: wait for the coast to pause or be pushed again */
@@ -353,6 +361,9 @@
   var navEl = $('.tapenav');
   var navLinks = $$('.tapenav a');
   var chFlashT = null, litEl = null, hereEl = null, ink = null;
+  /* What counts as a channel. A key may carry data-ch and an id as well
+     (Send Us There): that is a way to a channel, never one itself. */
+  var CHANNELS = '.hero[data-ch][id], .channel[data-ch][id]';
   /* One underline that travels. Without this script the active link keeps its
      own, see .tapenav a.active. */
   if (navEl) {
@@ -435,7 +446,7 @@
     /* One line across the viewport decides, not a visible fraction: sections
        taller than the screen can never reach 35% and used to stay unlit. */
     }, { rootMargin: '-42% 0px -57% 0px', threshold: 0 });
-    $$('[data-ch][id]').forEach(function (s) { io.observe(s); });
+    $$(CHANNELS).forEach(function (s) { io.observe(s); });
     /* The End key lands on open sky and the footer, where no channel crosses
        that line: the dial would keep whatever it said at take-off. */
     new IntersectionObserver(function (es) {
@@ -499,7 +510,10 @@
      the tunes. Patterns are sixteen characters, one per sixteenth.
        kick  x hit, o soft            snare x hit, g ghost, r rim
        hat   x closed, c soft, o open  bass  r root, R octave, f fifth, s seventh, _ hold
-     The player adds the fills, risers and crashes where sections change. */
+     The player adds the fills, risers and crashes where sections change.
+     D is the last chorus: the same notes with everybody leaning in and bells
+     on the tune, so the record ends bigger than its first chorus. `level`
+     is a record's own fader, for holding the four to one loudness. */
   var CH_C = { /* Chrome Horizon's chorus */
     kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.xxx.xxx.xxx.o.',
     bass: 'rrRrrrRrrrRrrrRr', arp: 1, open: 1, pad: 2600, lead: 'hook', crash: 1
@@ -556,13 +570,13 @@
         V: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.o.', bass: 'r.r.r.R.r.r.r.R.', arp: 0.7, open: 0.45, pad: 1700, lead: 'lick', crash: 0.7 },
         C: CH_C,
         B: { prog: ['Fmaj7', 'Fmaj7', 'Gadd9', 'Gadd9'], pad: 1500, arp: 0.6, open: [0.25, 1], bass: 'r_______________', bassLv: 0.8, lead: 'theme', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'], kick: ['', '', '', 'x...x...x...x...'] },
-        D: also(CH_C, { shine: 0.5 })
+        D: also(CH_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
       } },
     /* Half time in D minor, after midnight. Kick, a stick on the rim, one
        big snare a bar; a round bass that slides, and a reed that takes its
        time over the A7. */
     { title: '"Customs After Dark" · The Passport Club', bpm: 84, swing: 0.54, ident: ['A4', 'D5', 'F5'],
-      form: ['I', 'V', 'C', 'C', 'B', 'C', 'C'], cue: 2,
+      form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
       kit: { bass: 'round', arp: 'bell', lead: 'reed' }, fill: '............a.bd', toms: [185, 185, 139, 139, 139, 92],
       prog: ['Dm7', 'Dm7', 'A#maj7', 'A#maj7', 'Gm7', 'Gm7', 'A7', 'A7'],
       chords: {
@@ -591,11 +605,12 @@
         I: { pad: 1200, snare: '....r.......r...', hat: 'c.c.c.c.c.c.c.c.', bass: 'r_______........', arp: 0.8, arpPat: '....0.....1.....', fill: 1 },
         V: { kick: 'x.....x...o.....', snare: '....r...x...r...', hat: 'x.xcx.xcx.xcx.o.', bass: 'r____.r.....f.s.', arp: 0.8, arpPat: '....0..1....2.1.', pad: 1600, lead: 'lick', crash: 0.6 },
         C: CU_C,
-        B: { prog: ['Gm7', 'Gm7', 'A7', 'A7'], pad: 1700, arp: 0.9, arpPat: '0..1..2.3..2..1.', bass: 'r_______________', bassLv: 0.8, snare: '....r.......r...', lead: 'call', leadLv: 0.8, fill: 1 }
+        B: { prog: ['Gm7', 'Gm7', 'A7', 'A7'], pad: 1700, arp: 0.9, arpPat: '0..1..2.3..2..1.', bass: 'r_______________', bassLv: 0.8, snare: '....r.......r...', lead: 'call', leadLv: 0.8, fill: 1 },
+        D: also(CU_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
       } },
     /* The fast one, in E minor: a galloping bass, glass bells on every
        sixteenth and a tune struck on steel, three-three-two twice a bar. */
-    { title: '"Tradewind Runner" · Lena Meridian', bpm: 118, ident: ['B4', 'E5', 'G5'],
+    { title: '"Tradewind Runner" · Lena Meridian', bpm: 118, level: 0.92, ident: ['B4', 'E5', 'G5'],
       form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3,
       kit: { bass: 'pluck', arp: 'bell', lead: 'pan' }, fill: '........s.s.ssss',
       prog: ['Em7', 'Em7', 'Cmaj7', 'Cmaj7', 'G6', 'G6', 'Dadd9', 'Dadd9'],
@@ -626,7 +641,7 @@
         V: { kick: 'x...x..xx...x...', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.o.', bass: 'r.r.r.r.r.r.r.rR', arp: 0.7, pad: 2500, lead: 'lick', crash: 0.7 },
         C: TR_C,
         B: { prog: ['Cmaj7', 'Cmaj7', 'Dadd9', 'Dadd9'], pad: 1700, arp: 0.7, bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'] },
-        D: also(TR_C, { shine: 0.4 })
+        D: also(TR_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
       } },
     /* Top down, in G minor, and swung: the sixteenths lean back, the bass
        pops its octaves and somebody is whistling. */
@@ -660,7 +675,7 @@
         V: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xcx.xcx.xcx.xc', bass: 'r__r..R.r.r...Rf', arp: 0.8, open: 0.5, pad: 2400, crash: 0.7 },
         C: OW_C,
         B: { prog: ['A#add9', 'A#add9', 'Fadd9', 'Fadd9'], pad: 1500, arp: 0.6, open: [0.3, 1], bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'c.c.c.c.c.c.c.c.'] },
-        D: also(OW_C, { shine: 0.4 })
+        D: also(OW_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
       } }
   ];
   var curTrack = TRACK_DEFS[0];
@@ -852,11 +867,14 @@
     if (audioWanted && DESK) DESK.ui('on');
   });
 
-  /* The radio is opt-in. It starts from an explicit sound choice (Press Play
-     on the cold open, this chip, the deck, Play the Whole Tape) and from
-     nothing else. The primer below only RESUMES a radio the visitor already
-     switched on this session: after a reload, the trip back from Side B, or
-     a phone call that took the sound away. Scroll gestures (wheel /
+  /* The radio is opt-in, and it is one radio for both sides of the tape:
+     the choice is sessionStorage.aci_audio ('1' on, '0' off), Side B reads
+     and writes the same key, and the listener's latest word wins. It starts
+     from an explicit sound choice (Press Play on the cold open, this chip,
+     the deck, Play the Whole Tape, Side B's Play) and from nothing else. The
+     primer below only RESUMES a radio the visitor already switched on this
+     session: after a reload, the trip back from Side B, or a phone call
+     that took the sound away. Scroll gestures (wheel /
      touchmove / scroll) carry no user activation, so scrolling only arms the
      intent; the record comes back on the first activation-bearing event that
      follows (touchend on a phone swipe, a scroll key, the next tap). Someone
@@ -937,20 +955,33 @@
   });
 
   /* ---------- The tape flip (src/flip) ---------- */
+  /* One radio, two documents. While this one was away (the other side of
+     the tape, the back/forward cache, a prerender that read the storage
+     early) the dial may have been turned over there: read it again. An
+     "off" made there holds here; an "on" made there is the primer's to
+     resume, on the next press. */
+  function retune() {
+    var w = store.get('aci_audio');
+    if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); teardownPrimers(); }
+    else if (w === '1' && !audioWanted) { audioWanted = true; armPrimers(); }
+  }
   /* Tape stop (the desk's): what winds down is the record itself. The radio
-     stays nominally on, so a page brought back finds its music where it left it. */
+     stays nominally on, so a page brought back finds its music where it left
+     it, unless it was switched off on the other side in the meantime. */
   window.addEventListener('aci:flip', function (e) {
     var d = e.detail;
     if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
       if (desk.tapeStop(0.62)) e.preventDefault();
-    } else if (d.phase === 'back' && desk && desk.tapeBack()) {
-      if (AE.on) desk.hiss(true);
-    } else if (d.phase === 'in' && d.snd && !AE.on && store.get('aci_audio') !== '0') {
-      /* It was playing when the tape was turned over, so the listener has
-         already chosen sound, even if only on Side B: this side plays too,
-         where the browser allows. Where it does not (Safari, Firefox: a new
-         page needs a new press), the chip blinks and the very next press
-         anywhere brings the record back. An explicit "off" here still wins. */
+    } else if (d.phase === 'back') {
+      if (desk && desk.tapeBack() && AE.on) desk.hiss(true);
+      retune();
+    } else if (d.phase === 'in' && !d.snd) retune();
+    else if (d.phase === 'in' && !AE.on) {
+      /* It was playing when the tape was turned over, and that is the
+         listener's latest word, whatever was chosen here before: this side
+         plays too, where the browser allows. Where it does not (Safari,
+         Firefox: a new page needs a new press), the chip blinks and the
+         very next press anywhere brings the record back. */
       audioWanted = true;
       setAudio(true, true);
       setTimeout(function () {
@@ -964,7 +995,10 @@
   /* ---------- SFX ---------- */
   /* The machine's own noises (keys, clunks, spooling, the tuner) are the
      desk's UI kit: AE.ui(name). They need the listener's sound choice, not
-     the radio. The rest below are this page's set pieces, on the effects bus. */
+     the radio. The rest below are this page's set pieces, on the effects bus.
+     The horn, the record tone and the drive-by are set level with a record
+     (their loudest 400 ms alone reads about -16 LUFS): over a chorus they
+     lift the mix two or three decibels, which is heard and is not a jump. */
   AE.ui = function (name, o) { return DESK ? DESK.ui(name, o) : 0; };
   /* A flight between channels is the tape spooling: forward down the page,
      back up it. The tuner's blip that would land on top of it stands down. */
@@ -977,19 +1011,11 @@
     AE.ui(dy < 0 ? 'rew' : 'ff', { dur: Math.min(0.9, 0.3 + Math.abs(dy) / 9000) });
   };
   AE.blip = function () { if (performance.now() - spoolAt > 500) AE.ui('blip'); };
-  /* Keys click and anything pressable ticks under a mouse, wherever on the
-     page it lives: delegated, so no module has to remember to. */
-  var overEl = null, overAt = 0;
-  document.addEventListener('pointerover', function (e) {
-    if (e.pointerType !== 'mouse' || !desk) return;
-    var b = e.target && e.target.closest ? e.target.closest('button, .rc-key, .btn') : null, n = performance.now();
-    if (b === overEl) return;
-    overEl = b;
-    if (b && n - overAt > 90) { overAt = n; AE.ui('tick'); }
-  }, { passive: true });
+  /* The remote's keys click, wherever on the page they live: delegated, so
+     no module has to remember to. */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('.rc-key') : null;
-    if (b) AE.ui('key');
+    if (b && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key'); /* a Play key answers with its own sound */
   }, true);
   /* A contact somewhere in the world, heard on the record: one glass note on
      the tonic, on the beat, in the record's own echo. */
@@ -1030,8 +1056,8 @@
         var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1;
         var g = audioCtx.createGain();
         g.gain.setValueAtTime(0.0001, n[0]);
-        g.gain.linearRampToValueAtTime(0.35, n[0] + 0.005);
-        g.gain.setValueAtTime(0.35, n[0] + n[1]);
+        g.gain.linearRampToValueAtTime(0.2, n[0] + 0.005);
+        g.gain.setValueAtTime(0.2, n[0] + n[1]);
         g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.08);
         o.connect(bp); bp.connect(g); g.connect(sfxBus);
         o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
@@ -1046,8 +1072,8 @@
       var o = audioCtx.createOscillator(); o.type = 'sine'; o.frequency.value = freq(n[2]);
       var g = audioCtx.createGain();
       g.gain.setValueAtTime(0.0001, n[0]);
-      g.gain.linearRampToValueAtTime(0.3, n[0] + 0.01);
-      g.gain.setValueAtTime(0.3, n[0] + n[1]);
+      g.gain.linearRampToValueAtTime(0.19, n[0] + 0.01);
+      g.gain.setValueAtTime(0.19, n[0] + n[1]);
       g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.06);
       o.connect(g); g.connect(sfxBus);
       o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
@@ -1079,8 +1105,8 @@
     lp.frequency.linearRampToValueAtTime(700, t + durSec);
     var g = audioCtx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.5, t + durSec * 0.3);
-    g.gain.setValueAtTime(0.5, t + durSec * 0.8);
+    g.gain.linearRampToValueAtTime(0.35, t + durSec * 0.3);
+    g.gain.setValueAtTime(0.35, t + durSec * 0.8);
     g.gain.linearRampToValueAtTime(0.0001, t + durSec);
     lp.connect(g);
     if (pan) { g.connect(pan); pan.connect(sfxBus); } else { g.connect(sfxBus); }
@@ -1103,7 +1129,6 @@
   /* ---------- Rewind button ---------- */
   var rew = $('#rewBtn');
   if (rew) rew.addEventListener('click', function () {
-    rew.classList.remove('blink');
     var spoolMs = tuneTo($('#top')) || 1100;
     burst('CH 01', 'SIGNAL', null, spoolMs * 0.86);
   });
@@ -1134,6 +1159,16 @@
   });
   /* Touch alternative: triple-tap the REC dot */
   var recWrap = $('#recWrap');
+  /* The lamp burns solid (.hot) for a moment on every tap, and for as long as
+     a transmission is open; it goes out when the longest claim on it ends. */
+  var recLit = 0, recLitT = null;
+  function lampOn(ms) {
+    if (!recWrap) return;
+    recLit = Math.max(recLit, Date.now() + ms);
+    recWrap.classList.add('hot');
+    clearTimeout(recLitT);
+    recLitT = setTimeout(function () { recWrap.classList.remove('hot'); }, recLit - Date.now());
+  }
   if (recWrap) {
     recWrap.style.pointerEvents = 'auto';
     var taps = [];
@@ -1141,6 +1176,9 @@
       var now = Date.now();
       taps.push(now);
       taps = taps.filter(function (t) { return now - t < 900; });
+      /* each tap answers at once (touch browsers do not reliably paint
+         :active), so the first two of three are not presses on a dead lamp */
+      lampOn(260);
       if (taps.length >= 3) { taps = []; cheat(); }
     });
   }
@@ -1153,10 +1191,7 @@
     if (dm && dm.offsetParent && !dm.value.trim()) return;
     /* mailto proceeds normally; this is the tape acknowledging the press */
     if (stripMsg) stripMsg.textContent = '● REC — Transmission open';
-    if (recWrap) {
-      recWrap.classList.add('hot');
-      setTimeout(function () { recWrap.classList.remove('hot'); }, 8000);
-    }
+    lampOn(8000);
     if (AE.recTone) AE.recTone(0.5); /* after the desk's DTMF dial-out */
   });
   var copyBtn = $('#copyEmail');
@@ -1164,9 +1199,18 @@
     /* mailto can silently dead-end on desktops with no mail client — the
        address must always be catchable by hand. */
     var addr = 'contactandrewcalebintl@gmail.com';
+    /* The key's own label is the confirmation for the eye. A label that
+       changes under focus is not announced, so the same news goes to the
+       page's hidden polite status line (the remote's Share speaks there
+       too); the desk's visible instruction is left standing. */
     var ok = function () {
+      var live = $('#rcStatus');
       copyBtn.textContent = '[Copied]';
-      setTimeout(function () { copyBtn.textContent = '[Copy]'; }, 1800);
+      if (live) live.textContent = 'Address copied to clipboard.';
+      setTimeout(function () {
+        copyBtn.textContent = '[Copy]';
+        if (live && live.textContent === 'Address copied to clipboard.') live.textContent = '';
+      }, 1800);
     };
     /* a clipboard that says no must not look like a button that did nothing */
     var no = function () {
@@ -1184,13 +1228,15 @@
         ta.style.position = 'fixed'; ta.style.opacity = '0';
         document.body.appendChild(ta); ta.select();
         var did = document.execCommand('copy');
-        ta.remove(); if (did) ok(); else no();
+        ta.remove();
+        try { copyBtn.focus({ preventScroll: true }); } catch (x) {} /* the scratch field took the focus with it */
+        if (did) ok(); else no();
       }
     } catch (e) { no(); }
   });
 
   /* ============================================================
-     CH 02 — OPERATIONS FLEET TRACKER
+     CH 02 — FLEET SIMULATION
      Real geography (Natural Earth), 7 heritage hubs, 4 flights,
      2 sea lanes, 1 satellite. All motion transform-only in the
      shared ticker; CSS handles pings, dash flow, and the sweep.
@@ -1588,8 +1634,8 @@
     }
 
     /* "Go Anywhere", literally: click any point on the map (not a hub) and
-       the nearest hub dispatches an asset there. The tracker stops being a
-       diorama and demos the actual service. */
+       the nearest hub dispatches an asset there. The simulation stops being
+       a diorama and acts out the offer. */
     var prosBusy = false;
     fleetSvg.addEventListener('click', function (e) {
       if (prosBusy || RM) return;
@@ -1661,7 +1707,7 @@
     var buildFleetOnce = function () {
       if (fleetBuilt) return;
       fleetBuilt = true;
-      try { buildFleetMap(); } catch (e) {}
+      try { buildFleetMap(); } catch (e) { oops('fleet map', e); }
     };
     try {
       var bio = new IntersectionObserver(function (es) {
@@ -1750,7 +1796,7 @@
         feedEl.classList.add('revealing');
         setTimeout(function () { feedEl.classList.remove('revealing'); }, 1000);
       }
-      if (feedOsd) feedOsd.innerHTML = '&#9654; Play';
+      if (feedOsd) feedOsd.innerHTML = '<span aria-hidden="true">&#9654;</span> Play';
       if (AE.blip) AE.blip();
       if (feedB) {
         feedB.alt = ''; /* one portrait, two exposures: feed A's alt names him once */
@@ -1778,29 +1824,6 @@
       oio.observe(feedEl);
     } catch (e) { acquire(); feedVisible = true; }
   })();
-
-  /* ============================================================
-     END OF TAPE — the page gets an ending, once, at the footer
-     ============================================================ */
-  try {
-    var footEl = $('.footer');
-    if (footEl) {
-      var fio = new IntersectionObserver(function (es) {
-        es.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          fio.disconnect();
-          if (rew) rew.classList.add('blink');
-          if (!RM && chlabel && !fxBusy()) {
-            chlabel.querySelector('.num').textContent = 'END';
-            chlabel.querySelector('.name').textContent = 'OF TAPE 001';
-            chlabel.classList.add('on');
-            setTimeout(function () { chlabel.classList.remove('on'); }, 1700);
-          }
-        });
-      }, { threshold: 0.3 });
-      fio.observe(footEl);
-    }
-  } catch (e) {}
 
   /* ============================================================
      THE CAR — the cheat code's reward, transform-only. (It used to
@@ -2081,6 +2104,10 @@
       art.appendChild(svg);
     }
 
+    /* a phone has no keyboard to dial with: the sentence that offers one goes */
+    var kbdTip = $('#ttKbdTip');
+    try { if (kbdTip && matchMedia('(hover: none) and (pointer: coarse)').matches) kbdTip.hidden = true; } catch (e) {}
+
     var visible = false;
     try {
       var tio = new IntersectionObserver(function (es) {
@@ -2124,6 +2151,14 @@
       }
       pno.textContent = 'P' + cur;
       if (num === '500') hubsRefresh();
+      /* The keypad rides beside a tall page (it is sticky), so a key can be
+         pressed from halfway down one: the new page opens on its top line,
+         not wherever the last was being read. A cut, like the page change
+         itself; never during a flight, which has its own destination. */
+      if (!glide) {
+        var sTop = screen.getBoundingClientRect().top, line = (navEl ? navEl.getBoundingClientRect().bottom : 0) + 10;
+        if (sTop < line) window.scrollBy({ top: sTop - line, behavior: 'instant' });
+      }
       if (AE.ui) AE.ui('page');
       if (ttStatus) ttStatus.textContent = 'Page ' + num + ': ' + (p.dataset.pname || '');
     }
@@ -2233,10 +2268,18 @@
     if (needle) needle.setAttribute('transform', 'rotate(-44 45 36)');
     form.addEventListener('submit', function (e) { e.preventDefault(); });
 
-    /* same-tab draft survival (store facade = sessionStorage law) */
+    /* same-tab draft survival (store facade = sessionStorage law): message,
+       name and subject come back together, and the fold they sit under opens
+       when it holds something the visitor set, so nothing returns unseen */
     try {
       var draft = JSON.parse(store.get('aci_desk') || 'null');
-      if (draft) { if (msg) msg.value = draft.m || ''; if (from) from.value = draft.f || ''; }
+      if (draft) {
+        if (msg) msg.value = draft.m || '';
+        if (from) from.value = draft.f || '';
+        var dc = /^[A-Z]+$/.test(draft.c || '') && form.querySelector('input[name="tclass"][value="' + draft.c + '"]');
+        if (dc) dc.checked = true;
+        if (more && (draft.f || (dc && draft.c !== 'PROSPECT'))) more.open = true;
+      }
     } catch (e) {}
 
     function tclass() {
@@ -2248,19 +2291,28 @@
       if (!v) return 0;
       return (v === codewordFor(0) || v === codewordFor(-1)) ? 2 : 1;
     }
+    /* What leaves the page is an ordinary email: the visitor's words first,
+       then a few plain lines to file it by. The costume stays on the page.
+       Every word of ours is ASCII, so a mail app that misreads UTF-8 in a
+       mailto: has nothing of ours to garble. [AUTH] is the one flag kept:
+       it tells the inbox who decoded the day's word. */
+    var TOPIC = { PROSPECT: 'Prospecting enquiry', VENTURE: 'Venture enquiry', PRESS: 'Press enquiry', OTHER: 'Enquiry' };
+    var ABOUT = { PROSPECT: 'Prospecting', VENTURE: 'A venture', PRESS: 'Press', OTHER: 'Other' };
     function compose() {
       var name = (from && from.value || '').trim();
       var word = (code && code.value || '').trim().toUpperCase();
-      var auth = authState();
-      var subj = '[' + ref + '] ' + tclass()
-        + (name ? ' — ' + name.toUpperCase() : '')
+      var auth = authState(), cls = tclass();
+      var subj = (TOPIC[cls] || TOPIC.OTHER)
+        + (name ? ' from ' + name : '')
+        + ' [' + ref + ']'
         + (auth === 2 ? ' [AUTH]' : '');
-      var body = 'TRANSMISSION ' + ref
-        + '\nCLASS: ' + tclass()
-        + '\nFROM: ' + (name || 'UNSIGNED')
-        + (word ? '\nCODEWORD: ' + word + (auth === 2 ? ' (VERIFIED)' : '') : '')
-        + '\n---\n' + ((msg && msg.value) || '(blank tape)')
-        + '\n---\nFiled via Andrew Caleb International · CH 06';
+      var body = ((msg && msg.value) || '').replace(/\s+$/, '')
+        + '\n\n---'
+        + '\nRef: ' + ref
+        + '\nAbout: ' + (ABOUT[cls] || ABOUT.OTHER)
+        + (name ? '\nFrom: ' + name : '')
+        + (word ? '\nCodeword: ' + word + (auth === 2 ? ' (verified)' : '') : '')
+        + '\nSent from the contact desk at Andrew Caleb International';
       return { subj: subj, body: body.replace(/\r?\n/g, '\r\n') }; /* RFC 6068: mailto line breaks are CRLF */
     }
     /* The status line starts as an instruction and must not go stale: it
@@ -2308,7 +2360,7 @@
       } else if (used < MAX - 40 && tapeOut) {
         tapeOut = false;
       }
-      try { store.set('aci_desk', JSON.stringify({ m: (msg && msg.value) || '', f: (from && from.value) || '' })); } catch (e) {}
+      try { store.set('aci_desk', JSON.stringify({ m: (msg && msg.value) || '', f: (from && from.value) || '', c: tclass() })); } catch (e) {}
     }
 
     /* reels spin and the VU needle kicks with your keystroke cadence */
@@ -2360,6 +2412,7 @@
        path below has to know before the mailto leaves. */
     function copyNow(text) {
       try {
+        var was = document.activeElement;
         var ta = document.createElement('textarea');
         ta.value = text; ta.setAttribute('readonly', '');
         ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -2367,6 +2420,9 @@
         try { ta.setSelectionRange(0, text.length); } catch (x) {}
         var did = document.execCommand('copy');
         ta.remove();
+        /* selecting the scratch field took the focus with it: hand it back,
+           or the key just pressed leaves a keyboard user on <body> */
+        try { if (was && was.focus) was.focus({ preventScroll: true }); } catch (x) {}
         return !!did;
       } catch (e) { return false; }
     }
@@ -2399,7 +2455,7 @@
     if (copyTx) copyTx.addEventListener('click', function (e) {
       if (blank(e)) return;
       var c = compose();
-      var full = 'TO: ' + ADDR + '\nSUBJECT: ' + c.subj + '\n\n' + c.body;
+      var full = 'To: ' + ADDR + '\nSubject: ' + c.subj + '\n\n' + c.body;
       var ok = function () {
         copyTx.textContent = 'Message Copied';
         say('Message copied. Paste it into any email to ' + ADDR + '.');
@@ -2515,7 +2571,7 @@
     if (rcShare) rcShare.addEventListener('click', function () {
       var ch = hudCh ? hudCh.textContent : 'CH 01';
       var sec = null;
-      $$('[data-ch][id]').forEach(function (s) { if (s.dataset.ch === ch) sec = s; });
+      $$(CHANNELS).forEach(function (s) { if (s.dataset.ch === ch) sec = s; });
       var url = location.origin + location.pathname
         + (sec && sec.id !== 'top' ? '#' + sec.id : '');
       var lbl = rcShare.querySelector('i');

@@ -1038,7 +1038,7 @@
     if (!A || eng) return;
     var c = A.ctx, g = c.createGain(), f = c.createBiquadFilter(), o = [];
     f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 3; g.gain.value = 0;
-    [['sawtooth', 55, .5], ['sawtooth', 55.6, .5], ['square', 27.5, .4], ['triangle', 110, .3]].forEach(function (d) { var k = c.createOscillator(), v = c.createGain(); k.type = d[0]; k.frequency.value = d[1]; v.gain.value = d[2]; k.connect(v); v.connect(f); k.start(); o.push([k, d[1]]); });
+    [['sawtooth', 55, .5], ['sawtooth', 55.6, .5], ['square', 55, .2], ['triangle', 110, .3]].forEach(function (d) { var k = c.createOscillator(), v = c.createGain(); k.type = d[0]; k.frequency.value = d[1]; v.gain.value = d[2]; k.connect(v); v.connect(f); k.start(); o.push([k, d[1]]); });
     var n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
     if (A.noise) { n.buffer = A.noise; n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = .7; ng.gain.value = .05; n.connect(nf); nf.connect(ng); ng.connect(g); n.start(); }
     f.connect(g); g.connect(A.out); eng = { o: o, f: f, g: g, n: n, nf: nf, ng: ng };
@@ -1060,7 +1060,7 @@
   /* ============================================================
      CAB — modes, HUD, input
      ============================================================ */
-  var mode = 'attract', held = { pid: null, x: 0, y: 0, tx: 0, ty: 0, second: null }, slow = 0, acc = 0, bound = 50;
+  var mode = 'attract', held = { pid: null, x: 0, y: 0, tx: 0, ty: 0, second: null }, slow = 0, acc = 0;
   var hud = {};
   function put(id, v) { if (hud[id] !== v) { hud[id] = v; $(id).textContent = v; } }
   function pad(n, w) { n = String(Math.floor(n)); while (n.length < w) n = '0' + n; return n; }
@@ -1372,7 +1372,7 @@
   }
 
   /* ---------- the loop ---------- */
-  var ready = false, vis = false, running = false, enrolled = false, lastT = 0, graceT = 0, claimed = false, frames = 0, still = false;
+  var ready = false, vis = false, running = false, enrolled = false, lastT = 0, graceT = 0, claimed = false, still = false, retired = false;
   /* covering: the cabinet is the whole screen and opaque, so the world behind it stops drawing */
   var covering = 0;
   function claim(on) {
@@ -1407,15 +1407,38 @@
     try { render(clamp(acc / DT, 0, 1), Math.min(.1, dt)); } catch (e) { fail(e); return stop(); }
     if (mode === 'play') { engineTick(); hudTick(); }
     gov.tick(raw);
+    if (gov.beaten() && !GL.force) return retire();
   }
   function fail() { ready = false; claim(false); running = false; if (mode === 'play') setMode('paused'); cab.classList.remove('ar-live', 'ar-warming'); root.classList.remove('ar-room'); $('arOffWhy').textContent = 'The picture tube gave out. Reload the page to bring the cabinet back.'; maximise(false); }
+
+  /* Smallest picture and still a slideshow: a jet nobody can steer is not a
+     game. The run ends unsigned, the cabinet goes dark for the rest of this
+     page and gives its GPU back, and the unplugged card says why in terms of
+     this device, not the browser. */
+  function retire() {
+    GL.note('arcade', 'retired', 'beaten');
+    retired = true; ready = false; running = enrolled = false; claim(false);
+    var had = stage.contains(document.activeElement), way = cab.querySelector('.ar-off a');
+    demo = false; setMode('attract'); /* engine note off, keys let go, the page's own chrome back */
+    cab.classList.remove('ar-live', 'ar-warming', 'ar-attract', 'ar-demo', 'ar-sign');
+    maximise(false);
+    $('arOffWhy').textContent = 'Night Courier needs more graphics power than this device has to spare. Everything else on the tape plays fine.';
+    say('Night Courier has stopped: it needs more graphics power than this device has to spare.');
+    /* the key or the stick they were on has gone: the card's way out takes the focus */
+    if (had && way) way.focus({ preventScroll: true });
+    var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+    return false;
+  }
 
   function measure() { cssW = stage.clientWidth || 2; cssH = stage.clientHeight || 2; rect = null; still = false; if (ready && !running) { if (mode === 'paused') render(1, 0); else kick(); } }
 
   function boot() {
     if (gl || ready) return;
     cab.classList.add('ar-warming');
-    gl = GL.create(canvas, { name: 'arcade', power: 'high-performance', onLost: function () { maximise(false); $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live', 'ar-warming'); }, onRestored: function () { cab.classList.add('ar-warming'); build(live); } });
+    /* always: the cabinet only flies when somebody presses its key, and it stops
+       the picture behind it while it does, so a bench earned by the pictures
+       that run unasked does not keep it dark. Its own governor decides. */
+    gl = GL.create(canvas, { name: 'arcade', always: true, power: 'high-performance', onLost: function () { if (retired) return; maximise(false); $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live', 'ar-warming'); }, onRestored: function () { if (retired) return; cab.classList.add('ar-warming'); build(live); } });
     if (!gl) { cab.classList.remove('ar-warming'); return; }
     build(live);
   }
@@ -1450,7 +1473,13 @@
     }
   };
 
-  if (!GL.supported()) return;
+  if (!GL.supported(true)) {
+    /* The card's printed words are for a browser with no 3D to offer. Where
+       the engine holds the cabinet back for this machine's pace instead, the
+       card says that. */
+    if (/^benched/.test(GL.why ? GL.why() : '')) $('arOffWhy').textContent = 'This device could not keep its 3D pictures moving a moment ago, so the cabinet is resting. Everything else on the tape plays fine.';
+    return;
+  }
   cab.classList.add('ar-warming');
   if (window.ResizeObserver) new ResizeObserver(measure).observe(stage); else addEventListener('resize', measure);
   /* build a screen early so nobody watches shaders compile, play only when seen */

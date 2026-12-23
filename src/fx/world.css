@@ -13,7 +13,7 @@ html.gl-world .wd-canvas { display: block; }
 /* The painted set only steps aside once the camera is actually rolling
    (class added after the first good frame, dropped if the context dies). */
 html.gl-world .fx-glow, html.gl-world .fx-nightfall,
-html.gl-world .fx-nightstars, html.gl-world .fx-moon { display: none; }
+html.gl-world .fx-nightstars { display: none; }
 html.gl-world .hero-sky, html.gl-world .hero-stars, html.gl-world .hero-sun,
 html.gl-world .hero-horizon, html.gl-world .hero-gridwrap, html.gl-world .hero-palm {
   opacity: 0; visibility: hidden;
@@ -23,6 +23,18 @@ html.gl-world .hero-horizon, html.gl-world .hero-gridwrap, html.gl-world .hero-p
 html.gl-world .hero-grid, html.gl-world .hero-sky::after { animation: none; }
 html.rm.gl-world .hero-sky, html.rm.gl-world .hero-stars, html.rm.gl-world .hero-sun,
 html.rm.gl-world .hero-horizon, html.rm.gl-world .hero-gridwrap, html.rm.gl-world .hero-palm { transition: none; }
+
+/* Retired mid-flight, on a machine that could not keep up (world.js holds
+   gl-world-was until wd-back has run): the painted set fades back in over
+   the last frame flown, and that frame goes once it is covered, so the one
+   thing such a machine is shown is not a hard cut. The night layers sit
+   over the canvas and would cover it at once, so they wait for the end. */
+@keyframes wd-back { from { opacity: 0; } }
+html.gl-world-was .wd-canvas { display: block; }
+html.gl-world-was .fx-glow { animation: wd-back .7s ease both; }
+html.gl-world-was .fx-nightfall, html.gl-world-was .fx-nightstars { display: none; }
+html.gl-world-was .hero-sky, html.gl-world-was .hero-stars, html.gl-world-was .hero-sun,
+html.gl-world-was .hero-horizon, html.gl-world-was .hero-gridwrap, html.gl-world-was .hero-palm { transition: opacity .7s ease; }
 
 /* Keys and small print carry their own ground and edge now (the key
    families and --halo in the house stylesheet), in front of the painted set

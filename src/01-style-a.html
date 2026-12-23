@@ -66,7 +66,7 @@
   --fs-body: 1.0625rem;
   --fs-lead: 1.1875rem;
   --fs-h3: 1.375rem;
-  --fs-h2: clamp(1.75rem, 4.6vw, 4.5rem);
+  --fs-h2: clamp(1.75rem, 4.6vw, 4.14rem); /* the cap is the size the widest title still sets in two lines of the 736px title column */
   --fs-h1: clamp(2.35rem, 7.4vw, 8.5rem);
   --lh-head: 1.04;
   --lh-h3: 1.2;
@@ -76,8 +76,6 @@
   --ls-wide: .3em;
 
   /* ---- SPACE ---- */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
-  --sp-6: 32px; --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
   --sec-pad: clamp(48px, 5vw, 72px);  /* a section's own top and bottom */
   --beat: clamp(64px, 18vh, 200px);   /* open film between two places */
   --head-gap: 28px;                   /* header to showpiece */
@@ -290,7 +288,6 @@ html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none;
   position: absolute; top: 5vh; left: 6vw;
   font-size: clamp(28px, 4vw, 44px);
   letter-spacing: .1em;
-  animation: osdblink 1s steps(1) infinite;
 }
 .boot .play::before {
   content: ''; display: inline-block;
@@ -310,15 +307,14 @@ html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none;
   background-image: var(--noise);
   filter: contrast(1.8) brightness(1.35);
   opacity: 0;
-  animation: tracknoise .9s steps(9) .9s infinite;
 }
+/* the intro (src/fx/boot.css) runs this on the tracking band while the picture rolls */
 @keyframes tracknoise {
   0% { opacity: .55; transform: translateY(0); background-position: 0 0; }
   50% { opacity: .75; transform: translateY(-8px); background-position: -80px 40px; }
   100% { opacity: .55; transform: translateY(5px); background-position: 60px -60px; }
 }
 @keyframes osdblink { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
-html.rm .boot .play { animation: none; }
 html.rm .boot .track { display: none; }
 
 /* ============================================================
@@ -346,7 +342,7 @@ html.rm .boot .track { display: none; }
   transition: opacity .4s ease;
 }
 .page::before { top: 0; height: 104px; background: linear-gradient(180deg, rgba(8,1,24,.88), rgba(8,1,24,.56) 44%, rgba(8,1,24,0)); }
-.page::after { display: none; bottom: 0; height: calc(92px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(0deg, rgba(8,1,24,.94) 34%, rgba(8,1,24,0)); }
+.page::after { display: none; bottom: 0; height: calc(92px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(0deg, rgba(8,1,24,.96) 58%, rgba(8,1,24,0)); }
 /* the show, the cabinet and the cold open have the whole frame */
 html.sw-on .page::before, html.sw-on .page::after,
 html.ar-room .page::before, html.ar-room .page::after,
@@ -383,6 +379,12 @@ html.rm .hud .recdot { animation: none; }
   transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease, scale .08s ease, filter .08s ease;
 }
 .hud #audioBtn { color: var(--c-action); border-color: rgba(255,204,0,.5); }
+/* While a Play key with its offer still to make is on screen (html.pk-first,
+   kept by src/shared/playkey.js) the chrome leaves the amber to it: the
+   radio's key and the bar's Contact are white, and take their colour back
+   once the visitor has scrolled past the key or played the tape. A radio
+   that is on keeps its own look. */
+html.pk-first .hud #audioBtn:not(.on) { color: var(--c-copy); border-color: rgba(255,255,255,.3); }
 .hud .audio-btn:hover { border-color: currentColor; background: rgba(40,20,70,.8); }
 .hud .audio-btn.on { border-color: var(--c-info); box-shadow: 0 0 10px rgba(0,242,255,.45); }
 .hud .audio-btn.on .livedot {
@@ -403,8 +405,42 @@ html.rm .hud .audio-btn.pulse { animation: none; }
 .hud .np[hidden] { display: none; }
 /* During a Skywave intercept the numbers own the line, in signal cyan */
 .hud .np.itc { color: var(--c-info); }
+/* At the radio the panel names the record itself, right where this line
+   would print over it. The numbers station still gets through. */
+html:has(.tapenav a[href="#deck"].active) .hud .np:not(.itc) { display: none; }
 .hud #hudCh { transition: color .45s ease, text-shadow .45s ease; }
 .hud #hudCh.flash { color: var(--nav-acc, var(--c-info)); text-shadow: var(--edge), 0 0 10px currentColor; }
+/* The Play key that follows the visitor down the page (#playMini, a
+   .pk--mini from src/shared/playkey.css; src/fx/show.css says when it is
+   on show: html.sw-dock). It sits in the bottom row's markup and is placed
+   from here. Wide screens: top left, where a deck prints PLAY, and the
+   CH readout steps aside for it. Below 1280 the bar comes too close to that
+   corner (and from 1180 down there is no readout to replace), so there it
+   is a round key at the head of the bottom row, named by a tag that
+   src/fx/show.js shows once; playkey.js switches it to that form at the
+   same width (data-pk-tag in the markup). */
+.hud .pk--mini {
+  position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px));
+  pointer-events: auto;
+}
+.hud .tl { transition: opacity .3s ease; }
+@media (min-width: 1280px) { html.sw-dock .hud .tl { opacity: 0; } }
+@media (max-width: 1279px) {
+  /* hung from the row's left end, centred on the row whatever its keys' height */
+  .hud .pk--mini { --sw-mini-from: 8px; position: absolute; top: 50%; left: auto; right: 100%; margin: -28px 8px 0 0; }
+  /* the tag stands over the key's own middle: the key is near the left of a phone */
+  .hud .pk--tag .pk-text { right: auto; left: 50%; translate: -50% 0; text-align: center; }
+}
+/* between a phone and a desk the row's keys are low and thin: the round key
+   rides a little high on them so its glow is not cut by the glass */
+@media (min-width: 641px) and (max-width: 1279px) { .hud .pk--mini { margin-top: -34px; } }
+@media (max-width: 350px) {
+  /* 320 wide: the key lands where the REC lamp is, which steps aside for
+     it, and the tag starts from the key's left so the glass does not cut it */
+  html.sw-dock .hud .tr { visibility: hidden; }
+  .hud .pk--tag .pk-text { left: -8px; translate: none; text-align: left; }
+}
+html.rm .hud .tl { transition: none; }
 
 /* The bar: nine channels on one honest line, glass with its own ground. */
 .tapenav {
@@ -463,6 +499,9 @@ html.rm .hud .audio-btn.pulse { animation: none; }
 .tapenav a.navcta:hover, .tapenav a.navcta.active, .tapenav.inked a.navcta.active {
   color: var(--c-action-ink); background-color: var(--c-action); box-shadow: inset 0 0 0 1px var(--c-action);
 }
+/* ...except while the Play key has the first screen (html.pk-first, as for
+   the radio's key above): white at rest, amber the moment it is pointed at */
+html.pk-first .tapenav a.navcta:not(:hover):not(.active) { color: var(--c-copy); box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
 html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
 
 /* Under a thumb everything in the chrome is 44 tall. */
@@ -498,6 +537,9 @@ html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
     box-shadow: inset 0 0 0 1px var(--c-action), -8px 0 8px 2px #120230, 16px 0 0 #120230;
   }
   .tapenav a.navcta { background: linear-gradient(#150433, #150433) padding-box, linear-gradient(#120230, #120230) border-box; }
+  html.pk-first .tapenav a.navcta:not(:hover):not(.active) { box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), -8px 0 8px 2px #120230, 16px 0 0 #120230; }
+  /* the record's name stops short of the small Play key at the head of the row */
+  html.sw-dock .hud .np { max-width: min(60ch, calc(100vw - 520px)); }
   .tapenav a.navcta:hover, .tapenav a.navcta.active, .tapenav.inked a.navcta.active {
     background: linear-gradient(var(--c-action), var(--c-action)) padding-box, linear-gradient(#120230, #120230) border-box;
   }
@@ -510,6 +552,10 @@ html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
 @media (max-width: 640px) {
   .tapenav { top: 6px; gap: 10px; padding-inline: 10px; }
   .tapenav a { letter-spacing: .04em; }
+  /* the strip is wider than a phone and scrolls: both sides of the tape lead
+     it, so the door to Side B is on the first screen and not off its far end */
+  .tapenav a.sidea { order: -2; }
+  .tapenav a.sideb { order: -1; }
   .hud .tr { left: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .hud .br { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
   .hud .audio-btn { letter-spacing: .04em; padding-inline: 10px; }
@@ -536,7 +582,10 @@ html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
   text-align: center;
   /* --hero-top clears the bar; --hero-bot is what the lower cluster stands on */
   --hero-top: 84px; --hero-bot: 22px;
-  padding: var(--hero-top) 20px var(--hero-bot);
+  /* the painted set runs out under a notch, as the flown picture does: the
+     box takes back the page's safe-area margin and its copy keeps it */
+  margin: 0 calc(-1 * env(safe-area-inset-right, 0px)) 0 calc(-1 * env(safe-area-inset-left, 0px));
+  padding: var(--hero-top) calc(20px + env(safe-area-inset-right, 0px)) var(--hero-bot) calc(20px + env(safe-area-inset-left, 0px));
   isolation: isolate;
 }
 .hero-sky {

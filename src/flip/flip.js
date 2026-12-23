@@ -149,7 +149,9 @@
     an.pause(); an.base = a; an.playbackRate = rate; anims.push(an); return an;
   }
   function at(t) { anims.forEach(function (a) { a.currentTime = a.loop ? t * 1000 : (t - a.base) * 1000; }); }
-  function run(t) { at(t); anims.forEach(function (a) { a.play(); }); }
+  /* A page that joins at the rest is given the finished pose and stays in it:
+     play() on an animation that has ended would start the whole turn again. */
+  function run(t) { at(t); anims.forEach(function (a) { if (a.loop || t < REST) a.play(); }); }
 
   function mount(from, to, ink) {
     strike();
@@ -320,11 +322,12 @@
     if (d.ctx) { try { d.ctx.close(); } catch (e) {} }
   }
   /* No tape-stop wired in the house script? Its own FM switch fades the record
-     in a tenth of a second; put the listener's stored choice back afterwards,
-     because turning the tape over is not turning the radio off. */
+     in a tenth of a second; put the listener's stored choice back afterwards
+     (one radio, one key for both sides), because turning the tape over is not
+     turning the radio off. */
   var cut = false;
   function radio(on) {
-    var k = HERE === 'A' ? 'aci_audio' : 'acib_audio', was = ss.get(k), b = document.getElementById('audioBtn');
+    var k = 'aci_audio', was = ss.get(k), b = document.getElementById('audioBtn');
     try { if (HERE === 'A' && window.ACI && ACI.radio) ACI.radio.set(on); else if (b && playing() !== on) b.click(); } catch (e) {}
     if (was !== null) ss.set(k, was);
   }
@@ -482,14 +485,19 @@
     document.addEventListener('prerenderingchange', function () { arrive(12); }, { once: true });
   } else if (basic) arrive(0);
 
-  /* ?fl=1.2 holds the flip at that second: leaving up to the rest, arriving after */
+  /* ?fl=1.2 holds the flip at that second: leaving up to the rest, arriving
+     after. A capture rig's switch, so it waits for the engine (which loads
+     after this script) to say that this is a rig; a visitor's link does nothing. */
   var pin = /[?&]fl=([\d.]+)/.exec(location.search);
   if (pin) addEventListener('load', function () {
-    window.ACI_FLIP = function (t) {
+    var G = window.ACI && ACI.GL;
+    if (!G || !G.debug) return;
+    var hold = function (t) {
       strike();
       if (t <= REST) { mount(HERE, THERE); glassOut('.fl-from'); stage(HERE, THERE); camera(true, 0, COVER); at(t); }
       else { cover(false, REST); unfold(); at(t); }
     };
-    ACI_FLIP(+pin[1]);
+    G.hook('flip', hold, 'ACI_FLIP');
+    hold(+pin[1]);
   });
 })();

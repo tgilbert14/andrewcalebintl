@@ -30,6 +30,8 @@
      A visitor never gets them. */
   var DEBUG = FORCE || KILL || DIAG || /[?&#]debug=1/.test(Q) || nav.webdriver === true;
 
+  /* (mobile, tablet and low are the device class as decided above. Nothing on
+     the page reads them; they are here so a rig can check the classing.) */
   var GL = ACI.GL = { force: FORCE, coarse: COARSE, mobile: MOBILE, tablet: TABLET, low: LOW, debug: DEBUG,
     /* how far ahead of the screen a section starts building its 3D */
     NEAR: '900px 0px' };
@@ -89,9 +91,13 @@
     var m = /^0(?:@(\d+))?$/.exec(sget('aci_gl') || '');
     return !!m && (!m[1] || Date.now() < +m[1]);
   }
-  GL.supported = function () {
+  /* supported(always): `always` is for a picture that only runs once somebody
+     presses its own start key (the cabinet). The bench is a verdict on the
+     pictures that run unasked behind the page, and says little about that
+     one, so it may still try. It needs real WebGL2 like everything else. */
+  GL.supported = function (always) {
     if (KILL) return false;
-    if (!FORCE && benched()) return false;
+    if (!always && !FORCE && benched()) return false;
     if (sup !== null) return sup;
     try {
       var c = document.createElement('canvas');
@@ -118,7 +124,8 @@
     GL.note(who, 'benched', again ? 'for this visit' : 'for five minutes');
   };
 
-  /* create(canvas, {name, alpha, antialias, power, onLost, onRestored}) -> gl | null
+  /* create(canvas, {name, alpha, antialias, power, always, onLost, onRestored}) -> gl | null
+     always: as for supported(), a press-to-start picture is not held by the bench.
      power: the GPU to ask for, 'high-performance' unless the caller says
      otherwise. Both pages keep a full-screen picture that needs the fast GPU
      of a two-GPU laptop, so a small panel that asked for less would save
@@ -127,7 +134,7 @@
   var CTX = [];
   GL.create = function (canvas, o) {
     o = o || {};
-    if (!GL.supported()) return null;
+    if (!GL.supported(o.always)) return null;
     var gl = null, name = o.name || canvas.id || String(canvas.className || '').split(' ')[0] || 'canvas';
     try {
       gl = canvas.getContext('webgl2', {
@@ -597,9 +604,14 @@
       }
 
       /* holding. Nothing left to give and still under a watchable pace: count toward beaten() */
-      if (busy ? q <= f * 1.02 && ms > CRAWL : cap && !slow ? ms > BEAT_CAP : q <= f * 1.02 && ms > BEAT) {
+      /* stuck: a pace no picture size changes. That is as likely the page or the
+         machine having a moment (a call, a screen share, another tab) as a
+         weak device, and retiring the picture would not buy the frames back,
+         so it has to last four times as long before it counts. */
+      var stuck = !busy && cap && !slow;
+      if (busy ? q <= f * 1.02 && ms > CRAWL : stuck ? ms > BEAT_CAP : q <= f * 1.02 && ms > BEAT) {
         /* never in the first six seconds of a picture's life: a cold start is slow for its own reasons */
-        bad += ms > CRAWL ? 2 : 1; /* a slideshow needs no third opinion */
+        bad += stuck ? (ms > CRAWL ? 1 : 0.25) : ms > CRAWL ? 2 : 1; /* a slideshow the pixels explain needs no third opinion */
         if (bad >= 3 && me.at - born > 6000 && !beat) { beat = me.beat = true; if (name) GL.note(name, 'beaten', ms.toFixed(0) + 'ms at q ' + q.toFixed(2)); }
       } else bad = 0;
       if (!slow) {
@@ -663,6 +675,13 @@
         var ms = pace(buf, n), near = 0, i;
         for (i = 0; i < n; i++) if (buf[i] > ms * 0.7 && buf[i] < ms * 1.3) near++;
         i = near >= n * 0.6;
+        /* Beside the full-screen picture, which draws every other frame while a
+           section holds the GPU, the intervals come in two sizes, and the
+           middle one of an even split is neither: one dropped frame flips it
+           between them, and each flip reads as a change of pace. Such a
+           window is read by the average of all but its longest few (pace()
+           left them in order), which stays put. */
+        if (!lead && !i && n > 5) { var cut = n - Math.max(1, n >> 3), sum = 0, k; for (k = 0; k < cut; k++) sum += buf[k]; ms = sum / cut; }
         n = 0; span = 0; me.ms = ms;
         judge(ms, i, busy);
         me.st = st; me.live = q;
@@ -702,10 +721,9 @@
     rotX: function (a) { var m = M.ident(), c = Math.cos(a), s = Math.sin(a); m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m; },
     rotY: function (a) { var m = M.ident(), c = Math.cos(a), s = Math.sin(a); m[0] = c; m[2] = -s; m[8] = s; m[10] = c; return m; },
     rotZ: function (a) { var m = M.ident(), c = Math.cos(a), s = Math.sin(a); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m; },
-    /* The same, written into a matrix the caller already owns. Frame loops
-       use these so a frame leaves nothing behind for the collector; `o` may
-       be one of the inputs. */
-    identTo: function (o) { o.fill(0); o[0] = o[5] = o[10] = o[15] = 1; return o; },
+    /* The camera's three, written into a matrix the caller already owns.
+       Frame loops use these so a frame leaves nothing behind for the
+       collector; `o` may be one of the inputs. */
     perspTo: function (o, fovy, asp, n, f) {
       var t = 1 / Math.tan(fovy / 2);
       o.fill(0); o[0] = t / asp; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f);
@@ -727,17 +745,6 @@
       var yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
       o[0] = xx; o[1] = yx; o[2] = zx; o[3] = 0; o[4] = xy; o[5] = yy; o[6] = zy; o[7] = 0; o[8] = xz; o[9] = yz; o[10] = zz; o[11] = 0;
       o[12] = -(xx * e[0] + xy * e[1] + xz * e[2]); o[13] = -(yx * e[0] + yy * e[1] + yz * e[2]); o[14] = -(zx * e[0] + zy * e[1] + zz * e[2]); o[15] = 1;
-      return o;
-    },
-    transTo: function (o, x, y, z) { M.identTo(o); o[12] = x; o[13] = y; o[14] = z; return o; },
-    scaleTo: function (o, x, y, z) { M.identTo(o); o[0] = x; o[5] = y; o[10] = z; return o; },
-    rotXTo: function (o, a) { var c = Math.cos(a), s = Math.sin(a); M.identTo(o); o[5] = c; o[6] = s; o[9] = -s; o[10] = c; return o; },
-    rotYTo: function (o, a) { var c = Math.cos(a), s = Math.sin(a); M.identTo(o); o[0] = c; o[2] = -s; o[8] = s; o[10] = c; return o; },
-    rotZTo: function (o, a) { var c = Math.cos(a), s = Math.sin(a); M.identTo(o); o[0] = c; o[1] = s; o[4] = -s; o[5] = c; return o; },
-    /* ptTo(o, m, p): pt() into an array the caller owns */
-    ptTo: function (o, m, p) {
-      var x = p[0], y = p[1], z = p[2];
-      for (var r = 0; r < 4; r++) o[r] = m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r];
       return o;
     },
     /* chain(a, b, c) = a*b*c */
@@ -791,13 +798,19 @@
   function mb(b) { return b ? ' ' + Math.round(b / 1048576) + 'MB' : ''; }
   function pad(s, n) { s = String(s); while (s.length < n) s += ' '; return s; }
   GL.report = function (fps) {
-    var L = [], i, g, c, seen = [], total = 0, root = document.documentElement;
+    var L = [], i, g, c, seen = [], total = 0, root = document.documentElement, why = GL.why(), desk = null, ax, ses = nav.audioSession, film, tail;
     L.push('ACI DIAG' + (fps ? '  ' + fps + ' fps' : '') + '  ' + innerWidth + 'x' + innerHeight + ' @' + +(window.devicePixelRatio || 1).toFixed(2));
     L.push((MOBILE ? (TABLET ? 'tablet' : 'phone') : 'desktop') + (IOS ? ' ios' : '') + (LOW ? ' LOW' : '') +
       '  mem ' + (nav.deviceMemory || '?') + ' cores ' + (nav.hardwareConcurrency || '?') + (ACI.rm && ACI.rm() ? '  FX OFF' : ''));
-    L.push('gl ' + (GL.supported() ? 'on' : 'OFF (' + GL.why() + ')') +
+    /* a bench stops new pictures; the ones already running are listed below and carry on */
+    L.push('gl ' + (!why ? 'on' : /^benched/.test(why) ? 'BENCHED ' + why.slice(8) + ' (press-to-start only)' : 'OFF (' + why + ')') +
       (FORCE ? '  FORCED' : '') + (QPIN ? '  pinned ' + QPIN : '') + (LOOP ? '  loop cap ' + LOOP.toFixed(1) + 'ms' : ''));
     L.push('html ' + (String(root.className).split(/\s+/).filter(function (k) { return /^(gl-|rm$|ar-room|sw-)/.test(k); }).join(' ') || '-'));
+    /* the sound desk, if this page has loaded and opened one: a silent phone is
+       a context that is not running, or the session the ring switch mutes */
+    try { desk = ACI.desk && ACI.desk.live && ACI.desk.live(); } catch (e) {}
+    ax = desk && desk.ctx;
+    L.push('audio ' + (ax ? ax.state + ' ' + ax.sampleRate + 'Hz  sound ' + (desk.chosen ? 'on' : 'off') : 'not open') + (ses && ses.type ? '  session ' + ses.type : ''));
     if (ACI.claimed !== undefined) L.push('claims ' + ACI.claimed + (ACI.claims ? ' [' + ACI.claims + ']' : '') + (ACI.cover ? '  covered' : ''));
     for (i = 0; i < GOVS.length; i++) {
       g = GOVS[i]; if (!g.name || g.at < 0 && !g.cv) continue;
@@ -816,7 +829,13 @@
     Array.prototype.forEach.call(document.querySelectorAll('canvas'), function (k) {
       if (seen.indexOf(k) < 0 && k.width > 2 && !(k.width === 300 && k.height === 150) && k.offsetWidth > 0) L.push(' 2d  ' + pad(k.id || String(k.className).split(' ')[0] || 'canvas', 9) + k.width + 'x' + k.height);
     });
-    GL.log.slice(-7).forEach(function (e) { L.push((e[0] / 1000).toFixed(1) + 's ' + e[1] + ' ' + e[2] + (e[3] ? ' ' + e[3] : '')); });
+    /* the last seven lines, and the cold open's own (its context is 'boot',
+       or 'bt-gl' after its canvas if it is left unnamed): by the time the
+       page is up, what the film decided has scrolled out of any last seven */
+    film = GL.log.filter(function (e) { return /^(boot|bt-gl)\b/.test(e[1]); });
+    tail = GL.log.filter(function (e) { return film.indexOf(e) < 0; }).slice(-7);
+    film = film.slice(-6);
+    GL.log.forEach(function (e) { if (film.indexOf(e) >= 0 || tail.indexOf(e) >= 0) L.push((e[0] / 1000).toFixed(1) + 's ' + e[1] + ' ' + e[2] + (e[3] ? ' ' + e[3] : '')); });
     L.push('errors ' + GL.errs);
     return L.join('\n');
   };

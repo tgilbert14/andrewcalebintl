@@ -100,9 +100,13 @@
        and a shoulder that can not pass -1.5, so no sum of record, score and
        key click can clip the converter. Tone and volume sit after the
        dynamics and before the ceiling: the knobs reach everything, and a
-       box turned all the way up leans into its shoulder like a real one. */
-    var sum = G(o.sum === undefined ? 0.27 : o.sum), hp = F('highpass', 30, 0.5), sat = c.createWaveShaper();
-    var glue = squeeze(-16, 10, 2.5, 0.03, 0.2), lim = squeeze(-8, 4, 20, 0.002, 0.12), trim = G(o.trim === undefined ? 0.67 : o.trim);
+       box turned all the way up leans into its shoulder like a real one.
+       The bus is fed quietly on purpose (sum) and made up after (trim): a
+       chorus rides the glue by a few decibels, so a drum hit stands over the
+       bed instead of pulling the whole mix down with it. Feed it hotter and
+       the two compressors flatten every bar to one level. */
+    var sum = G(o.sum === undefined ? 0.15 : o.sum), hp = F('highpass', 30, 0.5), sat = c.createWaveShaper();
+    var glue = squeeze(-16, 10, 2.5, 0.03, 0.2), lim = squeeze(-8, 4, 20, 0.002, 0.12), trim = G(o.trim === undefined ? 0.98 : o.trim);
     var post = G(1), lo = F('lowshelf', 110), hi = F('highshelf', 6000), vol = G(1), pre = G(0.5), top = c.createWaveShaper();
     sat.curve = curve(1025, function (x) { return Math.tanh(x * 1.4) / Math.tanh(1.4); }); sat.oversample = '2x';
     top.curve = curve(4097, function (x) { var a = Math.abs(x * 2); return (x < 0 ? -1 : 1) * (a < 0.7 ? a : 0.7 + 0.14 * Math.tanh((a - 0.7) / 0.14)); });
@@ -115,17 +119,19 @@
     /* ---------------- INPUTS ---------------- */
     D.sfx = G(1); D.sfx.connect(sum);        /* foley and effects: through the dynamics, not through the tape */
     D.tape = G(1); D.tape.connect(post);     /* a tape that was mastered on this desk already (the cold open) */
-    D.uiIn = G(0.9); D.uiIn.connect(post);   /* the key clicks: after the dynamics, so a press never ducks the record */
+    D.uiIn = G(1.1); D.uiIn.connect(post);   /* the key clicks: after the dynamics, so a press never ducks the record */
     /* Records: one gain to fade or duck them, the room filter (wide open
        except in a tunnel), then the transport. A cassette never runs at
        exactly one speed: 0.6 Hz of wow, 6.3 Hz of flutter, a few cents. */
     D.music = G(live ? 0.0001 : 1); D.room = F('lowpass', 20000, 0.4);
     /* synths made of filtered saws have little above 6 kHz: a shelf gives the records back the air a tape machine's head bump took away */
     var air = F('highshelf', 7000); air.gain.value = 3.5;
+    /* and the band between the filters' corners and the hats, 2 to 5 kHz, is where a lead is near or far and where a small speaker is loudest */
+    var pres = F('peaking', 3200, 0.8); pres.gain.value = 3;
     var wow = c.createDelay(0.1), stopAt = G(1);
     wow.delayTime.value = 0.012;
     [[0.6, 0.00032], [6.3, 0.00003]].forEach(function (w) { var l = c.createOscillator(), g = G(w[1]); l.frequency.value = w[0]; l.connect(g); g.connect(wow.delayTime); l.start(0); });
-    wire(D.music, D.room, air, wow, stopAt, sum);
+    wire(D.music, D.room, air, pres, wow, stopAt, sum);
     /* the hiss floor every tape has, under everything */
     var hs = c.createBufferSource(), hg = G(0); hs.buffer = D.noise; hs.loop = true; wire(hs, F('lowpass', 6000), hg, sum); hs.start(0);
     D.hiss = function (on, t) { hg.gain.setTargetAtTime(on ? 0.004 : 0, t === undefined ? c.currentTime : t, 0.1); };
@@ -199,11 +205,13 @@
     var kcv = curve(513, function (x) { return Math.tanh(x * 2.2); });
     /* the bass valve bends one way more than the other: even harmonics as well as odd, the octave above every note */
     var bcv = curve(1025, function (x) { return (Math.tanh(x * 1.6 + 0.25) - Math.tanh(0.25)) / 0.86; });
-    D.strip = function (spb) {
-      var S = { spb: spb }, out = G(1), toPlate = G(1), toGate = G(1), nodes = [out, toPlate, toGate], room = plates[turn++ & 1];
+    D.strip = function (spb, lv) {
+      lv = lv || 1; /* the record's own fader: dry and both reverb sends together */
+      var S = { spb: spb }, out = G(lv), toPlate = G(lv), toGate = G(lv), nodes = [out, toPlate, toGate], room = plates[turn++ & 1];
       out.connect(D.music); toPlate.connect(room.send); toGate.connect(mGate);
       S.drums = G(1); S.drums.connect(out);
       S.pump = G(1); S.pump.connect(out); /* everything tonal: the kick ducks it (the sidechain, scheduled) */
+      var duck = null; /* the last kick's duck: when, how deep, how long */
       /* A note that has finished is still wired to the mix, and a browser
          walks every wire on every block until its garbage collector gets
          round to it: a chorus's worth of dead notes costs more than the live
@@ -253,8 +261,16 @@
         var k = EG([[t, 1], [t + 0.03, 0.5, 1], [t + 0.09, 0.001, 1]]), o2 = osc('triangle', 760, t, t + 0.1, k);
         o2.frequency.setValueAtTime(760, t); o2.frequency.exponentialRampToValueAtTime(190, t + 0.045); k.connect(sh);
         var cf = F('bandpass', 2600, 0.8), cg = EG([[t, 0.9], [t + 0.016, 0.001, 1]]); wire(cf, cg, og); hiss(t, 0.03, cf);
-        var p = S.pump.gain, rel = Math.min(0.26, spb * 1.9);
-        p.cancelScheduledValues(t); p.setValueAtTime(1, t); p.linearRampToValueAtTime(1 - 0.45 * v, t + 0.012); p.linearRampToValueAtTime(1, t + rel);
+        /* The duck: down in 12 ms, back over a quarter second. A kick that
+           lands while the last one is still letting go picks the fader up
+           where it has got to. Worked out here rather than asked of the
+           browser (cancelAndHoldAtTime), which Firefox does not have. */
+        var p = S.pump.gain, rel = Math.min(0.26, spb * 1.9), to = 1 - 0.45 * v, d = duck;
+        p.cancelScheduledValues(t);
+        if (d && t < d.t + d.rel + 0.001) p.linearRampToValueAtTime(Math.max(d.to, Math.min(1, d.to + (1 - d.to) * (t - d.t - 0.012) / (d.rel - 0.012))), t);
+        else p.setValueAtTime(1, t);
+        p.linearRampToValueAtTime(to, t + 0.012); p.linearRampToValueAtTime(1, t + rel);
+        duck = { t: t, to: to, rel: rel };
         over(o1);
       };
       /* Snare: a tuned shell, a band of wires, and the gated room behind it */
@@ -432,7 +448,7 @@
     function pat(p, sb, s) { return p ? (typeof p === 'string' ? p : p[sb % p.length]).charAt(s) || '.' : '.'; }
     D.player = function (def, opt) {
       opt = opt || {};
-      var spb = 60 / def.bpm / 4, S = D.strip(spb), form = def.form, K = def.kit || {}, run = [], b;
+      var spb = 60 / def.bpm / 4, S = D.strip(spb, def.level), form = def.form, K = def.kit || {}, run = [], b;
       /* a section is a run of blocks with the same letter; chords and tunes count from where it began */
       for (b = 0; b < form.length; b++) run[b] = b && form[b - 1] === form[b] ? run[b - 1] : b * 4;
       var first = (opt.block || 0) * 64, sw = ((def.swing || 0.5) - 0.5) * 2 * spb, toms = def.toms || TOMS;
@@ -502,12 +518,16 @@
 
     /* ============================================================
        THE UI KIT: what the machine sounds like when it is touched. One bus,
-       one level, about 6 dB under the records. Every sound returns its own
-       length in seconds.
+       one level: alone, each sound's loudest moment reads 4 to 7 LU under a
+       record's chorus. The key has a twentieth of a second to be heard in
+       over a record that is busiest where it clicks (1 to 5 kHz), so it is
+       the hottest thing here and its first contact the longest. Every sound
+       returns its own length in seconds.
        ============================================================ */
-    function tick(t, amp, f, dest) {
-      var b = F('bandpass', f, 2.2), g = EG([[t, 0], [t + 0.0012, amp], [t + 0.022, amp * 0.03, 1], [t + 0.03, 0]]);
-      wire(b, g, dest || D.uiIn); fin(hiss(t, 0.035, b), g);
+    function tick(t, amp, f, dest, len) {
+      len = len || 0.022;
+      var b = F('bandpass', f, 2.2), g = EG([[t, 0], [t + 0.0012, amp], [t + len, amp * 0.03, 1], [t + len + 0.008, 0]]);
+      wire(b, g, dest || D.uiIn); fin(hiss(t, len + 0.013, b), g);
     }
     function thud(t, f0, f1, d, amp, dest) {
       var g = EG([[t, 0], [t + 0.003, amp], [t + d, 0.004, 1], [t + d + 0.02, 0]]), s = osc('sine', f0, t, t + d + 0.03, g);
@@ -534,14 +554,14 @@
     }
     var UI = D.kit = {
       /* a transport key: two plastic contacts and the mechanism under them */
-      key: function (t) { tick(t, 0.8, 1900); tick(t + 0.055, 0.4, 2700); thud(t, 190, 90, 0.07, 0.3); return 0.1; },
+      key: function (t) { tick(t, 1.5, 1900, null, 0.034); tick(t + 0.055, 0.75, 2700); thud(t, 190, 90, 0.07, 0.45); return 0.1; },
       /* something heavy seating: the cassette door, the head carriage */
       clunk: function (t) { tick(t, 0.35, 1050); thud(t, 104, 52, 0.2, 0.38); thud(t, 320, 150, 0.06, 0.2); tick(t + 0.07, 0.2, 2100); return 0.25; },
       /* the tuner landing on a channel */
       blip: function (t) { tick(t, 0.45, 3200); return blips(t, [1320, 1760], 0.045, 0.18); },
       /* a teletext page turning over */
       page: function (t) { return blips(t, [1318.5, 1760], 0.04, 0.2); },
-      /* the lightest touch there is: for a hover or a knob detent */
+      /* the lightest touch there is: a knob detent, the counter turning over */
       tick: function (t) { tick(t, 0.3, 2600); return 0.03; },
       ff: function (t, o) { return spool(t, Math.max(0.25, o.dur || 0.6), true); },
       rew: function (t, o) { return spool(t, Math.max(0.25, o.dur || 0.6), false); },
@@ -552,7 +572,36 @@
       },
       /* power: the relay and the tube coming up */
       on: function (t) { tick(t, 0.32, 1500); thud(t, 112, 48, 0.3, 0.34); thud(t, 300, 180, 0.08, 0.16); return 0.35; },
-      off: function (t) { tick(t, 0.38, 1200); thud(t, 150, 40, 0.22, 0.38); return 0.25; }
+      off: function (t) { tick(t, 0.38, 1200); thud(t, 150, 40, 0.22, 0.38); return 0.25; },
+      /* Play going down, in three parts. The key bottoms on the chassis: a
+         thump too low for a phone, so a knock two octaves up and a tick
+         carry it there. 70 ms later the latch catches, higher and quieter:
+         the second click is what makes it a deck and not a mouse. With
+         o.roll the transport then takes up the slack until 0.6 s: a soft saw
+         climbing from 40 to 110 Hz under low-passed noise, swelling a little
+         and ducking out under the first beat of whatever the press started,
+         with a touch of the gated room behind it (the only room in the kit).
+         It sits 7 to 8 dB under a record's first hit, where the key sits
+         level with one: Play is pressed into silence and the record is its
+         answer, the key has to be heard over a chorus.
+         It brings its own noise, the same three places in it every press,
+         and takes nothing from the desk's generator: Play goes down just
+         before the score or a record starts, and one number drawn here
+         would deal every drum after it a different stretch of noise
+         (measured: the cold open's arrival moved 0.4 dB in true peak). */
+      play: function (t, o) {
+        var desk = rnd, a = t + 0.09, lp, g, s;
+        rnd = rng(2);
+        try {
+          thud(t, 120, 55, 0.1, 0.15); thud(t, 480, 210, 0.045, 0.12); tick(t, 0.8, 2500, null, 0.01);
+          tick(t + 0.07, 0.45, 4000, null, 0.008);
+          if (!o || !o.roll) return 0.1;
+          lp = F('lowpass', 700); g = EG([[a, 0], [a + 0.08, 0.13], [a + 0.33, 0.17], [a + 0.51, 0]]); s = osc('sawtooth', 40, a, a + 0.53, into(G(0.3), lp));
+          s.frequency.setValueAtTime(40, a); s.frequency.exponentialRampToValueAtTime(110, a + 0.45);
+          hiss(a, 0.53, into(G(0.7), lp)); wire(lp, g, D.uiIn); wire(g, G(2), gateIn); fin(s, g);
+          return 0.6;
+        } finally { rnd = desk; }
+      }
     };
     return D;
   }
@@ -608,6 +657,9 @@
       setTimeout(give, 1500); /* some Safaris leave that promise hanging for the length of the call */
     };
   }
+
+  /* the listener's sound choice as both sides of the tape keep it: '1' is on, and only a sound door writes it */
+  function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
 
   ACI.desk = {
     create: make, freq: freq,
@@ -665,10 +717,15 @@
     },
     /* Play one of the kit's sounds, now (or o.delay seconds from now). Silent
        unless the listener has chosen sound and the context is awake, or is
-       being woken by the very press that asked. Returns its length in seconds. */
+       being woken by the very press that asked. The choice is what the page
+       told sound(), or the one both sides keep in sessionStorage: the cold
+       open's sound door stores it and wakes the desk, but says nothing to
+       sound() until it hands over to the radio seconds later, and the Play
+       key's own press has to be heard before that. Returns its length in
+       seconds. */
     ui: function (name, o) {
       var D = LIVE; o = o || {};
-      if (!D || !D.chosen || !D.kit[name]) return 0;
+      if (!D || !(D.chosen || stored()) || !D.kit[name]) return 0;
       if (D.ctx.state !== 'running' && performance.now() - D.woke > 500) return 0;
       try { return D.kit[name](D.ctx.currentTime + 0.005 + (o.delay || 0), o) || 0; } catch (e) { return 0; }
     }

@@ -1,9 +1,11 @@
 /* ---------- Hero content ----------
-   Two clusters and a clear middle. The name and its line own the sky; the
-   offer and the keys stand on the water; the sun between them is nobody's
-   background. No boxes anywhere: the lettering carries its own edge. The
-   child order is the reading order (and the cold open's stagger), so the
-   split is one auto margin on the offer. */
+   Two clusters. The name and its line own the sky. Under them, at the
+   vanishing point where the sun meets the road, stands the Play key
+   (.hero-play), and on the water under it its title card, the offer and
+   one quiet row. No boxes anywhere: the lettering carries its own edge.
+   The child order is the reading order (the cold open's stagger in
+   src/fx/boot.css names the children by number), so the split is one
+   auto margin, on the key. */
 .hero-content {
   position: relative; z-index: 2;
   display: flex; flex-direction: column; align-items: center;
@@ -54,10 +56,21 @@
   text-shadow: var(--halo), 0 0 6px var(--c-ink), 0 0 30px rgba(8,1,24,.85);
   margin-top: 8px;
 }
+/* The Play key (src/shared/playkey.css draws it, src/fx/show.css decides
+   whether it is on offer). The auto margin is the clear sky between the
+   name and the key: everything from here down stands at the foot of the
+   frame, which puts the medallion on the horizon. --pk-d is its diameter
+   and has to be set on the button itself. The light it throws reaches a
+   diameter past it on every side, so nothing between here and the edge of
+   the hero may clip. */
+.hero-play { display: flex; justify-content: center; margin-top: auto; padding-top: 22px; }
+/* the gap under the medallion is what its keyboard focus ring needs (a tenth of the diameter, and the ring) */
+.hero .pk { --pk-d: clamp(120px, 18vh, 164px); --pk-gap: calc(var(--pk-d) * .1 + 5px); }
+/* The offer: two lines of about sixty characters, under the key's title
+   card. Never one long line: 58ch of this face is where it breaks in two. */
 .hero-sub {
   max-width: 58ch;
-  margin: auto 0 22px; /* the auto margin is the clear middle: everything after it stands on the water */
-  padding-top: 24px;
+  margin: 14px 0 12px;
   color: var(--c-copy);
   font-size: var(--fs-lead); line-height: 1.5;
   text-wrap: balance;
@@ -66,25 +79,33 @@
 }
 /* Dusk on the water, under the lower cluster only: a feathered shade with no
    edge to read as a plate. The sun's reflection is the brightest thing on
-   the page, and the lead line has to hold 4.5:1 while crossing it. */
+   the page, and the lead line has to hold 4.5:1 while crossing it. It
+   reaches up under the key's title card and down under the quiet row, and
+   paints beneath the key, whose medallion carries a shade of its own. */
 .hero-sub::before {
   content: ''; position: absolute; z-index: -1; pointer-events: none;
-  inset: -34px -24% -150px;
-  background: radial-gradient(ellipse closest-side at 50% 44%, rgba(8,1,24,.7), rgba(8,1,24,.56) 48%, rgba(8,1,24,.3) 74%, transparent);
+  inset: -120px -24% -110px;
+  background: radial-gradient(ellipse closest-side at 50% 52%, rgba(8,1,24,.72), rgba(8,1,24,.58) 48%, rgba(8,1,24,.3) 74%, transparent);
 }
-.hero-ctas { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
-/* The way down. One quiet line at the foot of the frame, and the only thing
-   on it that moves. */
-.hero-side { margin-top: 14px; }
-.hero-side a {
-  display: inline-flex; align-items: center; gap: .6em; min-height: var(--h-key); padding: 2px 14px 0;
+/* One quiet row under the offer: the ask, and the way down. */
+.hero-ctas { display: flex; gap: 6px 20px; justify-content: center; align-items: center; flex-wrap: wrap; }
+/* Make Contact here is the small key, 44 tall. While the Play key has the
+   floor it is drawn in white outline (src/fx/show.css); it is amber where
+   there is no Play key, and again once the tape has been played. */
+.hero-ctas .btn { min-height: var(--h-key); padding: 0 20px; font-size: .8125rem; }
+/* The way down, and (where the tour cannot run) the way to the map: one
+   word each in the machine's lettering. The arrow down is the only thing
+   on the row that moves. */
+.hero-side {
+  display: inline-flex; align-items: center; gap: .6em; min-height: var(--h-key); padding: 2px 10px 0;
   font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1; letter-spacing: .2em; text-transform: uppercase;
   color: var(--c-copy); text-decoration: none; text-shadow: var(--halo);
 }
-.hero-side a span { color: var(--c-info); animation: cuebob 1.8s ease-in-out infinite; }
+.hero-side span { color: var(--c-info); }
+.hero-down span { animation: cuebob 1.8s ease-in-out infinite; }
 @keyframes cuebob { 50% { translate: 0 4px; opacity: .55; } }
-.hero-side a:hover { color: var(--c-info); }
-html.rm .hero-side a span { animation: none; }
+.hero-side:hover { color: var(--c-info); }
+html.rm .hero-down span { animation: none; }
 
 /* ============================================================
    KEYS. Two families on the page and one on the hardware.
@@ -118,10 +139,6 @@ html.rm .hero-side a span { animation: none; }
   text-shadow: none;
 }
 .btn-primary:hover, .btn-deploy:hover { background: #ffe066; box-shadow: 0 0 38px rgba(255,204,0,.75); }
-/* The house's own remote: press this one and sit down. A Play, so its edge
-   and its triangle are amber; an offer, so it is not filled. */
-.btn-show { --key: rgba(255,204,0,.7); }
-.sw-tri { border-left: 14px solid var(--c-action); border-block: 9px solid transparent; }
 .btn-ghost { --key: rgba(0,242,255,.65); }
 /* Side B door: pink so it reads as the other reel, same control grammar */
 .btn-flip { --key: rgba(255,0,255,.7); color: #ffb0ff; }
@@ -130,7 +147,7 @@ html.rm .hero-side a span { animation: none; }
 .btn:active, .btn-rec:active, .btn-key:active, .copy-email:active, .footer .rewind:active,
 .hud .audio-btn:active, .desk-card:active, .gb-switch button:active, .gb-zoom button:active,
 .gb-rail button:active, .gb-go:active, .fd-tune:active, .fd-key:active, .fd-go:active,
-.sw-stop:active, .sw-ask:active, .bt-skip:active, .bt-door:active, .ar-keys button:active, .dk-rec:active {
+.sw-stop:active, .sw-ask:active, .bt-skip:active, .ar-keys button:active, .dk-rec:active {
   scale: .97; filter: brightness(.84); transition-duration: .04s;
 }
 html.rm .btn:active, html.rm .btn-rec:active, html.rm .btn-key:active, html.rm .hud .audio-btn:active { scale: none; }
@@ -356,7 +373,7 @@ html.rm .monitor:hover::after { opacity: 0; }
 .badge {
   padding: 1px 8px 0; border: 1px solid currentColor; border-radius: var(--r-chip); font-size: var(--fs-osd-s);
   color: var(--acc-text, var(--acc, var(--c-copy)));
-  background: rgba(11,0,26,.6);
+  background: rgba(11,0,26,.86); /* dark enough that the dimmest badge ink reads over a lit tube behind it */
 }
 /* On the air: the words hold still, a lamp beside them does the blinking.
    (The whole badge used to drop to 15% for half of every cycle.) */
@@ -727,11 +744,27 @@ html.rm .btn-rec .dot::after { animation: none; }
   text-shadow: var(--edge);
 }
 .footer .cheat b { white-space: nowrap; color: var(--c-copy); font-weight: 400; letter-spacing: .3em; }
+/* The flown world raises its sun behind this card, so on a desk the card is
+   two clusters with the sun between them: the kicker and the line up in the
+   sky, then a window that takes whatever height the screen has to spare,
+   then the ask, the transport keys and the small print on the water, with
+   the cheat code on one line. On a short screen the window closes and the
+   whole card still fits the last frame. The painted page keeps the plain
+   stack: its sun stands in the gap above the card, not behind it. */
+@media (min-width: 900px) and (min-height: 700px) {
+  html.gl-world .footer { padding-top: 14px; padding-bottom: 64px; }
+  html.gl-world .footer .foot-kicker { margin-bottom: 10px; }
+  html.gl-world .footer .foot-line { margin-bottom: clamp(16px, calc(100vh - 742px), 260px); margin-bottom: clamp(16px, calc(100svh - 742px), 260px); }
+  html.gl-world .footer .foot-sub { margin-bottom: 18px; }
+  html.gl-world .foot-cta { margin-bottom: 22px; }
+  html.gl-world .footer .signoff { margin: 14px 0 12px; }
+  html.gl-world .footer .cheat { max-width: none; margin-top: 12px; }
+}
 
 /* ============================================================
-   CH 02 — OPERATIONS FLEET TRACKER
-   Color law: magenta = land/hubs/pings, cyan = data/flights/labels,
-   yellow = cargo/sea/log timestamps, white = vehicles + OSD accents.
+   CH 02 — FLEET SIMULATION
+   Color law: magenta = land/hubs/pings, cyan = data/flights/labels/log
+   times, yellow = cargo/sea, white = vehicles + OSD accents.
    ============================================================ */
 .fleet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .fleet-frame {
@@ -742,6 +775,20 @@ html.rm .btn-rec .dot::after { animation: none; }
   background: var(--void);
   box-shadow: 0 0 44px rgba(255,0,255,.18), inset 0 0 70px rgba(11,0,26,.7), var(--lift);
   overflow: clip;
+}
+/* On a desk the frame is one height whatever is in it, the map or the planet
+   (src/fx/globe.css gives its stage the same number): what one screen has
+   left under the section header once the log and the key have their row
+   above the HUD's keys. The map keeps its own shape and scale and is centred
+   in that window, so a short screen trims the two polar edges and a tall one
+   leaves a band above and below (52vw keeps that band thin where the window
+   is tall and narrow). Nothing moves when the planet takes over, and a nav
+   stop lands on header, picture, log and key together. */
+.fleet-frame { --fleet-h: clamp(360px, min(calc(100vh - 400px), 52vw), 740px); }
+@supports (height: 100svh) { .fleet-frame { --fleet-h: clamp(360px, min(calc(100svh - 400px), 52vw), 740px); } }
+@media (min-width: 901px) {
+  html.js .fleet-frame { height: calc(var(--fleet-h) + 2px); }
+  html.js #fleetMap { translate: 0 calc((var(--fleet-h) - 100%) / 2); }
 }
 .fleet-frame .tick {
   position: absolute; width: 14px; height: 14px; z-index: 4;
@@ -763,7 +810,19 @@ html.rm .btn-rec .dot::after { animation: none; }
 .fleet-osd.tl { top: 10px; left: 14px; }
 .fleet-osd.tr { top: 10px; right: 14px; }
 .fleet-osd.bl { bottom: 10px; left: 14px; }
-.fleet-osd.br { bottom: 10px; right: 14px; }
+/* Where the map can be wider than the screen and pans under a thumb, the
+   label that says this is a simulation rides the screen's edge, not the
+   map's. It is in flow and stuck to the left of the scroller, then lifted
+   back over the map by the map's own height (46% of the frame's width), so
+   the frame is no taller for it. */
+@media (max-width: 900px) {
+  html:not(.gl-globe) .fleet-osd.tl {
+    position: sticky; left: 14px; width: max-content; height: 20px; line-height: 20px;
+    margin: calc(-46% + 14px) 0 calc(46% - 34px);
+  }
+}
+/* a phone has no pointer to read a position from, and no room for two labels on one row */
+@media (max-width: 620px) { .fleet-osd.tr { display: none; } }
 #fleetTip {
   position: absolute; z-index: 6; pointer-events: none;
   background: rgba(11,0,26,.94);
@@ -789,7 +848,7 @@ html.rm .btn-rec .dot::after { animation: none; }
   overflow-anchor: none;
 }
 .fleet-log .ll { display: block; line-height: 1.5; transition: opacity .5s ease; }
-.fleet-log .ll .t { color: var(--c-action); }
+.fleet-log .ll .t { color: var(--c-info); }
 .fleet-log .ll .v { color: var(--c-info); }
 .fleet-log .ll .h { color: #ff7bff; }
 .fleet-log .ll.old { opacity: .7; } /* .35 failed 4.5:1 contrast on all three hues */
@@ -1056,6 +1115,8 @@ html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
   color: #f4f4ff; text-decoration: none; padding: 3px 0;
 }
 .tt-ix a:hover, .tt-ix a:focus-visible { color: #ffe400; }
+/* under a thumb each index row is a full key, on a tablet as on a phone */
+@media (pointer: coarse), (max-width: 640px) { .tt-ix a { min-height: var(--h-key); align-items: center; } }
 .tt-dots { flex: 1; border-bottom: 2px dotted rgba(51,255,51,.45); transform: translateY(-4px); }
 .tt-square {
   font-family: var(--font-osd); font-size: 1em;
@@ -1174,9 +1235,25 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
 .rc-key:active { translate: 0 2px; box-shadow: 0 0 0 rgba(0,0,0,.6); }
 .rc-key[aria-pressed="true"] { border-color: rgba(0,242,255,.6); }
 .rc-key[aria-pressed="true"] b { color: var(--c-info); }
-/* the one Play on the handset: amber */
-#remote .rc-show { padding: 10px 6px 7px; border-color: rgba(255,204,0,.6); }
-#remote .rc-show b { font-size: var(--fs-osd-l); letter-spacing: .06em; text-transform: uppercase; color: var(--c-action); }
+/* The one Play on the handset. It wears the Play key's own dome at its head
+   (.pk-dome, src/shared/playkey.css), so its name needs no triangle: the
+   dome on the left, the name in amber and the small print beside it. */
+#remote .rc-show {
+  grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 3px 10px;
+  padding: 9px 8px 8px; border-color: rgba(255,204,0,.6); text-align: left;
+}
+#remote .rc-show .pk-dome { grid-row: 1 / 3; }
+#remote .rc-show b { align-self: end; font-size: var(--fs-osd-l); letter-spacing: .03em; text-transform: uppercase; color: var(--c-action); }
+#remote .rc-show i { align-self: start; }
+/* The handset is narrow, so its small print is cut to fit the hand holding
+   it: a keyboard is told about P; a touch screen, which has no P, is told
+   it is hands free; where the handset lies wide there is room for both. */
+#remote .rc-show .rc-hf { display: none; }
+@media (hover: none) {
+  #remote .rc-show .rc-kb { display: none; }
+  #remote .rc-show .rc-hf { display: inline; }
+}
+@media (max-width: 640px), (max-height: 520px) { #remote .rc-show .rc-hf { display: inline; } }
 .rc-codes {
   display: flex; flex-direction: column; gap: 3px;
   font-family: var(--font-osd); font-size: var(--fs-osd-s);
@@ -1186,9 +1263,14 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
 }
 .rc-codes-t { color: var(--c-info); letter-spacing: .25em; }
 /* A phone on its side, or any short window: the handset lies down. Two
-   columns, the small print left off, and it still scrolls if it must. */
+   columns, the small print left off, and it still scrolls if it must. It
+   keeps out of the notch and off the home bar, as the rest of the chrome does. */
 @media (max-height: 520px) {
-  #remote { inset: auto 12px 12px auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+  #remote {
+    inset: auto max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) auto;
+    width: min(560px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-height: calc(100vh - 24px); max-height: calc(100dvh - 12px - max(12px, env(safe-area-inset-bottom, 0px)));
+  }
   #remote:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
   #remote .rc-brand, #remote .rc-codes { display: none; }
   #remote .rc-row { grid-template-columns: repeat(3, 1fr); }
@@ -1205,7 +1287,8 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
    unsupporting browsers simply keep today's page. Scroll is never
    hijacked; these read position, they don't steer it.
    ============================================================ */
-.fx-nightfall, .fx-nightstars, .fx-moon { display: none; }
+/* (no painted moon here: the tape has one moon, CH 03's, in the 3D sky) */
+.fx-nightfall, .fx-nightstars { display: none; }
 @supports (animation-timeline: scroll()) {
   .fx-nightfall {
     display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -1244,23 +1327,6 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
   @keyframes nightstars {
     0%, 18% { opacity: 0; } 32% { opacity: .4; }
     60% { opacity: .7; } 100% { opacity: .95; }
-  }
-  /* The sun set in act one; something has to rise for act three */
-  .fx-moon {
-    display: block; position: fixed; top: 13vh; right: 9vw; z-index: -1; pointer-events: none;
-    width: clamp(44px, 5.5vw, 78px); aspect-ratio: 1; border-radius: 50%;
-    background: radial-gradient(circle at 38% 34%, #fdfeff 0%, #cfd8ec 55%, rgba(207,216,236,0) 72%);
-    box-shadow: 0 0 34px rgba(233,237,245,.28);
-    opacity: 0;
-    animation: moonrise 1s linear both;
-    animation-timeline: scroll(root);
-  }
-  /* The climb must be legible across the back half — hold until the
-     operator, then a real 17vh rise through teletext to the finale */
-  @keyframes moonrise {
-    0%, 50% { opacity: 0; translate: 0 17vh; }
-    72% { opacity: .8; }
-    100% { opacity: .9; translate: 0 0; }
   }
 }
 @supports (animation-timeline: view()) {
@@ -1343,7 +1409,7 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
     opacity: 1 !important; translate: none !important; filter: none !important;
   }
 }
-html.rm .fx-nightfall, html.rm .fx-nightstars, html.rm .fx-moon { animation: none; }
+html.rm .fx-nightfall, html.rm .fx-nightstars { animation: none; }
 html.rm .hero-sun, html.rm .hero-sky::after { animation: none; }
 html.rm .footer .foot-cta, html.rm .footer a.flip,
 html.rm .footer .signoff, html.rm .footer .legal { animation: none; }
@@ -1472,10 +1538,6 @@ html:not(.gl-world) .foot-cta::before {
   background: linear-gradient(90deg, transparent, var(--c-info) 28%, #fff 50%, var(--c-info) 72%, transparent);
   box-shadow: 0 0 18px rgba(0,242,255,.9), 0 0 50px rgba(0,242,255,.45);
 }
-/* the painted moon keeps to the margin, clear of the kicker column, and
-   sits out where there is no margin to keep to */
-.fx-moon { right: max(1.4vw, calc(50vw - 706px)); }
-@media (max-width: 1360px) { .fx-moon { display: none; } }
 
 /* ============================================================
    RESPONSIVE
@@ -1501,23 +1563,29 @@ html:not(.gl-world) .foot-cta::before {
   .hero-palm.right { display: none; }
   .fleet-pan { display: block; }
 
-  /* The hero on a phone: the name takes the width, the two keys share one
-     row above the HUD's own keys, and the middle stays open. */
-  .hero { --hero-top: 68px; --hero-bot: calc(74px + env(safe-area-inset-bottom, 0px)); padding-inline: 16px; }
+  /* The hero on a phone: the name takes the width, the Play key stands
+     under it where a thumb rests, and its title card, the offer and the
+     quiet row sit above the HUD's own keys. */
+  .hero { --hero-top: 68px; --hero-bot: calc(74px + env(safe-area-inset-bottom, 0px)); padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
   .hero-content { max-width: none; }
   /* two words, two lines: let the name have the width of the phone */
   .hero-h1 { font-size: clamp(2.35rem, 14.6vw, 5.4rem); line-height: .98; }
   .hero-eyebrow { letter-spacing: .15em; margin-bottom: 10px; white-space: nowrap; font-size: clamp(var(--fs-osd-s), 4.2vw, var(--fs-osd)); }
   .hero-script { font-size: clamp(2.3rem, 13vw, 3.4rem); margin-top: -.34em; margin-bottom: 0; }
   .hero-tagline { font-size: var(--fs-osd-l); letter-spacing: .16em; margin-right: -.16em; margin-top: 4px; }
-  .hero-sub { font-size: 1rem; line-height: 1.45; margin-bottom: 14px; padding-top: 16px; }
-  .hero-ctas { flex-wrap: nowrap; gap: 10px; width: 100%; }
-  .hero-ctas .btn {
-    flex: 1 1 0; min-width: 0; padding: 0 8px; gap: 8px;
-    font-size: .8125rem; letter-spacing: .03em;
-  }
-  .hero-ctas .sw-tri { flex: none; border-left-width: 11px; border-block-width: 7px; }
-  .hero-side { margin-top: 4px; }
+  .hero-play { padding-top: 14px; }
+  .hero .pk { --pk-d: clamp(88px, 13.5vh, 120px); --pk-gap: 13px; }
+  .hero-sub { font-size: 1rem; line-height: 1.4; margin: 10px 0 8px; }
+  .hero-sub::before { inset: -96px -6% -70px; }
+  .hero-ctas { gap: 4px 10px; }
+  .hero-side { padding-inline: 8px; letter-spacing: .16em; }
+  /* The press prints PLAY top left (src/shared/playkey.css), which on a
+     phone is where the eyebrow is: it gives way for as long as the stamp
+     is lit, as a station's caption does under a deck's own readout. */
+  body:has(> .pk-stamp.pk-lit) .hero-eyebrow { visibility: hidden; }
+  /* the row is one line on a phone: where the fleet link is standing in
+     (no script, or motion off) the way down is left to the bar */
+  html:not(.sw-can) .hero-down, html.rm .hero-down { display: none; }
 
   .work-close .btn, .dossier-cta .btn, .foot-cta .btn, .fleet-actions .btn { width: 100%; }
   .wall-ask { margin-top: 16px; font-size: var(--fs-osd); }
@@ -1576,13 +1644,18 @@ html:not(.gl-world) .foot-cta::before {
 
   .tt-screen { margin: 6px; box-shadow: inset 0 0 70px rgba(20,0,200,.22), 0 0 0 5px #180628, 0 0 0 6px rgba(214,160,255,.16), var(--lift); }
   .tt-panel { margin: 0 6px; padding: 10px; }
-  .tt-ix a { min-height: var(--h-key); align-items: center; }
   .tt-fast button { letter-spacing: 0; }
 
-  .footer { padding: 44px 20px calc(120px + env(safe-area-inset-bottom, 0px)); }
-  .foot-cta { margin-bottom: 30px; }
-  .footer .rewind { width: 100%; max-width: 330px; margin-inline: 0; letter-spacing: .06em; }
-  .footer .cheat { letter-spacing: .06em; }
+  /* the closing card closes up: on a phone it is taller than the screen it
+     ends on, and every pixel given back shows more of it in the last frame */
+  .footer { padding: 20px 20px calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .footer .foot-kicker { margin-bottom: 8px; }
+  .footer .foot-line { margin-bottom: 12px; }
+  .footer .foot-sub { margin-bottom: 16px; }
+  .foot-cta { margin-bottom: 18px; }
+  .footer .rewind { width: 100%; max-width: 330px; margin: 0 0 8px; letter-spacing: .06em; }
+  .footer .signoff { margin: 12px 0 10px; }
+  .footer .cheat { margin-top: 12px; letter-spacing: .06em; }
   #car { width: 300px; }
   #carLane { bottom: 6px; height: 95px; }
   #remote {
@@ -1592,17 +1665,68 @@ html:not(.gl-world) .foot-cta::before {
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
-/* a short phone has no room for the cue, and the keys must stay above the HUD */
+/* a short phone: the key's title card and the offer close up, so the quiet
+   row still stands above the HUD's keys */
 @media (max-width: 640px) and (max-height: 700px) {
-  .hero-side { display: none; }
-  .hero-sub { padding-top: 10px; }
+  .hero-play { padding-top: 8px; }
+  .hero .pk { --pk-gap: 7px; }
+  .hero-sub { line-height: 1.34; margin: 7px 0 4px; }
+}
+/* a narrow phone: "Pick a Place", when it stands in, is two letters longer
+   than the way down, and the row is still one row */
+@media (max-width: 380px) {
+  .hero-ctas .btn { padding-inline: 16px; }
+  .hero-side { padding-inline: 6px; }
 }
 /* the smallest phones cannot seat two tubes side by side without breaking words */
 @media (max-width: 350px) {
   #channels .monitors.fd-wall { grid-template-columns: minmax(0, 1fr); }
   #channels .fd-gl .monitor:not(.featured) .fd-copy { min-height: 150px; }
   #channels .fd-gl .monitor:not(.featured) .mon-head { flex-direction: row; align-items: baseline; justify-content: space-between; align-self: stretch; }
-  .hero-ctas .btn { font-size: .75rem; letter-spacing: 0; padding-inline: 4px; }
+  /* the ask and the way down still share their one row */
+  .hero-ctas .btn { padding-inline: 12px; letter-spacing: .03em; }
+  .hero-side { padding-inline: 4px; letter-spacing: .08em; }
+  /* 320 wide: the key's line stays one line and the offer three, so that
+     row still stands clear of the HUD's keys */
+  .hero .pk { --pk-d: 72px; }
+  .hero .pk-line { letter-spacing: .08em; margin-right: -.08em; }
+  .hero-sub { font-size: .9rem; }
+}
+/* Any phone on its side: there is width and no height, so the lower cluster
+   lies down. The offer keeps its two lines, and under it the Play key (a
+   lockup in a row at this height: src/shared/playkey.css) shares one line
+   with Make Contact. The way down is left to the bar. The children are
+   placed on a grid for this, so the offer can stand above the key while
+   the markup, and the keyboard, still reach the key first. */
+@media (max-height: 480px) {
+  .hero-content {
+    display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto auto 1fr auto;
+    justify-content: center; justify-items: center; align-content: start; column-gap: 26px;
+  }
+  .hero-content > * { grid-column: 1 / -1; }
+  .hero-sub { grid-row: 5; align-self: end; margin: 6px 0 8px; font-size: var(--fs-small); line-height: 1.4; }
+  .hero-sub::before { inset: -14px -10% -96px; }
+  .hero-play { grid-row: 6; grid-column: 1; margin: 0; padding: 0; }
+  .hero .pk { --pk-d: 64px; --pk-gap: 14px; --pk-title-size: 19px; --pk-line-size: 16px; }
+  .hero-ctas { grid-row: 6; grid-column: 2; align-self: center; flex-wrap: nowrap; }
+  .hero-down { display: none; }
+}
+/* A small phone on its side is narrow enough to get the phone hero, which is
+   built for a tall screen: it takes the lying-down sizes instead, so the name
+   and the keys are on the first screen, above the HUD row. */
+@media (max-width: 640px) and (max-height: 480px) {
+  .hero { --hero-top: 54px; --hero-bot: 66px; }
+  .hero-eyebrow { margin-bottom: 2px; }
+  .hero-h1 { font-size: min(7.4vw, 16vh); }
+  .hero-script { font-size: min(6vw, 12.5vh); margin-bottom: 0; }
+  .hero-tagline { font-size: var(--fs-osd); margin-top: 0; }
+  .hero-content { column-gap: 12px; }
+  .hero .pk { --pk-d: 56px; --pk-gap: 10px; --pk-title-size: 16px; --pk-line-size: 15px; }
+}
+/* the shortest of them (320 tall) gives the last few pixels too: nothing is dropped */
+@media (max-width: 640px) and (max-height: 340px) {
+  .hero-eyebrow { margin-bottom: 0; }
+  .hero-sub { margin: 2px 0 4px; line-height: 1.3; }
 }
 /* A phone on its side: no height to spare. The name and the keys still fit
    one screen, the keys stand clear of the HUD row, and the sections close
@@ -1618,10 +1742,7 @@ html:not(.gl-world) .foot-cta::before {
   .hero-h1 { font-size: min(7.4vw, 16vh); }
   .hero-script { font-size: min(6vw, 12.5vh); margin-bottom: 0; }
   .hero-tagline { font-size: var(--fs-osd); margin-top: 0; }
-  .hero-sub { max-width: 78ch; font-size: var(--fs-small); line-height: 1.4; padding-top: 6px; margin-bottom: 8px; }
-  .hero-ctas .btn { min-height: var(--h-key); font-size: .875rem; }
-  .hero-ctas { flex-wrap: nowrap; }
-  .hero-side { display: none; } /* the bar above has the same key */
+  .hero-sub { max-width: 78ch; }
   /* There is width here and no height: the handset stands beside the screen
      (on the left, clear of the HUD's keys) so a key press and its page are
      in the same frame. */
@@ -1638,13 +1759,12 @@ html:not(.gl-world) .foot-cta::before {
    even when JS never runs (the .rm class also feeds the on-page FX toggle). */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .boot .play { animation: none; }
   .boot .track { display: none; }
   .hud .recdot,
   .hud .audio-btn.on .livedot,
   .hud .audio-btn.pulse { animation: none; }
   .hero-grid { animation: none; }
-  .hero-side a span { animation: none; }
+  .hero-down span { animation: none; }
   .monitor:hover::after { opacity: 0; }
   .badge-live::before { animation: none; }
   .monitor.nosignal .staticbg { animation: none; }
@@ -1664,7 +1784,7 @@ html:not(.gl-world) .foot-cta::before {
   .desk-class span { transition: none; }
   .nav-ink, .tapenav a, .hud #hudCh { transition: none; }
   .fx-chlabel, .fx-chlabel.on { transition: none; animation: none; transform: none; }
-  .fx-nightfall, .fx-nightstars, .fx-moon { animation: none; }
+  .fx-nightfall, .fx-nightstars { animation: none; }
   .hero-sun, .hero-sky::after { animation: none; }
   .footer .foot-cta, .footer a.flip,
   .footer .signoff, .footer .legal { animation: none; }
@@ -1702,9 +1822,7 @@ html.rm .desk-class span { transition: none; }
   .recdot, .btn-rec .dot, .badge-live::before { forced-color-adjust: none; }
   .page::before, .page::after { display: none; }
   .work-steps li::before { border-color: CanvasText; }
-  .sw-tri { border-left-color: ButtonText; }
   /* the chrome title is drawn on a canvas: put the real lettering back */
   .hero-h1 .chrome-text { color: CanvasText; -webkit-text-fill-color: CanvasText; background: none; }
 }
-/* ===== end of the content builder's block ===== */
 </style>

@@ -1,12 +1,44 @@
 /* ============================================================
-   SHOWTIME: the lower third, the strip, the way out
+   SHOWTIME: the door, the key that follows, the lower third, the strip,
+   the way out
+   Classes on <html>, all set by src/fx/show.js:
+     sw-can     the script is up and the door is on offer
+     sw-on      the tape is rolling
+     sw-idle    rolling, and nobody has moved the mouse for a while
+     sw-played  the tape has been played this visit
+     sw-dock    the small Play key is standing in the chrome
    ============================================================ */
-/* The door only exists where the show can run: script up, motion on. The fleet
-   link keeps its chair warm everywhere else. */
-.sw-go { display: none; }
-html.sw-can:not(.rm) .hero .sw-go { display: inline-flex; }
+/* The door only exists where the script is up. The hero's is the Play key
+   (src/shared/playkey.css, which arrives after this sheet: hence the second
+   selector, so that key stays away too). With motion off the tour cannot
+   run: the hero's key stays, still, and plays the radio (show.js changes
+   its words), the handset's copy goes, and the fleet link stands beside
+   Make Contact as it does where there is no script at all. */
+.sw-go, .hero .sw-go { display: none; }
+html.sw-can .hero .sw-go { display: inline-flex; }
 html.sw-can:not(.rm) .sw-else { display: none; }
-html.sw-can:not(.rm) #remote .sw-go { display: flex; }
+html.sw-can:not(.rm) #remote .sw-go { display: grid; }
+/* While the Play key has its offer to make, Make Contact is the same key in
+   white outline: there is one amber thing on the first screen. Played once,
+   the amber goes back to the ask (the key itself turns quiet: .pk-spent). */
+html.sw-can:not(.sw-played) .hero-ctas .btn-primary {
+  color: var(--c-copy); background: var(--c-glass); border-color: rgba(255,255,255,.5); box-shadow: none;
+}
+html.sw-can:not(.sw-played) .hero-ctas .btn-primary:hover { background: rgba(60,30,90,.72); border-color: #fff; box-shadow: 0 0 18px rgba(255,255,255,.35); }
+
+/* ---------- the key that follows ----------
+   #playMini, in the HUD's bottom row (its place is set with the rest of the
+   HUD, in the house stylesheet). It is on show only while html.sw-dock: the
+   hero's key has left the screen, the tape has not been played, the tour is
+   not running and motion is on. Otherwise it is not there for a pointer, a
+   keyboard or a reader. `inherit`, not `visible`: when the HUD itself is
+   put away (the cabinet, the tour, the cold open) the key goes with it. */
+.hud .pk--mini {
+  opacity: 0; visibility: hidden; translate: 0 var(--sw-mini-from, -8px);
+  transition: opacity .3s ease, translate .3s ease, visibility 0s .3s;
+}
+html.sw-dock .hud .pk--mini { opacity: 1; visibility: inherit; translate: none; transition: opacity .3s ease, translate .3s ease; }
+html.rm .hud .pk--mini { transition: none; }
 
 .sw {
   position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
@@ -70,19 +102,21 @@ html.sw-can:not(.rm) #remote .sw-go { display: flex; }
 html.sw-on .tapenav, html.sw-on .hud .bl, html.sw-on .hud .br {
   opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s;
 }
-/* a clean title shot: nobody needs the buttons while the tape is rolling */
-html .hero-ctas, html .hero-side { transition: opacity .5s ease, visibility 0s; }
-html.sw-on .hero-ctas, html.sw-on .hero-side { opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; }
+/* a clean title shot: nobody needs the buttons while the tape is rolling,
+   and the lead would only sit under the caption that says it better
+   (the Play key is seen to go down and then leaves by itself: show.js asks
+   ACI.playKey.gone) */
+html .hero-ctas, html .hero-sub { transition: opacity .5s ease, visibility 0s; }
+html.sw-on .hero-ctas, html.sw-on .hero-sub { opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; }
 html.sw-idle, html.sw-idle * { cursor: none !important; }
 html.sw-idle .sw-stop { opacity: .85; }
 /* one way out at a time: these keys sit where Stop does on a phone */
 html.sw-on .fd-keys { visibility: hidden; }
 html.sw-on .fd-view :focus-visible { outline: none; }
 .sw-press { filter: brightness(1.7); box-shadow: 0 0 22px currentColor !important; }
-/* During the show the bottom of the frame is the lower third's, so the
-   channel number goes back up to the corner the dimmed bar left free */
-html.sw-on .fx-chlabel { top: 14vh; bottom: auto; }
-/* In the feed viewer and the cabinet the lower third belongs to them */
+/* The lower third names every stop, so the channel number sits the show out:
+   up there it would only be printed across the copy each stop opens on */
+html.sw-on .fx-chlabel { display: none; }
 /* Phones: Stop comes down into the lower third, beside the caption, so the
    top of the picture (where every section title lands) is clean. The counter
    drops under the word to keep the key narrow and the caption wide. */
