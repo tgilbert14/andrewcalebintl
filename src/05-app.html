@@ -805,13 +805,14 @@
 
   function applyAudioUI(on) {
     AE.on = on;
+    if (on) AE.asking = false;
     emit('radio');
     if (audioBtn) {
       /* On-state reads as a stop control, not just a station name */
-      audioBtn.innerHTML = on ? '■ 99.9 On Air<span class="livedot"></span>' : 'FM 99.9 [Tune]';
+      audioBtn.innerHTML = on ? '■ 99.9 On Air<span class="livedot"></span>' : (AE.asking ? '\u25b6 Tap for sound' : 'FM 99.9 [Tune]');
       audioBtn.classList.toggle('on', on);
       audioBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      audioBtn.setAttribute('aria-label', on ? 'Stop radio: ACI Skywave 99.9 FM' : 'Play radio: ACI Skywave 99.9 FM');
+      audioBtn.setAttribute('aria-label', on ? 'Stop radio: ACI Skywave 99.9 FM' : (AE.asking ? 'Tap for sound: ACI Skywave 99.9 FM is waiting for a press' : 'Play radio: ACI Skywave 99.9 FM'));
     }
     if (npTicker) npTicker.hidden = !on;
     var rm2 = $('#rcFm');
@@ -827,6 +828,7 @@
       store.set('aci_audio', '0');
       if (audioCtx) radioOff();
       if (DESK) DESK.sound(false);
+      AE.asking = false;
       applyAudioUI(false);
       return;
     }
@@ -899,6 +901,8 @@
   }
   function fmHint() {
     if (RM || !audioBtn || store.get('aci_fmhint')) return;
+    var h = document.documentElement.classList;
+    if (h.contains('sw-can') && !h.contains('sw-played')) return; /* the Play key is docking beside it at this very moment: one offer at a time */
     store.set('aci_fmhint', '1');
     audioBtn.classList.add('pulse');
     setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600);
@@ -937,6 +941,14 @@
     setAudio(true, true);
   }
   armPrimers();
+  /* Chosen earlier this session, and this page has not been pressed yet (a
+     reload, Back from the other side): the chip says so, as Side B's does,
+     and the very next press anywhere brings the record back. */
+  function ask() {
+    if (!audioWanted || AE.on || boot || AE.asking) return;
+    AE.asking = true; scrolledDown = true; armPrimers(); applyAudioUI(false);
+  }
+  if (audioWanted) setTimeout(ask, 600);
 
   document.addEventListener('visibilitychange', function () {
     if (!audioCtx) return;
@@ -962,7 +974,7 @@
      resume, on the next press. */
   function retune() {
     var w = store.get('aci_audio');
-    if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); teardownPrimers(); }
+    if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); else if (AE.asking) { AE.asking = false; applyAudioUI(false); } teardownPrimers(); }
     else if (w === '1' && !audioWanted) { audioWanted = true; armPrimers(); }
   }
   /* Tape stop (the desk's): what winds down is the record itself. The radio
@@ -986,7 +998,7 @@
       setAudio(true, true);
       setTimeout(function () {
         if (AE.on || !audioWanted) return;
-        scrolledDown = true; armPrimers();
+        ask(); scrolledDown = true; armPrimers();
         if (audioBtn && !RM) { audioBtn.classList.add('pulse'); setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600); }
       }, 400);
     }
@@ -1015,7 +1027,7 @@
      no module has to remember to. */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('.rc-key') : null;
-    if (b && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key'); /* a Play key answers with its own sound */
+    if (b && b.id !== 'rcFm' && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key'); /* a Play key and the radio's answer with their own sound */
   }, true);
   /* A contact somewhere in the world, heard on the record: one glass note on
      the tonic, on the beat, in the record's own echo. */
@@ -1831,7 +1843,6 @@
      ============================================================ */
   var carLane = $('#carLane'), car = $('#car');
   var wFs = $('#wFs'), wRs = $('#wRs');
-  var carBusy = false;
   function driveBy(fromCheat) {
     if (!car) return;
     if (RM) {
@@ -2564,7 +2575,9 @@
          committed the radio on during this gesture, don't toggle it off */
       if (AE.on && autoOnAt >= 0 && performance.now() - autoOnAt < 400) { audioWanted = true; return; }
       audioWanted = !AE.on;
+      if (!audioWanted && DESK) DESK.ui('off');
       setAudio(audioWanted);
+      if (audioWanted && DESK) DESK.ui('on');
     });
     var rcShare = $('#rcShare');
     var rcStatus = $('#rcStatus');
@@ -2632,7 +2645,6 @@
   ACI.burst = burst;
   ACI.log = function (m) { if (tripLog) tripLog(m); };
   ACI.store = store;
-  ACI.daySeed = daySeed;
   ACI.radio = {
     on: function () { return AE.on; },
     set: function (v) { audioWanted = v; setAudio(v); },

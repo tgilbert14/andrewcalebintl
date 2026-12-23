@@ -307,8 +307,9 @@ drives to its end card.
   lives in the HUD's bottom row and is on show only as `html.sw-dock`: the
   hero's key is off screen, the tape is unplayed, nothing is rolling and
   motion is on. From 1280 px wide it stands top left, where a deck prints
-  PLAY, and the CH readout steps aside for it; below that it is a round key
-  at the head of the bottom row, named once by a tag that shows for 6 s. A
+  PLAY, and the CH readout steps aside for it; below that it is a round key,
+  in the same corner down to 880 px and at the head of the bottom row on
+  anything narrower, named once by a tag that shows for 4 s. A
   press on it presses the hero's key (`data-pk-for`).
 - The Remote's key (`.rc-show.sw-go`), with the same amber dome at its head
   and the same answer on the picture (`data-pk-echo`), and `P` while the
@@ -427,7 +428,7 @@ called, belongs to the page that owns the button.
   close a mouse is), `onNear(button, fn)`, `onView(button, fn)`, `stamp()`,
   `mirror(mini, main)`, `tag(button, ms)`, `echo(button, options)`, `still()`,
   and the constants `REACH` (260 px), `PRESS_MS` (1400), `SEEN_MS` (340),
-  `TAG_MS` (6000). `html.pk-first` is kept by the script: set while a lockup
+  `TAG_MS` (4000). `html.pk-first` is kept by the script: set while a lockup
   that is neither mini, spent nor gone is on screen, so a page can keep amber
   for the one key.
 
@@ -538,9 +539,10 @@ whichever side it was made.
   (`aci_arcade_snd`).
 - **Resuming is not choosing.** With `'1'` stored and no sound yet (a reload,
   the trip back from the other side, a call that took the phone's audio),
-  scrolling arms the intent and the first press, tap or scroll key after it
-  brings the record back. With `'0'` or nothing stored, the first scroll gets
-  one blink of the radio key and no audio context is made.
+  the radio key says `Tap for sound` and the first press anywhere brings the
+  record back. With `'0'` or nothing stored, no audio context is made; once
+  the Play key has been used, the first scroll gets one blink of the radio
+  key.
 - **A flip carries a playing radio across**, and nothing else: see The flip.
 - **Only a door writes the key.** A module's own sounds go through
   `ACI.desk.ui(name)` (the machine's noises, silent until sound is chosen) or
@@ -566,7 +568,7 @@ to behave as a first visit then. New keys start with `aci_`.
 | `aci_q` | the governors | JSON, the render scale each picture settled on, so the next page and the flip start there |
 | `aci_globe` | `globe.js` | `'0'` flat map chosen, `'1'` globe |
 | `aci_desk` | the CH 06 desk | JSON `{m, f, c}`: the draft's message, name and subject class, so a reload does not eat it |
-| `aci_fmhint` | Side A's house script | the one-time blink of the radio key has been shown on Side A |
+| `aci_fmhint` | Side A's house script | the one-time blink of the radio key has been shown on Side A (held back while the Play key has its offer to make) |
 | `acib_fmhint` | Side B's app | the same for Side B's radio key |
 | `aci_arcade_snd` | `arcade.js` | `'1'`: the cabinet's own speaker key was pressed, a sound choice for the cabinet alone |
 | `aci_flip` | `flip.js` | `{to, at, ink, snd, k}`: a flip in flight, good for 15 s |

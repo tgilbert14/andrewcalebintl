@@ -48,7 +48,7 @@
      onView(button, fn)          fn(inView, button) as it enters or leaves the screen
      stamp()                     print PLAY on the picture, nothing else
      mirror(mini, main)          a press on mini presses main (data-pk-for)
-     tag(button, ms)             show a tagged mini's label for ms (6 s)
+     tag(button, ms)             show a tagged mini's label for ms (4 s)
      echo(button, options)       give another button the answer (data-pk-echo)
      still()                     motion is off (html.rm or the OS setting)
      REACH, PRESS_MS, SEEN_MS, TAG_MS
@@ -66,7 +66,7 @@
      SEEN_MS   how long a pressed key stays on screen before .pk-gone fades
                it (the delay in playkey.css; here for pages that time to it)
      TAG_MS    how long a tagged mini shows its label when asked */
-  var REACH = 260, PRESS_MS = 1400, SEEN_MS = 340, TAG_MS = 6000;
+  var REACH = 260, PRESS_MS = 1400, SEEN_MS = 340, TAG_MS = 4000;
   var FORMS = ['stack', 'row', 'compact', 'mini'];
 
   function media(q) { try { return window.matchMedia ? window.matchMedia(q) : null; } catch (e) { return null; } }

@@ -89,7 +89,7 @@
      k / cap: the lower third. when: skip the cue if this says no.
      grid: sixteenths the cut is rounded to, 8 = half a bar.
      gl: the cue needs a tube lit (1: a 3D picture that runs behind the page,
-     2: the cabinet's, which starts on a press). Only runtime() reads it. */
+     2: the cabinet's, which starts on a press). runtime() and the Stop clock read it. */
   function write() {
     var globe = function () { return !!(ACI.globe && ACI.globe.ready()); };
     var wall = function () { return !!(ACI.feeds && ACI.feeds.ready()); };
@@ -99,7 +99,7 @@
        who, what, how, who you would be dealing with, how to reach us. The toys
        get one beat each, and the last card is the ask (ask: the Make Contact
        key joins Stop) and holds ten seconds, long enough to read it and
-       decide before the tape turns over. About 90 s. */
+       decide before the tape turns over. About 84 s. */
     return [
       { when: function () { return scrollY > 4; }, run: go('#top'), d: 0 },
       { d: 4.4, k: 'Andrew Caleb International', cap: 'An international prospecting company. Go anywhere, meet anyone.' },
@@ -158,8 +158,12 @@
      cues whose tubes cannot light here, to the nearest ten seconds. Nobody
      types it in: the markup's figure is only what stands there until this
      has run. */
+  function tubes() {
+    var G = ACI.GL, sup = G && G.supported;
+    return [true, !!(sup && G.supported()), !!(sup && G.supported(true))];
+  }
   function runtime() {
-    var G = ACI.GL, sup = G && G.supported, can = [true, !!(sup && G.supported()), !!(sup && G.supported(true))];
+    var can = tubes();
     var s = write().reduce(function (t, c) { return can[c.gl || 0] ? t + est(c) : t; }, 0);
     return Math.max(10, Math.round(s / 10) * 10);
   }
@@ -196,13 +200,14 @@
   function door() { if (ACI.rm()) ACI.radio.set(true); else start(); }
 
   /* ---------- the projectionist ---------- */
+  var lit = [true]; /* which cues' tubes can light here, for the clock: it counts what the key promised */
   function next() {
     if (!on) return;
     var c = cues[at++];
     if (!c) return stop();
     if (c.when && !c.when()) { done += c.d; next(); return; }
     var trip = 0, left = est(c);
-    for (var j = at; j < cues.length; j++) left += est(cues[j]);
+    for (var j = at; j < cues.length; j++) if (lit[cues[j].gl || 0]) left += est(cues[j]);
     endAt = performance.now() + left * 1000; tick();
     try { trip = c.run && c.run() || 0; } catch (e) { if (ACI.GL) ACI.GL.oops('show', e); } /* a cue that fails is in the logbook; the show goes on to the next */
     if (!on) return; /* the last cue leaves the building */
@@ -222,7 +227,8 @@
     if (PK && key) { PK.latch(key, true); PK.gone(key, true); }
     dock();
     cues = write();
-    total = cues.reduce(function (s, c) { return s + est(c); }, 0);
+    lit = tubes();
+    total = cues.reduce(function (s, c) { return lit[c.gl || 0] ? s + est(c) : s; }, 0);
     askKey.hidden = true; endAt = performance.now() + total * 1000; tick();
     clearInterval(clockT); clockT = setInterval(tick, 500);
     try { $('#remote').hidePopover(); } catch (e) {}

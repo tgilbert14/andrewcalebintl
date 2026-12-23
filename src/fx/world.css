@@ -42,3 +42,11 @@ html.gl-world-was .hero-horizon, html.gl-world-was .hero-gridwrap, html.gl-world
    The open sky between the cabinet and the end of the tape is the footer's
    own margin, in every state: world.js signs off in that gap (measure()
    finds it), and the page does not move when the camera starts or stops. */
+
+/* CH 03 is the offer, and the terrain is at its brightest behind it: the
+   three blocks of copy get a soft ground while the 3D world is the backdrop */
+html.gl-world #ethos :is(.ethos-grid, .work-run, .work-close) { position: relative; isolation: isolate; }
+html.gl-world #ethos :is(.ethos-grid, .work-run, .work-close)::before {
+  content: ''; position: absolute; inset: -18px -28px; z-index: -1; border-radius: 14px; background: rgba(11,0,26,.62); pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent);
+}

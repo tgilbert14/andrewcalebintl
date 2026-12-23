@@ -84,7 +84,7 @@ html.gl-globe .gb-stage {
 
 /* Hub rail */
 .gb-rail {
-  position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 4;
+  position: absolute; left: 14px; top: max(50%, 193px); transform: translateY(-50%); z-index: 4; /* never up into the frame's label on a short stage */
   display: flex; flex-direction: column; gap: 5px; list-style: none; width: 176px;
 }
 .gb-rail button {

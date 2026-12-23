@@ -277,7 +277,10 @@
   var LEVEL = 1.15; /* the clunk into the bay lands where the desk's own clunk does: docs/sound.md, "The flip" */
   function score(t0, stop) {
     var DK = window.ACI && ACI.desk, D = DK && DK.live(), own = null, c;
-    if (!DK) return;
+    if (!DK) { /* arriving, this runs in the head, before the desk's script: score it as soon as there is one */
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { score(t0, stop); }, { once: true });
+      return;
+    }
     if (D && D.ctx.state === 'running') c = D.ctx;
     else {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -426,9 +429,20 @@
       var end;
       if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
       else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
-      end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); };
+      end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); land(); };
       fl.style.pointerEvents = 'none'; /* the wheel is theirs again as soon as they can see */
     }
+  }
+  /* A link to a place on the page (Side B's Make Contact) is landed on by the
+     browser while the cover is on, and on a slow machine it can measure the
+     page mid-unfold, when the layers are shrunk, and stop half way. Land
+     again on the page as it is, unless somebody has taken hold of it. */
+  var held = false;
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, function (e) { if (e.isTrusted) held = true; }, { capture: true, passive: true }); });
+  function land() {
+    var id = location.hash.slice(1), el = HERE === 'A' && id && !held && document.getElementById(id);
+    if (!el) return;
+    var was = root.style.scrollBehavior; root.style.scrollBehavior = 'auto'; el.scrollIntoView(); root.style.scrollBehavior = was;
   }
   /* Showtime (src/fx/show.js) flipped the tape: Side B presses its own Play once
      the picture has stood a moment. One shot, and only while it is fresh. */

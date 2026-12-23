@@ -457,7 +457,7 @@
   /* Portrait: the side-on world stands in the top 58% of the frame and the
      copy card stands on the dark verge below it (the layout contract the 3D
      film keeps too). The finale is head-on and takes the whole frame back. */
-  function stageBase(T) { return W < H * 0.82 ? 0.58 + 0.42 * smooth((T - 4.45) / 0.4) : 1; }
+  function stageBase(T) { return W < H * 0.82 ? 0.58 + 0.34 * smooth((T - 4.45) / 0.4) : H < 480 ? 0.84 : 1; } /* never down behind a phone's dash */
   function render(T, time) {
     var base = stageBase(T), port = W < H * 0.82;
     var hor = H * base * (0.70 - 0.08 * smooth((T - 4.4) / 0.7)); /* horizon lifts for the finale stage */
@@ -951,7 +951,7 @@
         var z = T <= 5.05 ? 1 : 1 + Math.pow((T - 5.05) / 0.8, 2.2) * 15;
         var s = 1 / z;
         var hor = H * stageBase(T) * (0.70 - 0.08 * smooth((T - 4.4) / 0.7));
-        var bottomY = hor + (H - hor) * (0.05 + 0.84 / z);
+        var bottomY = hor + (H * stageBase(T) - hor) * (0.05 + 0.84 / z);
         var h0 = rearH || carRear.offsetHeight || 1;
         var sway = RM ? 0 : Math.sin(T * 6.3) * 22 * s;
         carRear.style.transform = 'translate(calc(-50% + ' + sway.toFixed(1) + 'px),' + (bottomY - h0).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
@@ -2107,6 +2107,7 @@
      every card, never enough to drag.
      ============================================================ */
   var CRUISE_SECS = 85;
+  var startedAt = -1e9, grabbedAt = -1e9; /* a double click is one press, and the tap that takes the wheel is not also a Play */
   var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0;
   var playCue = $('#playCue'), cruiseBtn = $('#cruiseBtn');
   /* THE PLAY KEY. #playCue is dressed as the medallion by the shared script
@@ -2239,6 +2240,7 @@
     if (now && rolling) stopRoll();
     if (on === cruising) return;
     cruising = on;
+    if (on) startedAt = performance.now();
     cruiseUI();
     if (!on) return;
     /* html { scroll-behavior: smooth } would turn every per-frame
@@ -2264,7 +2266,8 @@
      the transport taking up: it is taken here on its way down, after the
      delegated listener in NIGHT DRIVE FM has given it the ordinary click. */
   document.addEventListener('click', function (e) {
-    if (!cruising || !playCue || !e.target || !playCue.contains(e.target)) return;
+    if (!playCue || !e.target || !playCue.contains(e.target)) return;
+    if (!cruising) { if (performance.now() - grabbedAt < 700) { e.stopPropagation(); e.preventDefault(); } return; }
     e.stopPropagation();
     setCruise(false);
   }, true);
@@ -2275,6 +2278,7 @@
        on Stop that already stopped here would start again on its click */
     if (e.target && e.target.closest && e.target.closest('.dash, #playCue')) return;
     if (AE.ask && AE.ask(e)) return; /* "Tap for sound": this press is for the radio, the deck keeps driving */
+    if (cruising) { if (performance.now() - startedAt < 600) return; grabbedAt = performance.now(); }
     setCruise(false, true);
   }
   addEventListener('touchstart', grab, { passive: true });

@@ -415,8 +415,8 @@ html:has(.tapenav a[href="#deck"].active) .hud .np:not(.itc) { display: none; }
    on show: html.sw-dock). It sits in the bottom row's markup and is placed
    from here. Wide screens: top left, where a deck prints PLAY, and the
    CH readout steps aside for it. Below 1280 the bar comes too close to that
-   corner (and from 1180 down there is no readout to replace), so there it
-   is a round key at the head of the bottom row, named by a tag that
+   corner for the words, so the key is round: still top left down to 880,
+   and under that, where the bar fills the top, at the head of the bottom row, named by a tag that
    src/fx/show.js shows once; playkey.js switches it to that form at the
    same width (data-pk-tag in the markup). */
 .hud .pk--mini {
@@ -434,6 +434,12 @@ html:has(.tapenav a[href="#deck"].active) .hud .np:not(.itc) { display: none; }
 /* between a phone and a desk the row's keys are low and thin: the round key
    rides a little high on them so its glow is not cut by the glass */
 @media (min-width: 641px) and (max-width: 1279px) { .hud .pk--mini { margin-top: -34px; } }
+@media (min-width: 880px) and (max-width: 1279px) {
+  /* above the bottom row it would stand on the page's own keys */
+  html .hud .pk--mini { --sw-mini-from: -8px; position: fixed; top: calc(1px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); right: auto; margin: 0; }
+  html .hud .pk--tag .pk-text { top: 100%; bottom: auto; left: 0; right: auto; translate: none; margin: 6px 0 0; text-align: left; }
+  html.sw-dock .hud .tl { opacity: 0; }
+}
 @media (max-width: 350px) {
   /* 320 wide: the key lands where the REC lamp is, which steps aside for
      it, and the tag starts from the key's left so the glass does not cut it */

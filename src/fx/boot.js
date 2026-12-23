@@ -1041,6 +1041,7 @@
     if (!want) wantT = performance.now();
     ACI.store.set('aci_audio', '1');
     arm();
+    if (ACI.desk) ACI.desk.sound(true); /* said outright: where storage is blocked the desk has nothing else to go by */
     answer();
   }
   /* The sound door has been chosen, by the key itself, a press on the
@@ -1065,16 +1066,19 @@
     if (state === 'warm' || state === 'stand') {
       if (!silent) { if (!want) sound(); }
       else if (asked) return;
-      else ACI.radio.set(false);
+      else { ACI.radio.set(false); quietT = n; }
       if (!asked) chosen();
       if (state === 'stand') roll();
       return;
     }
     if (state !== 'roll' || silent) return;
-    if (!want) { sound(); loud = n; caption(); if (handed) hand(); return; } /* too late for the score is not too late for the record */
+    if (!want) {
+      if (n - quietT < 900) return; /* the second half of a double press on Or play silent: Turn sound on has just appeared under it */
+      sound(); loud = n; caption(); if (handed) hand(); return; /* too late for the score is not too late for the record */
+    }
     if (n - Math.max(loud, pressed) > 700) leave(true); /* a moment's grace, so a double click is not a skip */
   }
-  var ours = false, keyT = -1e9, pressed = -1e9;
+  var ours = false, keyT = -1e9, pressed = -1e9, quietT = -1e9;
   function which(n) { return n && n.closest ? (n.closest('#bootSkip') ? 'skip' : n.closest('#bootQuiet') ? 'quiet' : 'sound') : 'sound'; }
   function act(door) {
     if (door === 'skip') { leave(true); return; }

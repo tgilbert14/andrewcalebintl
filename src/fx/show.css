@@ -21,10 +21,10 @@ html.sw-can:not(.rm) #remote .sw-go { display: grid; }
 /* While the Play key has its offer to make, Make Contact is the same key in
    white outline: there is one amber thing on the first screen. Played once,
    the amber goes back to the ask (the key itself turns quiet: .pk-spent). */
-html.sw-can:not(.sw-played) .hero-ctas .btn-primary {
+html.sw-can:not(.sw-played):not(:has(#heroPlay.pk-spent)) .hero-ctas .btn-primary {
   color: var(--c-copy); background: var(--c-glass); border-color: rgba(255,255,255,.5); box-shadow: none;
 }
-html.sw-can:not(.sw-played) .hero-ctas .btn-primary:hover { background: rgba(60,30,90,.72); border-color: #fff; box-shadow: 0 0 18px rgba(255,255,255,.35); }
+html.sw-can:not(.sw-played):not(:has(#heroPlay.pk-spent)) .hero-ctas .btn-primary:hover { background: rgba(60,30,90,.72); border-color: #fff; box-shadow: 0 0 18px rgba(255,255,255,.35); }
 
 /* ---------- the key that follows ----------
    #playMini, in the HUD's bottom row (its place is set with the rest of the

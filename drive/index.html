@@ -293,7 +293,10 @@ return !!(b && b.getAttribute('aria-pressed') === 'true');
 var LEVEL = 1.15;
 function score(t0, stop) {
 var DK = window.ACI && ACI.desk, D = DK && DK.live(), own = null, c;
-if (!DK) return;
+if (!DK) {
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { score(t0, stop); }, { once: true });
+return;
+}
 if (D && D.ctx.state === 'running') c = D.ctx;
 else {
 var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -421,9 +424,16 @@ if (!fl) return;
 var end;
 if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
 else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
-end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); };
+end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); land(); };
 fl.style.pointerEvents = 'none';
 }
+}
+var held = false;
+['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, function (e) { if (e.isTrusted) held = true; }, { capture: true, passive: true }); });
+function land() {
+var id = location.hash.slice(1), el = HERE === 'A' && id && !held && document.getElementById(id);
+if (!el) return;
+var was = root.style.scrollBehavior; root.style.scrollBehavior = 'auto'; el.scrollIntoView(); root.style.scrollBehavior = was;
 }
 function encore() {
 var at = +ss.get('aci_play'); ss.del('aci_play');
@@ -742,8 +752,12 @@ animation: osdblink 1.2s steps(1) infinite;
 html.rm .dash .audio-btn.on .livedot { animation: none; }
 .dash .audio-btn.pulse { animation: osdblink .45s steps(1) 3; }
 html.rm .dash .audio-btn.pulse { animation: none; }
-.dash .audio-btn.armed { animation: osdblink 1.2s steps(1) infinite; border-color: var(--osd-amber); }
-html.rm .dash .audio-btn.armed { animation: none; }
+.dash .audio-btn.armed { border-color: var(--osd-amber); }
+.dash .audio-btn.armed::after {
+content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-left: .45em; vertical-align: middle;
+background: currentColor; animation: osdblink 1.2s steps(1) infinite;
+}
+html.rm .dash .audio-btn.armed::after { animation: none; }
 .dash .np {
 display: inline-block; max-width: 30ch; overflow: hidden; white-space: nowrap;
 font-family: var(--font-osd); font-size: 16px;
@@ -1053,6 +1067,7 @@ font-family: var(--font-script); font-size: clamp(1.25rem, 2vw, 1.6rem); line-he
 color: var(--neon-pink); text-shadow: 0 0 12px rgba(255,0,255,.55), 2px 2px 0 rgba(11,0,26,.8);
 transform: rotate(-2deg);
 }
+noscript .legal { max-width: 46rem; margin: .8rem auto 0; padding: .55em .9em; color: #f4f6ff; background: rgba(10,6,26,.8); border-radius: 6px; }
 .endcard .micro {
 font-family: var(--font-osd);
 font-size: 15px; letter-spacing: .16em; line-height: 1.35;
@@ -1145,6 +1160,7 @@ inset: -56px -100vw -30vh; background: linear-gradient(180deg, transparent, rgba
 #car { left: 50%; width: min(300px, 62vw); bottom: 45.5vh; }
 #carRear { width: min(230px, 52vw); }
 }
+@media (orientation: landscape) and (max-height: 479px) { #car { bottom: 21vh; } }
 @media (max-aspect-ratio: 82/100) and (max-width: 600px) {
 html.js .scene .more, html.js .finale-foot p:not(.payoff) {
 position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden;
@@ -1226,7 +1242,7 @@ html { scroll-behavior: auto; }
 .hud, .exits, .dash, .rail { transition: none; }
 .dash .audio-btn.on .livedot { animation: none; }
 .dash .audio-btn.pulse { animation: none; }
-.dash .audio-btn.armed { animation: none; }
+.dash .audio-btn.armed::after { animation: none; }
 .dash .np { text-overflow: ellipsis; }
 .dash .np .np-inner { animation: none; padding-left: 0; display: inline; }
 .car-underglow { animation: none; opacity: .5; }
@@ -1456,6 +1472,8 @@ html, body { background: #fff !important; height: auto !important; overflow: vis
 body > :not(#page):not(main) { display: none !important; }
 [aria-hidden="true"]:not(.hero-script), canvas, svg, img, form, button, dialog, [popover], [class*="btn"],
 .skip-link, .actions, .hero-side, .rewind, .cheat, .feed, .fleet-wrap, .fleet-log, .tt-keys, .tt-fast, .tt-ix { display: none !important; }
+.scene .cue { display: none !important; }
+.endcard .inner { padding-top: 8px !important; padding-bottom: 0 !important; }
 #deck > :not(.ch-tab):not(.section-title):not(.section-kicker),
 #arcade > :not(.ch-tab):not(.section-title):not(.section-kicker) { display: none !important; }
 #page, #page *, main, main * {
@@ -1775,7 +1793,7 @@ main .scene { width: auto !important; inset: auto !important; margin: 0 0 9mm !i
     <div class="inner">
       <p class="end-kicker">Andrew Caleb International<br><span>An International Prospecting Company</span></p>
       <h2 id="endh"><span class="chrome-text">The Line Is Open</span></h2>
-      <p class="end-copy">Every serious thing starts the same way: someone goes first. Tell us where you're trying to get&mdash;or who you're trying to meet.</p>
+      <p class="end-copy">Every serious thing starts the same way: someone goes first. Tell us where you're trying to get, or who you're trying to meet.</p>
       <!-- The amber key goes to the contact desk on Side A (the flip carries
            the hash), which works without a mail app. The address under the
            keys is the plain mail route. -->
@@ -2318,7 +2336,7 @@ try { return D.kit[name](D.ctx.currentTime + 0.005 + (o.delay || 0), o) || 0; } 
 'use strict';
 var ACI = window.ACI = window.ACI || {};
 var doc = document, root = doc.documentElement;
-var REACH = 260, PRESS_MS = 1400, SEEN_MS = 340, TAG_MS = 6000;
+var REACH = 260, PRESS_MS = 1400, SEEN_MS = 340, TAG_MS = 4000;
 var FORMS = ['stack', 'row', 'compact', 'mini'];
 function media(q) { try { return window.matchMedia ? window.matchMedia(q) : null; } catch (e) { return null; } }
 var calm = media('(prefers-reduced-motion: reduce)');
@@ -5464,7 +5482,7 @@ ctx.drawImage(spr, x, baseY - spr.height);
 }
 ctx.globalAlpha = 1;
 }
-function stageBase(T) { return W < H * 0.82 ? 0.58 + 0.42 * smooth((T - 4.45) / 0.4) : 1; }
+function stageBase(T) { return W < H * 0.82 ? 0.58 + 0.34 * smooth((T - 4.45) / 0.4) : H < 480 ? 0.84 : 1; }
 function render(T, time) {
 var base = stageBase(T), port = W < H * 0.82;
 var hor = H * base * (0.70 - 0.08 * smooth((T - 4.4) / 0.7));
@@ -5856,7 +5874,7 @@ if (rop > 0.01) {
 var z = T <= 5.05 ? 1 : 1 + Math.pow((T - 5.05) / 0.8, 2.2) * 15;
 var s = 1 / z;
 var hor = H * stageBase(T) * (0.70 - 0.08 * smooth((T - 4.4) / 0.7));
-var bottomY = hor + (H - hor) * (0.05 + 0.84 / z);
+var bottomY = hor + (H * stageBase(T) - hor) * (0.05 + 0.84 / z);
 var h0 = rearH || carRear.offsetHeight || 1;
 var sway = RM ? 0 : Math.sin(T * 6.3) * 22 * s;
 carRear.style.transform = 'translate(calc(-50% + ' + sway.toFixed(1) + 'px),' + (bottomY - h0).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
@@ -6721,6 +6739,7 @@ se.scrollBehavior = '';
 }
 })();
 var CRUISE_SECS = 85;
+var startedAt = -1e9, grabbedAt = -1e9;
 var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0;
 var playCue = $('#playCue'), cruiseBtn = $('#cruiseBtn');
 var PK = window.ACI && ACI.playKey, keyT = 0, saysT = 0, keySaid = false;
@@ -6814,6 +6833,7 @@ function setCruise(on, now) {
 if (now && rolling) stopRoll();
 if (on === cruising) return;
 cruising = on;
+if (on) startedAt = performance.now();
 cruiseUI();
 if (!on) return;
 document.documentElement.style.scrollBehavior = 'auto';
@@ -6826,7 +6846,8 @@ if (!rolling) { rolling = true; requestAnimationFrame(function (t) { cruiseLastT
 if (playCue) playCue.addEventListener('click', function () { setCruise(!cruising); });
 if (cruiseBtn) cruiseBtn.addEventListener('click', function () { setCruise(!cruising); });
 document.addEventListener('click', function (e) {
-if (!cruising || !playCue || !e.target || !playCue.contains(e.target)) return;
+if (!playCue || !e.target || !playCue.contains(e.target)) return;
+if (!cruising) { if (performance.now() - grabbedAt < 700) { e.stopPropagation(); e.preventDefault(); } return; }
 e.stopPropagation();
 setCruise(false);
 }, true);
@@ -6834,6 +6855,7 @@ addEventListener('wheel', function () { setCruise(false, true); }, { passive: tr
 function grab(e) {
 if (e.target && e.target.closest && e.target.closest('.dash, #playCue')) return;
 if (AE.ask && AE.ask(e)) return;
+if (cruising) { if (performance.now() - startedAt < 600) return; grabbedAt = performance.now(); }
 setCruise(false, true);
 }
 addEventListener('touchstart', grab, { passive: true });

@@ -122,6 +122,9 @@ html.gl-boot .boot .pk--stack .pk-floor { display: block; }
   min-height: 1em; margin-top: -4px; font: 400 clamp(18px, 1.5vw, 20px)/1 var(--font-osd); letter-spacing: .16em;
   color: var(--signal-cyan); font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 rgba(0,0,0,.9);
 }
+/* the line's width is held as well, or the doors beside it on a phone on
+   its side would move under a thumb when the count begins */
+.boot .bt-count:empty::before { content: 'Starts silent in 0:05'; visibility: hidden; }
 /* Running silent, the key is the small one (.pk--compact, 64 px, "Turn
    sound on"), bottom centre for as long as there is a film to put sound to. */
 .bt-note { position: relative; z-index: 2; min-height: 1.1em; font-size: 19px; letter-spacing: .2em; color: var(--signal-cyan); opacity: .9; }
@@ -217,6 +220,10 @@ html.bt-fast.bt-land .hero-content > :nth-child(n) { animation-delay: 0s; }
   .bt-doors { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0 22px; }
   .bt-alt { align-items: flex-start; }
   .bt-quiet { padding-left: 0; }
+}
+@media (max-height: 520px) and (max-width: 700px) {
+  .boot .bt-doors { gap: 0 14px; }
+  .boot .pk .pk-text { max-width: 258px; }
 }
 /* A short window that still stacks the key (a laptop with its toolbars
    open): the blue screen's second line of small print goes (the tape

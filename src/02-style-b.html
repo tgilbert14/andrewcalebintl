@@ -1020,6 +1020,8 @@ html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
   background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(255,255,255,.16) 27px 28px);
   background-attachment: local; background-origin: content-box; background-clip: content-box;
 }
+/* a short laptop: three ruled lines, so the ways out below clear the HUD's keys */
+@media (min-width: 901px) and (max-height: 800px) { .desk-field textarea { min-height: 0; height: 88px; } }
 .desk ::placeholder { color: rgba(233,237,245,.62); opacity: 1; }
 .desk-more { margin: 0 0 8px; }
 .desk-more > summary {

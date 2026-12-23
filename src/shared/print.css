@@ -19,6 +19,9 @@
      marked decorative for screen readers but is half of the name on paper. */
   [aria-hidden="true"]:not(.hero-script), canvas, svg, img, form, button, dialog, [popover], [class*="btn"],
   .skip-link, .actions, .hero-side, .rewind, .cheat, .feed, .fleet-wrap, .fleet-log, .tt-keys, .tt-fast, .tt-ix { display: none !important; }
+  /* Side B: how to steer means nothing on paper, nor does the end card's screen padding */
+  .scene .cue { display: none !important; }
+  .endcard .inner { padding-top: 8px !important; padding-bottom: 0 !important; }
   /* The radio and the arcade are machines: paper keeps what they are called
      and what they are, not the cabinet */
   #deck > :not(.ch-tab):not(.section-title):not(.section-kicker),

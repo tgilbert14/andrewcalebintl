@@ -184,3 +184,8 @@ html.rm .dk-key { transition: none; }
   .dk-dial-l span { display: block; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .dk-play, .dk-play:not(.on) { animation: none; } }
+/* a 720 px laptop: the tuning dial has to clear the HUD's keys */
+@media (min-width: 901px) and (max-height: 760px) {
+  .dk-stage { height: 340px; }
+  .dk-tape { top: 50%; width: min(400px, 78vw); }
+}
