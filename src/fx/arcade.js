@@ -1223,6 +1223,7 @@
     if (ACI.log && G.hands) ACI.log('COURIER DOWN, ' + PORTS[G.sec[G.secI].p].name);
   }
 
+  var demo = false;
   function start(seed) {
     if (!ready) return;
     wake(); newGame(seed === undefined || typeof seed !== 'number' ? (Math.random() * 1e9) | 0 : seed, false);
@@ -1404,6 +1405,19 @@
     auto: function (b) { G.auto = !!b; return G.auto; }
   };
 
+  /* Demo play for src/fx/show.js: the real game, engine note, score and all, with
+     the cabinet's own pilot on the stick. It can't lose and signs nothing. */
+  ACI.arcade = {
+    ready: function () { return ready; },
+    warm: function () { pre.disconnect(); if (!gl) boot(); },
+    demo: function (go) {
+      if (!go) { if (demo) { demo = false; cab.classList.remove('ar-demo'); if (mode !== 'attract') quitQuiet(); } return; }
+      if (!ready || mode === 'play') return;
+      start(1986); demo = true; cab.classList.add('ar-demo');
+      G.auto = G.god = true;
+    }
+  };
+
   if (!GL.supported()) return;
   cab.classList.add('ar-warming');
   if (window.ResizeObserver) new ResizeObserver(measure).observe(stage); else addEventListener('resize', measure);
@@ -1411,10 +1425,10 @@
   var pre = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { pre.disconnect(); boot(); } }); }, { rootMargin: '900px 0px' });
   pre.observe(stage);
   new IntersectionObserver(function (es) {
-    var r = es[es.length - 1].intersectionRatio; vis = r > .02;
+    var r = es[es.length - 1].intersectionRatio; vis = r > .14; /* a sliver at the foot of the page keeps its last frame: the finale needs the GPU more */
     if (mode === 'play' && r < .45 && performance.now() > graceT) pause('away');
     if (vis) { still = false; kick(); }
-  }, { threshold: [0, .03, .2, .45, .6, .9] }).observe(stage);
+  }, { threshold: [0, .03, .14, .2, .45, .6, .9] }).observe(stage);
   document.addEventListener('visibilitychange', function () { if (document.hidden) pause('away'); else kick(); });
   addEventListener('blur', function () { pause('away'); });
   stage.addEventListener('focusout', function (e) { if (mode === 'play' && e.relatedTarget && !stage.contains(e.relatedTarget)) pause('away'); });

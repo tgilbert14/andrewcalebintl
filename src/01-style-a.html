@@ -124,74 +124,6 @@ a:focus-visible, button:focus-visible {
   background: radial-gradient(ellipse at center, transparent 64%, rgba(8,2,22,.26) 100%);
   box-shadow: inset 0 0 80px rgba(0,0,0,.3);
 }
-.fx-flicker {
-  position: fixed; inset: 0; z-index: 9020; pointer-events: none;
-  background: rgba(6,2,16,1);
-  opacity: .02;
-  animation: flick 5s steps(3, end) infinite;
-}
-@keyframes flick {
-  0%, 100% { opacity: .02; }
-  38% { opacity: .05; }
-  39% { opacity: .03; }
-  73% { opacity: .06; }
-  74% { opacity: .02; }
-}
-html.rm .fx-flicker { animation: none; }
-
-/* ---------- Tracking band (THE risk) ---------- */
-.fx-trackband {
-  position: fixed; left: 0; right: 0; top: 0; height: 86px;
-  z-index: 9100; pointer-events: none;
-  transform: translateY(-20vh);
-  background: linear-gradient(180deg,
-    transparent 0%,
-    rgba(233,237,245,.04) 28%,
-    rgba(233,237,245,.1) 48%,
-    rgba(43,240,230,.05) 62%,
-    transparent 100%);
-  mix-blend-mode: screen;
-  animation: bandroll 13s linear infinite;
-  opacity: .55;
-}
-.fx-trackband::after {
-  content: '';
-  position: absolute; left: 0; right: 0; top: 46%; height: 3px;
-  background: rgba(233,237,245,.16);
-  box-shadow: -4px 0 6px rgba(255,0,255,.35), 4px 0 6px rgba(0,242,255,.35);
-}
-/* Each pass picks a hue (JS-rotated) */
-.fx-trackband.hm::after { background: rgba(255,0,255,.2); }
-.fx-trackband.hc::after { background: rgba(0,242,255,.2); }
-.fx-trackband.hy::after { background: rgba(255,204,0,.18); }
-@keyframes bandroll {
-  from { transform: translateY(-20vh) scaleY(1); }
-  42%  { transform: translateY(38vh) scaleY(1.25); }
-  to   { transform: translateY(120vh) scaleY(1); }
-}
-.fx-trackband.heavy {
-  opacity: 1; height: 130px;
-  background: linear-gradient(180deg,
-    transparent 0%,
-    rgba(233,237,245,.09) 25%,
-    rgba(233,237,245,.22) 48%,
-    rgba(255,61,166,.1) 58%,
-    rgba(43,240,230,.09) 66%,
-    transparent 100%);
-  animation-duration: 1.7s;
-}
-html.rm .fx-trackband { display: none; }
-
-.page.hjitter { animation: hjit .3s steps(6, end) 1; }
-@keyframes hjit {
-  0% { transform: translateX(0); }
-  25% { transform: translateX(-3px); }
-  50% { transform: translateX(2px); }
-  75% { transform: translateX(-2px); }
-  100% { transform: translateX(0); }
-}
-html.rm .page.hjitter { animation: none; }
-
 /* ---------- Channel-change static burst ---------- */
 .fx-static {
   position: fixed; inset: 0; z-index: 9500;
@@ -200,19 +132,28 @@ html.rm .page.hjitter { animation: none; }
   display: none; pointer-events: none;
   /* Luminance-capped: the noise itself is mid-gray band (see burst()) and the
      layer stays translucent so the full-field flash sits under the WCAG 2.3.1
-     general flash threshold. */
-  opacity: .5;
+     general flash threshold. burst() drives the opacity: a swell, never a cut. */
+  opacity: 0;
 }
 .fx-static.on { display: block; }
 .fx-chlabel {
   position: fixed; top: 14vh; left: 8vw; z-index: 9510;
-  display: none; pointer-events: none;
+  pointer-events: none;
+  /* arrives from one side and leaves by the other, like the tape */
+  opacity: 0; visibility: hidden; transform: translateX(30px);
+  transition: opacity .42s ease, transform .6s cubic-bezier(.3, 0, .6, 1), visibility 0s .6s;
   font-family: var(--font-osd);
   color: #fff;
   text-shadow: 3px 3px 0 rgba(0,0,0,.9);
   text-transform: uppercase;
 }
-.fx-chlabel.on { display: block; }
+.fx-chlabel.on {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .28s ease, transform .75s cubic-bezier(.16, .84, .3, 1), visibility 0s;
+  animation: chlabel-in .75s cubic-bezier(.16, .84, .3, 1) 1;
+}
+@keyframes chlabel-in { from { transform: translateX(-38px); } }
+html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none; transform: none; }
 .fx-chlabel .num { font-size: clamp(48px, 8vw, 96px); display: block; line-height: 1; }
 .fx-chlabel .name { font-size: clamp(20px, 3vw, 32px); letter-spacing: .2em; }
 
@@ -325,7 +266,7 @@ html.rm .hud .recdot { animation: none; }
 .hud .audio-btn {
   pointer-events: auto;
   background: none; border: 1px solid rgba(255,204,0,.4);
-  padding: 1px 8px 0; cursor: pointer;
+  padding: 2px 10px 0; border-radius: 4px; cursor: pointer;
   font-family: var(--font-osd); font-size: 16px;
   letter-spacing: .08em; color: var(--osd-amber);
   text-transform: uppercase;
@@ -347,28 +288,16 @@ html.rm .hud .audio-btn.on .livedot { animation: none; }
 .hud .audio-btn.pulse { animation: osdblink .45s steps(1) 3; }
 html.rm .hud .audio-btn.pulse { animation: none; }
 .hud .np {
-  display: inline-block; max-width: 26ch; overflow: hidden; white-space: nowrap;
+  max-width: 60ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-transform: none;
   font-family: var(--font-osd); font-size: 16px;
   color: rgba(255,204,0,.85); letter-spacing: .06em;
   text-shadow: 2px 2px 0 rgba(0,0,0,.85);
-  vertical-align: bottom;
 }
-.hud .np .np-inner { display: inline-block; padding-left: 100%; animation: npmarq 12s linear infinite; }
 .hud .np[hidden] { display: none; }
-/* During a Skywave intercept the numbers own the ticker: no marquee,
-   signal-cyan, and wide enough for the FULL five-group line including
-   the "INTERCEPT ▸" prefix (~34 glyphs + .06em tracking) */
-.hud .np.itc { color: var(--signal-cyan); max-width: 40ch; }
-.hud .np.itc .np-inner { animation: none; padding-left: 0; }
-@keyframes npmarq { to { transform: translateX(-100%); } }
-html.rm .hud .np .np-inner { animation: none; padding-left: 0; }
+/* During a Skywave intercept the numbers own the line, in signal cyan */
+.hud .np.itc { color: var(--signal-cyan); }
+.hud #hudCh { transition: color .45s ease, text-shadow .45s ease; }
 .hud #hudCh.flash { color: var(--nav-acc, var(--osd-amber)); text-shadow: 0 0 10px currentColor; }
-.hud .autotrack {
-  top: 54px; left: 50%; transform: translateX(-50%);
-  display: none;
-}
-.hud .autotrack.on { display: block; }
-
 .tapenav {
   position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
   z-index: 800;
@@ -384,12 +313,23 @@ html.rm .hud .np .np-inner { animation: none; padding-left: 0; }
   text-transform: uppercase;
   text-shadow: 0 0 8px rgba(0,242,255,.35), 2px 2px 0 rgba(0,0,0,.85);
   padding: 2px 2px 0;
+  transition: color .3s ease, text-shadow .3s ease, background-color .3s ease;
 }
 .tapenav a:hover { color: var(--osd-amber); }
 .tapenav a.active { color: var(--nav-acc, var(--signal-cyan)); text-shadow: 0 0 8px currentColor, 2px 2px 0 rgba(0,0,0,.85); }
 /* Layout-neutral active marker: an underline bar instead of an injected glyph,
    so the centered bar never reflows when the section changes. */
 .tapenav a.active { box-shadow: 0 3px 0 -1px currentColor; }
+/* With script there is one bar and it slides to the next channel instead. It
+   lives in the bar's own scroll box, so on phones it scrolls with the links. */
+.tapenav.inked a.active { box-shadow: none; }
+.nav-ink {
+  position: absolute; left: 0; bottom: 3px; width: 100px; height: 2px;
+  transform-origin: 0 50%; transform: scaleX(0); pointer-events: none;
+  background: var(--nav-acc, var(--signal-cyan));
+  transition: transform .6s cubic-bezier(.3, .7, .15, 1), background-color .45s ease;
+}
+html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
 
 /* ============================================================
    CH 01 — HERO
@@ -480,31 +420,3 @@ html.rm .hero-grid { animation: none; }
 .hero-palm.left { left: -34px; width: clamp(180px, 26vw, 330px); }
 .hero-palm.right { right: -30px; width: clamp(130px, 18vw, 230px); transform: scaleX(-1) translate(calc(var(--px, 0) * 10px), 0); }
 .hero-palm svg { width: 100%; height: auto; display: block; }
-
-/* ============================================================
-   EJECT SEQUENCE — cross-document View Transitions (Side A <-> B)
-   The flip link finally performs the physical act: this page drops
-   into the deck, the other side rises. Firefox ignores the at-rule
-   and gets today's plain navigation (true progressive enhancement).
-   Transform/opacity only.
-   ============================================================ */
-@view-transition { navigation: auto; }
-::view-transition-old(root) {
-  animation: vt-eject .3s cubic-bezier(.4, 0, .8, .6) both;
-}
-::view-transition-new(root) {
-  animation: vt-insert .38s cubic-bezier(.16, .84, .44, 1) both;
-}
-@keyframes vt-eject {
-  to { transform: translateY(9%) scale(.965); opacity: 0; }
-}
-@keyframes vt-insert {
-  from { transform: translateY(-7%) scale(.975); opacity: 0; }
-}
-/* Dual-path RM kill: OS setting disables the transition entirely… */
-@media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
-}
-/* …and the on-page FX toggle gets an instant cut. */
-html.rm::view-transition-old(root),
-html.rm::view-transition-new(root) { animation: none; }

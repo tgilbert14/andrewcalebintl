@@ -66,32 +66,39 @@
   }
 
   /* ---------- Boot sequence ---------- */
+  /* The house owns the curtain: it always comes down by itself, whatever else
+     happens. The show on it (src/fx/boot.js: standby, film, score) is parsed
+     after this script, sets ACI.bootShow, and then takes over the keys and
+     presses. If it never arrives, any key or tap still lifts the curtain. */
   var boot = $('#boot');
   function dismissBoot() {
     if (!boot || boot.classList.contains('out')) return;
     boot.classList.add('out');
+    document.documentElement.classList.remove('bt-on'); /* the show may have died holding the page's lettering */
     store.set('aci_boot', '1');
     emit('boot');
-    setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); boot = null; }, 420);
-    document.removeEventListener('keydown', dismissBoot);
+    setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); boot = null; }, 620);
+    document.removeEventListener('keydown', plainExit);
   }
+  function plainExit() { if (!window.ACI || !window.ACI.bootShow) dismissBoot(); }
   if (boot) {
     if (store.get('aci_boot')) {
       boot.parentNode.removeChild(boot); boot = null;
     } else {
-      var bootStatus = $('#bootStatus');
-      setTimeout(function () { if (bootStatus) bootStatus.textContent = 'Play'; }, 1100);
-      boot.addEventListener('pointerdown', dismissBoot);
-      document.addEventListener('keydown', dismissBoot);
-      /* The cold open (src/fx/boot.js, parsed after this script) may ask for
-         more time via ACI_BOOT_MS, or end early via ACI.endBoot. If it never
-         loads, the plain curtain leaves on the original schedule. */
-      var bootT0 = performance.now();
+      boot.addEventListener('pointerdown', plainExit);
+      document.addEventListener('keydown', plainExit);
+      /* Deadline in seconds somebody could actually have been watching: a tab
+         opened in the background (or prerendered) keeps its opening night. */
+      var bootLeft = RM ? 1200 : 1800, bootLast = performance.now(), bootHid = document.hidden;
       (function due() {
-        var left = bootT0 + (window.ACI_BOOT_MS || (RM ? 1200 : 1800)) - performance.now();
-        if (left > 5) setTimeout(due, Math.min(left, 1800)); else dismissBoot();
+        var n = performance.now();
+        if (!bootHid && !document.hidden) bootLeft -= n - bootLast;
+        bootLast = n; bootHid = document.hidden;
+        if (bootLeft <= 0) dismissBoot();
+        if (boot && !boot.classList.contains('out')) setTimeout(due, Math.max(20, Math.min(bootLeft, 400)));
       })();
       (window.ACI = window.ACI || {}).endBoot = dismissBoot;
+      window.ACI.holdBoot = function (ms) { bootLeft = ms; bootLast = performance.now(); };
     }
   }
 
@@ -118,30 +125,17 @@
     fxBtn.addEventListener('click', toggleFx);
   }
 
-  /* ---------- HUD clock + tape counter ---------- */
-  var hudClock = $('#hudClock');
-  var hudCounter = $('#hudCounter');
+  /* ---------- Clocks ---------- */
   var feedStamp = $('#feedStamp');
-  var fleetUtc = $('#fleetUtc');
-  var t0 = Date.now();
-  var spooling = false; /* rewind animation owns the counter while true */
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function fmtCounter(sec) { return Math.floor(sec / 3600) + ':' + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60); }
   function tickClock() {
     var d = new Date();
-    var h = d.getHours();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12; if (h12 === 0) h12 = 12;
     var stamp = MONTHS[d.getMonth()] + ' ' + pad(d.getDate()) + ' ' + d.getFullYear();
-    if (hudClock) hudClock.textContent = ampm + ' ' + pad(h12) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + ' · ' + stamp;
     if (feedStamp) feedStamp.textContent = stamp;
-    var el = Math.floor((Date.now() - t0) / 1000);
-    if (hudCounter && !spooling) hudCounter.textContent = fmtCounter(el);
-    if (fleetUtc) fleetUtc.textContent = 'UTC ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
   }
   tickClock();
-  setInterval(tickClock, 1000);
+  setInterval(tickClock, 60000);
 
   /* ---------- Static burst (channel change) ---------- */
   var staticC = $('#staticfx');
@@ -149,21 +143,31 @@
   var sctx = staticC ? staticC.getContext('2d') : null;
   /* Each effect owns its own flag; the shared gate is derived, so one effect
      finishing can never unlock the other early. */
-  var burstBusy = false, carBusy = false;
-  function fxBusy() { return burstBusy || carBusy; }
-  function burst(ch, name, done) {
-    if (RM || !sctx || fxBusy()) { if (done) done(); return; }
-    burstBusy = true;
-    if (AE.on && AE.blip) AE.blip();
-    staticC.classList.add('on');
+  var burstBusy = false, carBusy = false, glide = null;
+  function fxBusy() { return burstBusy || carBusy || !!glide; }
+  function ease01(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+  /* A tune, not a cut: snow swells in, thins out, and is gone well before the
+     picture settles. One swell however many keys are hit, so it can never add
+     up to a strobe. `ride` (ms) is how long the channel number stays up. */
+  var SWELL = 200, SNOW = 980, burstEnd = 0;
+  function burst(ch, name, done, ride) {
+    if (RM || !sctx || carBusy) { if (done) done(); return; }
+    var now0 = performance.now(), hold = Math.max(SNOW, ride || 0);
     if (chlabel) {
       chlabel.querySelector('.num').textContent = ch;
       chlabel.querySelector('.name').textContent = name;
       chlabel.classList.add('on');
     }
-    var start = performance.now();
+    if (AE.on && AE.blip) AE.blip();
+    /* Already between channels: change the number, keep the snow we have */
+    if (burstBusy) { burstEnd = Math.max(burstEnd, now0 + hold); if (done) done(); return; }
+    burstBusy = true;
+    burstEnd = now0 + hold;
+    hush();
+    staticC.style.opacity = '0';
+    staticC.classList.add('on');
     var img = sctx.createImageData(160, 90);
-    var data = img.data;
+    var data = img.data, last = -99, snow = true;
     function endBurst() {
       staticC.classList.remove('on');
       if (chlabel) chlabel.classList.remove('on');
@@ -172,135 +176,203 @@
     }
     addTask(function (t) {
       try {
-        for (var i = 0; i < data.length; i += 4) {
-          /* Mid-gray band, not full black-to-white: with the layer's .5
-             opacity this keeps the full-field flash under the WCAG 2.3.1
-             general flash threshold while still reading as tape static. */
-          var v = 90 + ((Math.random() * 60) | 0);
-          data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
+        var el = Math.max(0, t - now0);
+        if (snow) {
+          /* Mid-gray band, not full black-to-white, under a capped layer
+             opacity: the swell stays below the WCAG 2.3.1 general flash
+             threshold while still reading as tape static. */
+          staticC.style.opacity = (0.46 * ease01(0, SWELL, el) * Math.pow(1 - ease01(SWELL * 0.8, SNOW, el), 1.5)).toFixed(3);
+          if (t - last > 38) { /* film rate: video-rate noise reads as a buzz */
+            last = t;
+            var bar = (el / SNOW * 1.5 - 0.2) * 90;
+            for (var y = 0, i = 0; y < 90; y++) {
+              var near = (y - bar) / 13, al = 165 + 90 * Math.exp(-near * near);
+              for (var x = 0; x < 160; x++, i += 4) {
+                var v = 90 + ((Math.random() * 60) | 0);
+                data[i] = v; data[i + 1] = v; data[i + 2] = v + 6; data[i + 3] = al;
+              }
+            }
+            sctx.putImageData(img, 0, 0);
+          }
+          if (el >= SNOW || RM) { snow = false; staticC.classList.remove('on'); }
         }
-        sctx.putImageData(img, 0, 0);
-        if (t - start > 300) { endBurst(); return false; }
+        if (t >= burstEnd || RM) { endBurst(); return false; }
       } catch (e) { endBurst(); return false; }
     });
+  }
+  /* The breath of hiss under the blip, shaped like the snow it belongs to */
+  function hush() {
+    if (!AE.on || !audioCtx || !noiseBuf || !sfxBus) return;
+    try {
+      var t = audioCtx.currentTime, n = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+      n.buffer = noiseBuf; n.loop = true;
+      f.type = 'bandpass'; f.Q.value = 0.8;
+      f.frequency.setValueAtTime(900, t);
+      f.frequency.exponentialRampToValueAtTime(4200, t + SWELL / 1000);
+      f.frequency.exponentialRampToValueAtTime(700, t + SNOW / 1000);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + SWELL / 1000);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + SNOW / 1000);
+      n.connect(f); f.connect(g); g.connect(sfxBus);
+      n.start(t); n.stop(t + SNOW / 1000 + 0.05);
+    } catch (e) {}
+  }
+
+  /* ---------- Travel: one eased scroll, and the visitor always outranks it ---------- */
+  /* The browser's own smooth scroll takes about as long for one channel as for
+     nine, which is why far jumps used to strobe. This one is timed to the
+     distance (square root: far is longer, never slow), pulls away gently and
+     spends most of its time landing. The world behind it flies on the same
+     curve. Returns the duration, 0 for a plain cut. */
+  var lastWheel = -999;
+  window.addEventListener('wheel', function () { lastWheel = performance.now(); }, { passive: true });
+  function glideTo(target, done) {
+    var de = document.documentElement;
+    var margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    function aim() {
+      return Math.max(0, Math.min(de.scrollHeight - de.clientHeight, target.getBoundingClientRect().top + window.scrollY - margin));
+    }
+    var v0 = glide ? glide.v : 0;
+    if (glide) glide.stop(false);
+    var from = window.scrollY, to = aim(), far = Math.abs(to - from) / Math.max(1, de.clientHeight);
+    if (RM || far < 0.004) {
+      window.scrollTo({ top: to, behavior: 'instant' });
+      if (done) done(true);
+      return 0;
+    }
+    var ms = Math.min(2600, 480 + 540 * Math.sqrt(far));
+    var t00 = performance.now(), put = from, prevT = t00;
+    /* a trackpad fling still coasting when the link was hit is not a new
+       input: wait for the coast to pause or be pushed again */
+    var coasting = t00 - lastWheel < 160, wAt = t00, wMag = Infinity;
+    var me = glide = { v: v0, stop: stop };
+    var evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    function input(e) {
+      if (e.type === 'keydown' && (e.repeat || /^(Shift|Control|Alt|Meta)$/.test(e.key))) return;
+      if (e.type === 'wheel' && coasting) {
+        var n = performance.now(), m = Math.abs(e.deltaY), fresh = n - wAt > 140 || m > wMag * 1.6 + 4;
+        wAt = n; wMag = m;
+        if (!fresh) return;
+      }
+      stop(false);
+    }
+    function stop(arrived) {
+      if (glide !== me) return;
+      glide = null;
+      evs.forEach(function (n) { window.removeEventListener(n, input, true); });
+      if (window.ACI) window.ACI.gliding = false;
+      if (done) done(arrived);
+    }
+    evs.forEach(function (n) { window.addEventListener(n, input, { capture: true, passive: true }); });
+    if (window.ACI) window.ACI.gliding = true;
+    addTask(function (t) {
+      if (glide !== me) return false;
+      var here = window.scrollY, next = aim(), moved = here - put;
+      if (Math.abs(moved) > 3) {
+        /* the page grew above us and the browser held our place: go along.
+           Anything else moving the page (the scrollbar, find) wins. */
+        if (Math.abs(next - to - moved) < 4) from += moved; else { stop(false); return false; }
+      }
+      to = next;
+      var k = RM ? 1 : Math.max(0, Math.min(1, (t - t00) / ms)), q = 1 - k;
+      /* v0 term: a new channel picked mid-flight bends the path, never stops it */
+      var y = from + (to - from) * k * k * (6 - 8 * k + 3 * k * k) + v0 * ms * k * q * q * q;
+      me.v = t > prevT ? (y - here) / (t - prevT) : me.v; prevT = t;
+      window.scrollTo({ top: y, behavior: 'instant' });
+      put = window.scrollY;
+      if (k >= 1) { stop(true); return false; }
+    });
+    return ms;
   }
 
   /* ---------- Nav: channel-change on click, label swap on scroll ---------- */
   var hudCh = $('#hudCh');
+  var navEl = $('.tapenav');
   var navLinks = $$('.tapenav a');
+  var chFlashT = null, litEl = null, hereEl = null, ink = null;
+  /* One underline that travels. Without this script the active link keeps its
+     own, see .tapenav a.active. */
+  if (navEl) {
+    ink = document.createElement('span');
+    ink.className = 'nav-ink'; ink.setAttribute('aria-hidden', 'true');
+    navEl.appendChild(ink);
+  }
+  function placeInk(jump) {
+    var l = null;
+    navLinks.forEach(function (a) { if (a.classList.contains('active')) l = a; });
+    if (!ink || !l || !l.offsetWidth) return;
+    if (jump) ink.style.transition = 'none';
+    ink.style.transform = 'translateX(' + l.offsetLeft + 'px) scaleX(' + (l.offsetWidth / 100) + ')';
+    navEl.classList.add('inked');
+    if (jump) { void ink.offsetWidth; ink.style.transition = ''; }
+  }
+  /* Everything that says which channel is on changes here, together, once */
+  function light(sec) {
+    if (sec && !sec.dataset.ch) sec = $('#arcade'); /* the end of the tape is still the last channel */
+    if (!sec || sec === litEl) return;
+    litEl = sec;
+    var ch = sec.dataset.ch, acc = sec.dataset.accent;
+    if (navEl && acc) navEl.style.setProperty('--nav-acc', acc);
+    if (hudCh && ch && hudCh.textContent !== ch) {
+      hudCh.textContent = ch;
+      if (acc) hudCh.style.setProperty('--nav-acc', acc);
+      hudCh.classList.add('flash');
+      clearTimeout(chFlashT);
+      chFlashT = setTimeout(function () { hudCh.classList.remove('flash'); }, 700);
+    }
+    navLinks.forEach(function (l) {
+      var on = l.dataset.ch === ch;
+      l.classList.toggle('active', on);
+      if (on) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current');
+      /* Where the bar scrolls (phones, tablets) the lit channel follows
+         you; scrollLeft only, so the page itself never moves. */
+      if (on && navEl && navEl.scrollWidth > navEl.clientWidth + 2) {
+        navEl.scrollTo({ left: l.offsetLeft - (navEl.clientWidth - l.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });
+      }
+    });
+    placeInk(false);
+  }
+  /* The dial goes straight to the destination and stays there: the channels
+     we fly over on the way do not get to flash past on it. */
+  function tuneTo(target) {
+    var ms = glideTo(target, function (arrived) {
+      if (arrived) hereEl = target;
+      light(hereEl || target);
+    });
+    if (ms) light(target);
+    return ms;
+  }
   $$('a[href^="#"][data-ch]').forEach(function (a) {
     a.addEventListener('click', function (ev) {
       var target = $(a.getAttribute('href'));
       if (!target || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; /* new tab means new tab */
       ev.preventDefault();
-      var go = function () {
-        target.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
-        try { history.replaceState(null, '', a.getAttribute('href')); } catch (e) {}
-        /* Focus follows the scroll so keyboard users continue from the
-           section they navigated to, not from the nav bar. */
-        target.setAttribute('tabindex', '-1');
-        try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
-      };
-      burst(a.dataset.ch, a.dataset.name, null);
-      go();
+      try { history.replaceState(null, '', a.getAttribute('href')); } catch (e) {}
+      /* Focus goes with the scroll so keyboard users continue from the
+         section they navigated to, not from the nav bar. */
+      target.setAttribute('tabindex', '-1');
+      try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+      var ms = tuneTo(target);
+      burst(a.dataset.ch, a.dataset.name, null, ms * 0.86);
     });
   });
   try {
-    var navEl = $('.tapenav');
-    var chFlashT = null;
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        var ch = en.target.dataset.ch, name = en.target.dataset.name;
-        var acc = en.target.dataset.accent;
-        if (navEl && acc) navEl.style.setProperty('--nav-acc', acc);
-        if (hudCh && ch && hudCh.textContent !== ch) {
-          hudCh.textContent = ch;
-          if (acc) hudCh.style.setProperty('--nav-acc', acc);
-          hudCh.classList.add('flash');
-          clearTimeout(chFlashT);
-          chFlashT = setTimeout(function () { hudCh.classList.remove('flash'); }, 800);
-        }
-        navLinks.forEach(function (l) {
-          l.classList.toggle('active', l.dataset.ch === ch);
-          /* Where the bar scrolls (phones, tablets) the lit channel follows
-             you; scrollLeft only, so the page itself never moves. */
-          if (l.dataset.ch === ch && navEl && navEl.scrollWidth > navEl.clientWidth + 2) {
-            navEl.scrollTo({ left: l.offsetLeft - (navEl.clientWidth - l.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });
-          }
-        });
-      });
+      entries.forEach(function (en) { if (en.isIntersecting) hereEl = en.target; });
+      if (!glide) light(hereEl);
     /* One line across the viewport decides, not a visible fraction: sections
        taller than the screen can never reach 35% and used to stay unlit. */
     }, { rootMargin: '-42% 0px -57% 0px', threshold: 0 });
     $$('[data-ch][id]').forEach(function (s) { io.observe(s); });
+    /* The End key lands on open sky and the footer, where no channel crosses
+       that line: the dial would keep whatever it said at take-off. */
+    new IntersectionObserver(function (es) {
+      if (es[es.length - 1].isIntersecting) { hereEl = $('#arcade'); if (!glide) light(hereEl); }
+    }, { rootMargin: '0px 0px -28% 0px' }).observe($('.footer'));
   } catch (e) {}
-
-  /* ---------- Card title scramble ---------- */
-  var GLYPHS = '#$%&@/\\<>=+*';
-  var scrambleFns = [];
-  $$('[data-scramble]').forEach(function (el) {
-    var real = el.textContent;
-    var busy = false;
-    function scramble() {
-      if (busy || RM) return;
-      busy = true;
-      var frame = 0, total = 11;
-      addTask(function () {
-        frame++;
-        var reveal = Math.floor((frame / total) * real.length);
-        var out = '';
-        for (var i = 0; i < real.length; i++) {
-          if (i < reveal || real[i] === ' ') out += real[i];
-          else out += GLYPHS[(Math.random() * GLYPHS.length) | 0];
-        }
-        el.textContent = out;
-        if (frame >= total) { el.textContent = real; busy = false; return false; }
-      });
-    }
-    scrambleFns.push(scramble);
-    var card = el.closest('.monitor') || el;
-    card.addEventListener('mouseenter', scramble);
-  });
-  /* Touch users never hover: run the scramble cascade once when the channels
-     grid first scrolls into view. */
-  try {
-    var chSec = document.getElementById('channels');
-    if (chSec && scrambleFns.length) {
-      var sio = new IntersectionObserver(function (es) {
-        es.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          sio.disconnect();
-          scrambleFns.forEach(function (fn, i) { setTimeout(fn, i * 110); });
-        });
-      }, { threshold: 0.25 });
-      sio.observe(chSec);
-    }
-  } catch (e) {}
-
-  /* ---------- Heavy tracking roll scheduler ---------- */
-  var band = $('#trackband');
-  var autotrack = $('#autotrack');
-  var page = $('#page');
-  function scheduleRoll() {
-    if (!band) return;
-    setTimeout(function () {
-      if (!RM && !document.hidden && !fxBusy()) {
-        band.classList.remove('hm', 'hc', 'hy');
-        band.classList.add(['hm', 'hc', 'hy'][(Math.random() * 3) | 0]);
-        band.classList.add('heavy');
-        if (page) page.classList.add('hjitter');
-        if (autotrack) autotrack.classList.add('on');
-        setTimeout(function () {
-          band.classList.remove('heavy');
-          if (page) page.classList.remove('hjitter');
-          if (autotrack) autotrack.classList.remove('on');
-        }, 1700);
-      }
-      scheduleRoll();
-    }, 17000 + Math.random() * 21000);
-  }
-  scheduleRoll();
+  placeInk(true);
+  try { new ResizeObserver(function () { placeInk(true); }).observe(navEl); } catch (e) {}
+  try { document.fonts.ready.then(function () { placeInk(true); }); } catch (e) {}
 
   /* ---------- Pointer parallax (hero, fine pointers only) ---------- */
   var hero = $('.hero');
@@ -652,7 +724,10 @@
        notes all fire at once as a flam. Covers both tab-sleep gaps and
        main-thread stalls shorter than the old 0.2s snap threshold. */
     if (radioNextT < now) radioNextT = now + 0.03;
-    while (radioNextT < now + 0.12) {
+    /* The first seconds after a cued start are when the page itself is waking
+       up (shaders, textures); a long lookahead keeps those stalls silent. */
+    var ahead = now < radioFarT ? 2 : 0.12;
+    while (radioNextT < now + ahead) {
       /* Track rotation lands on the loop boundary so the record always
          changes cleanly at the top, under the ident sting. */
       if (radioStep === 0 && pendingTrack >= 0) {
@@ -669,19 +744,31 @@
   function npUpdate() {
     emit('track');
     if (intercepting) return; /* the numbers station owns the ticker */
-    if (npText) npText.textContent = 'NOW PLAYING: ' + TRACK_DEFS[trackIdx].title + ' · ACI SKYWAVE 99.9';
+    if (npText) npText.textContent = 'Now Playing: ' + TRACK_DEFS[trackIdx].title;
   }
+  /* A record gets 75 s, counted from when it went on: one picked by hand must
+     not be pulled off by a clock that was started for the one before. */
+  function rotate() {
+    clearInterval(trackTimer);
+    trackTimer = setInterval(function () { pendingTrack = (trackIdx + 1) % TRACK_DEFS.length; }, 75000);
+  }
+  var radioCueT = 0; /* a downbeat someone else is counting in to (ACI.radio.cue) */
+  var radioFarT = 0; /* until then, book notes well ahead: see schedule() */
   function radioOn() {
     if (radioTimer) return;
     radioStep = 0;
     setTrack(trackIdx);
     radioNextT = audioCtx.currentTime + 0.06;
+    if (radioCueT) {
+      /* asked late: join the record in progress, on its grid, never off the beat */
+      while (radioCueT < radioNextT) { radioCueT += SPB; radioStep = (radioStep + 1) % 128; }
+      radioNextT = radioCueT; radioCueT = 0;
+      radioFarT = radioNextT + 4;
+    }
     musicBus.gain.setTargetAtTime(intercepting ? 0.07 : 0.5, audioCtx.currentTime, 0.12);
     radioTimer = setInterval(schedule, 25);
     npUpdate();
-    trackTimer = setInterval(function () {
-      pendingTrack = (trackIdx + 1) % TRACK_DEFS.length;
-    }, 75000);
+    rotate();
     itcArm();
   }
   /* Debug/tuning hook: skip to the next record immediately */
@@ -779,6 +866,7 @@
   }
   function onAudioPrime(e) {
     if (!audioWanted) { teardownPrimers(); return; }
+    if (boot) return; /* behind the curtain: the intro has its own Play key */
     var t = e.type;
     /* Gestures on the radio chip itself belong to its click handler. */
     if (audioBtn && e.target && audioBtn.contains && audioBtn.contains(e.target)) return;
@@ -789,9 +877,8 @@
       if (window.scrollY > primeStartY + 4) scrolledDown = true;
     }
     else if (t === 'keydown') {
-      /* Space while the boot curtain is up (skip) or while activating a
-         button/link is not scroll intent. */
-      if (boot || (e.target && e.target.closest && e.target.closest('button, a, input, textarea, select, [role="button"], [tabindex]'))) return;
+      /* Space while activating a button/link is not scroll intent. */
+      if ((e.target && e.target.closest && e.target.closest('button, a, input, textarea, select, [role="button"], [tabindex]'))) return;
       if (SCROLL_KEYS[e.key]) scrolledDown = true;
     }
     else if (t === 'touchmove') {
@@ -820,6 +907,28 @@
       audioCtx.resume();
       radioNextT = Math.max(radioNextT, audioCtx.currentTime + 0.05);
     }
+  });
+
+  /* ---------- The tape flip (src/flip) ---------- */
+  /* Tape stop: a delay that lengthens faster and faster plays the record
+     slower and slower, so what winds down is the song itself. The radio stays
+     nominally on, so a page brought back finds its music where it left it. */
+  var reelStop = null;
+  window.addEventListener('aci:flip', function (e) {
+    var d = e.detail;
+    if (d.phase === 'out' && AE.on && !reelStop && audioCtx.state === 'running') {
+      e.preventDefault();
+      var t = audioCtx.currentTime + 0.005, D = 0.62, c = new Float32Array(33), g = audioCtx.createGain();
+      for (var i = 0; i < 33; i++) c[i] = D / 2 * (i / 32) * (i / 32);
+      reelStop = audioCtx.createDelay(1);
+      reelStop.delayTime.setValueCurveAtTime(c, t, D);
+      g.gain.setValueAtTime(1, t + D * 0.45); g.gain.linearRampToValueAtTime(0, t + D);
+      musicBus.disconnect(); musicBus.connect(reelStop); reelStop.connect(g); g.connect(comp);
+      hissGain.gain.setTargetAtTime(0.0001, t, 0.15);
+    } else if (d.phase === 'back' && reelStop) {
+      musicBus.disconnect(); musicBus.connect(comp); reelStop = null;
+      if (AE.on) hissGain.gain.setTargetAtTime(0.01, audioCtx.currentTime, 0.1);
+    } else if (d.phase === 'in' && d.snd && audioWanted && !AE.on) setAudio(true, true); /* it was playing: so is this side, where the browser allows */
   });
 
   /* ---------- SFX (only audible when the radio toggle is on) ---------- */
@@ -921,32 +1030,12 @@
     return function (p) { if (pan) pan.pan.value = Math.max(-1, Math.min(1, p)); };
   };
 
-  /* ---------- Rewind button: spool the tape counter back to 0:00:00 ---------- */
+  /* ---------- Rewind button ---------- */
   var rew = $('#rewBtn');
   if (rew) rew.addEventListener('click', function () {
     rew.classList.remove('blink');
-    burst('CH 01', 'SIGNAL', null);
-    if (RM) {
-      t0 = Date.now();
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      return;
-    }
-    if (autotrack) { autotrack.textContent = '◀◀ REW'; autotrack.classList.add('on'); }
-    var el0 = Date.now() - t0;
-    var startT = null;
-    spooling = true;
-    addTask(function (t) {
-      if (startT === null) startT = t;
-      var k = Math.min((t - startT) / 1100, 1);
-      if (hudCounter) hudCounter.textContent = fmtCounter(Math.floor(el0 * (1 - k) / 1000));
-      if (k >= 1) {
-        t0 = Date.now();
-        spooling = false;
-        if (autotrack) { autotrack.classList.remove('on'); autotrack.textContent = 'Auto Tracking'; }
-        return false;
-      }
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    var spoolMs = tuneTo($('#top')) || 1100;
+    burst('CH 01', 'SIGNAL', null, spoolMs * 0.86);
   });
 
   /* ---------- Cheat code: degauss + the car ---------- */
@@ -956,6 +1045,7 @@
   var kbuf = [];
   var degauss = $('#degauss');
   function cheat() {
+    dismissBoot(); /* the intro prints the hint: keyed in there, the code opens the door too */
     if (degauss && !RM) {
       degauss.classList.add('on');
       setTimeout(function () { degauss.classList.remove('on'); }, 950);
@@ -1088,7 +1178,7 @@
 
     /* Country hover: neon-blue highlight + region readout */
     var regionEl = $('#fleetRegion');
-    var REGION_DEFAULT = 'TRK CH-02 :: Fleet';
+    var REGION_DEFAULT = '';
     var litCountry = null;
     countriesG.addEventListener('pointerover', function (e) {
       var p = e.target.closest('.m-country');
@@ -1387,7 +1477,7 @@
         + (hub ? ' <span class="h">' + hub + '</span>' : '');
       /* remove BEFORE append so document height never pulses (scroll anchoring) */
       var lines = logEl.querySelectorAll('.ll');
-      if (lines.length >= 5) lines[0].remove();
+      if (lines.length >= 3) lines[0].remove();
       logEl.appendChild(line);
       lines = logEl.querySelectorAll('.ll');
       for (var i = 0; i < lines.length - 1; i++) lines[i].classList.add('old');
@@ -1621,7 +1711,8 @@
   } catch (e) {}
 
   /* ============================================================
-     THE CAR — random cadence + cheat code, transform-only
+     THE CAR — the cheat code's reward, transform-only. (It used to
+     turn up unasked and park across the controls.)
      ============================================================ */
   var carLane = $('#carLane'), car = $('#car');
   var wFs = $('#wFs'), wRs = $('#wRs');
@@ -1673,12 +1764,6 @@
       } catch (err) { parkCar(); return false; }
     });
   }
-  (function schedCar() {
-    setTimeout(function () {
-      if (!RM && !document.hidden) driveBy(false);
-      schedCar();
-    }, 45000 + Math.random() * 45000);
-  })();
 
   /* ============================================================
      BROADCAST-DAY SEED — shared by ACI TEXT P500, the traffic
@@ -2031,7 +2116,7 @@
      CH 06 — THE TRAFFIC DESK
      Structured intake over the same honest mailto: the desk
      live-composes the message into #btnRec's href and a co-equal
-     [Copy Transmission] key. It promises filing, never receipt.
+     Copy Transmission key. It promises filing, never receipt.
      ============================================================ */
   (function () {
     var form = $('#deskForm');
@@ -2155,9 +2240,9 @@
       var c = compose();
       var full = 'TO: ' + ADDR + '\nSUBJECT: ' + c.subj + '\n\n' + c.body;
       var ok = function () {
-        copyTx.textContent = '[Transmission Copied]';
+        copyTx.textContent = 'Transmission Copied';
         if (statusEl) statusEl.textContent = 'Transmission copied — paste it into any mail client.';
-        setTimeout(function () { copyTx.textContent = '[Copy Transmission]'; }, 2200);
+        setTimeout(function () { copyTx.textContent = 'Copy Transmission'; }, 2200);
       };
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2286,6 +2371,17 @@
   ACI.emit = emit;
   ACI.rm = function () { return RM; };
   ACI.addTask = addTask;
+  /* The house flight, for src/fx/show.js: carry the page to an element, middle
+     of the screen where it fits, with the dial following its channel. */
+  ACI.travel = function (el) {
+    var sec = el.closest('[data-ch]') || el, room = document.documentElement.clientHeight, was = el.style.scrollMarginTop;
+    el.style.scrollMarginTop = Math.max(sec === el ? 0 : 76, (room - el.offsetHeight) / 2) + 'px';
+    var ms = glideTo(el, function (arrived) { if (arrived) hereEl = sec; light(hereEl || sec); });
+    el.style.scrollMarginTop = was; /* read once, at take-off */
+    light(sec);
+    return ms;
+  };
+  ACI.halt = function () { if (glide) glide.stop(false); };
   ACI.burst = burst;
   ACI.log = function (m) { if (window.__aciLog) window.__aciLog(m); };
   ACI.store = store;
@@ -2293,13 +2389,23 @@
   ACI.radio = {
     on: function () { return AE.on; },
     set: function (v) { audioWanted = v; setAudio(v); },
+    /* on, with the first beat landing at `when` on the shared audio clock
+       (the cold open hands over to the first record this way) */
+    cue: function (when) { if (AE.on) return; radioCueT = when; audioWanted = true; setAudio(true, true); },
     tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
     index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
     /* immediate cut to record i; safe while off (cues it for next play) */
     tune: function (i) {
       i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
       if (!radioTimer) { trackIdx = i; emit('track'); return; }
-      pendingTrack = i; radioStep = 0;
+      pendingTrack = i; radioStep = 0; rotate();
+    },
+    /* ms from now to the grid line (every `steps` sixteenths) nearest `ms`:
+       whatever is timed with it cuts on the beat of the record that is on */
+    beatIn: function (ms, steps) {
+      if (!radioTimer || !audioCtx || audioCtx.state !== 'running') return ms;
+      var g = SPB * steps, at = radioNextT - (radioStep % steps) * SPB, want = audioCtx.currentTime + ms / 1000;
+      return Math.max(0, (at + Math.round((want - at) / g) * g - audioCtx.currentTime) * 1000);
     },
     intercept: function () { return window.__aciIntercept(); }
   };

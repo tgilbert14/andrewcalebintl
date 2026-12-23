@@ -1,15 +1,20 @@
 <a class="skip-link" href="#main">Skip to content</a>
 
 <!-- BOOT OVERLAY -->
-<button class="boot" id="boot" aria-label="Intro playing. Press to skip.">
-  <span class="play" aria-hidden="true">Play</span>
-  <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
-  <span class="sub">SP &middot; Stereo Hi-Fi</span>
-  <span class="sub" id="bootStatus">Tracking...</span>
-  <span class="track" aria-hidden="true"></span>
-  <span class="hint">Hint: operators who know the code get the car.</span>
-  <span class="skip">Press any key / tap to skip</span>
-</button>
+<div class="boot" id="boot" role="region" aria-label="Intro">
+  <!-- The whole stage is the Play key: any press on it is the gesture that
+       lets the browser make a sound. Skip sits on top as its own control. -->
+  <button type="button" class="bt-stage" id="bootPlay" aria-label="Press play. Rolls the intro, sound on.">
+    <span class="play" aria-hidden="true">Play</span>
+    <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
+    <span class="sub">SP &middot; Stereo Hi-Fi</span>
+    <span class="bt-press" aria-hidden="true"><i></i>Press Play</span>
+    <span class="sub" id="bootStatus">Tracking...</span>
+    <span class="track" aria-hidden="true"></span>
+    <span class="bt-foot"><span class="bt-note" id="bootNote"></span><span class="hint">Hint: operators who know the code get the car.</span></span>
+  </button>
+  <button type="button" class="bt-skip" id="bootSkip" aria-label="Skip the intro">Skip <b aria-hidden="true">&#9654;&#9654;</b></button>
+</div>
 <script>
 /* Same-session repeat visits skip the boot curtain immediately, before the
    ~380KB document (map data included) finishes parsing. style.display, not
@@ -32,8 +37,6 @@ document.documentElement.classList.add('js');
 <div class="fx-moon" aria-hidden="true"></div>
 <div class="fx-scanlines" aria-hidden="true"></div>
 <div class="fx-vignette" aria-hidden="true"></div>
-<div class="fx-flicker" aria-hidden="true"></div>
-<div class="fx-trackband" id="trackband" aria-hidden="true"></div>
 <canvas class="fx-static" id="staticfx" width="160" height="90" aria-hidden="true"></canvas>
 <div class="fx-chlabel" id="chlabel" aria-hidden="true">
   <span class="num">CH 01</span>
@@ -45,7 +48,7 @@ document.documentElement.classList.add('js');
      toggles, and aria-hidden on an ancestor cannot be re-exposed by a
      descendant. Decorative readouts opt out individually instead. -->
 <div class="hud">
-  <div class="tl osd" aria-hidden="true"><span class="playglyph"></span>PLAY&nbsp;&nbsp;<span id="hudCh">CH 01</span><span class="tapegauge">
+  <div class="tl osd" aria-hidden="true"><span class="playglyph"></span><span id="hudCh">CH 01</span><span class="tapegauge">
     <svg viewBox="0 0 66 24" xmlns="http://www.w3.org/2000/svg">
       <rect x="1" y="1" width="64" height="22" rx="4" fill="rgba(11,0,26,.7)" stroke="rgba(255,204,0,.35)"/>
       <g class="tg-reel tg-supply" transform="translate(16 12)">
@@ -58,18 +61,15 @@ document.documentElement.classList.add('js');
       </g>
       <rect x="24" y="10" width="18" height="4" fill="rgba(255,204,0,.3)"/>
     </svg>
-    <span class="tg-rem"></span>
   </span></div>
-  <div class="tr osd" aria-hidden="true"><span class="sp">SP &middot; </span><span id="hudCounter">0:00:00</span></div>
-  <div class="bl osd" id="hudClock" aria-hidden="true">--:--:--</div>
+  <!-- Three taps on the REC lamp are the keyboard-free cheat code -->
+  <div class="tr osd" aria-hidden="true"><span id="recWrap"><span class="recdot"></span>REC</span></div>
+  <div class="bl osd np" id="npTicker" hidden><span class="np-inner" id="npText"></span></div>
   <div class="br osd">
-    <span class="np" id="npTicker" hidden><span class="np-inner" id="npText"></span></span>
     <button class="audio-btn" id="fxBtn" aria-pressed="false" aria-label="Toggle visual effects">FX [On]</button>
     <button class="audio-btn" id="audioBtn" aria-pressed="false" aria-label="Toggle radio: ACI Skywave 99.9 FM">FM 99.9 [Tune]</button>
-    <button class="audio-btn" id="remoteBtn" popovertarget="remote" aria-label="Open remote control">RC [&#9636;]</button>
-    <span id="recWrap" aria-hidden="true"><span class="recdot"></span>REC</span>
+    <button class="audio-btn" id="remoteBtn" popovertarget="remote" aria-label="Open remote control">Remote</button>
   </div>
-  <div class="autotrack osd" id="autotrack" aria-hidden="true">Auto Tracking</div>
 </div>
 
 <!-- THE REMOTE — top-layer VCR remote (Popover API). The declarative
@@ -82,8 +82,8 @@ document.documentElement.classList.add('js');
     <a class="rc-key" href="#top" data-ch="CH 01" data-name="SIGNAL"><b>1</b><i>Signal</i></a>
     <a class="rc-key" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER"><b>2</b><i>Fleet</i></a>
     <a class="rc-key" href="#ethos" data-ch="CH 03" data-name="THE ETHOS"><b>3</b><i>Ethos</i></a>
-    <a class="rc-key" href="#channels" data-ch="CH 04" data-name="CHANNELS"><b>4</b><i>Chans</i></a>
-    <a class="rc-key" href="#operator" data-ch="CH 05" data-name="THE OPERATOR"><b>5</b><i>Oprtr</i></a>
+    <a class="rc-key" href="#channels" data-ch="CH 04" data-name="CHANNELS"><b>4</b><i>Channels</i></a>
+    <a class="rc-key" href="#operator" data-ch="CH 05" data-name="THE OPERATOR"><b>5</b><i>Operator</i></a>
     <a class="rc-key" href="#contact" data-ch="CH 06" data-name="TRANSMISSION"><b>6</b><i>Contact</i></a>
     <a class="rc-key" href="#text" data-ch="CH 07" data-name="ACI TEXT"><b>7</b><i>Text</i></a>
     <a class="rc-key" href="#deck" data-ch="CH 08" data-name="SKYWAVE DECK"><b>8</b><i>Radio</i></a>
@@ -92,10 +92,11 @@ document.documentElement.classList.add('js');
   <div class="rc-row">
     <button type="button" class="rc-key rc-js" id="rcRew" aria-label="Rewind to top"><b>&#9664;&#9664;</b><i>Rew</i></button>
     <a class="rc-key" href="drive/" aria-label="Eject: flip to Side B"><b>&#9167;</b><i>Side B</i></a>
-    <button type="button" class="rc-key rc-js" id="rcFx" aria-pressed="true" aria-label="Toggle visual effects"><b>FX</b><i>Effects</i></button>
+    <button type="button" class="rc-key rc-js" id="rcFx" aria-pressed="true" aria-label="Toggle visual effects"><b>FX</b><i>Motion</i></button>
     <button type="button" class="rc-key rc-js" id="rcFm" aria-pressed="false" aria-label="Toggle radio"><b>FM</b><i>99.9</i></button>
     <button type="button" class="rc-key rc-js" id="rcShare" aria-label="Share current channel"><b>&#8599;</b><i>Share</i></button>
   </div>
+  <button type="button" class="rc-key rc-show sw-go" aria-label="Play the whole tape: a hands-free tour of both sides, with sound. Key P."><b>&#9654; Play the Whole Tape</b><i>Hands free &middot; or press P</i></button>
   <div class="rc-codes">
     <span class="rc-codes-t">Codes</span>
     <span>&#8593;&#8593;&#8595;&#8595;&#8592;&#8594;&#8592;&#8594;BA &mdash; the car</span>
@@ -161,25 +162,26 @@ document.documentElement.classList.add('js');
   <div class="hero-content">
     <p class="hero-eyebrow">An International Prospecting Company</p>
     <h1 class="hero-h1">
-      <span class="glitch chrome-text" data-text="ANDREW CALEB">ANDREW CALEB</span>
+      <span class="chrome-text">ANDREW CALEB</span>
     </h1>
     <p class="hero-script">International</p>
     <p class="hero-tagline">Go Anywhere, Meet Anyone</p>
     <p class="hero-sub">Markets, partners, properties, people: we find what you're looking for before the rest of the world knows it's available.</p>
     <div class="hero-ctas">
       <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
-      <a class="btn btn-ghost" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER">Track the Fleet</a>
-      <a class="btn btn-flip" href="drive/">&#9654; Side B: The Long Way West</a>
+      <!-- SHOWTIME (src/fx/show.js). Hidden without script and with FX off;
+           the fleet link stands in for it there. -->
+      <button type="button" class="btn btn-show sw-go"><span class="sw-tri" aria-hidden="true"></span>Play the Whole Tape</button>
+      <a class="btn btn-ghost sw-else" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER">Track the Fleet</a>
     </div>
+    <p class="hero-side"><a href="drive/">Side B: The Long Way West <span aria-hidden="true">&#9654;</span></a></p>
   </div>
-  <div class="hero-cue" aria-hidden="true">&#9660; Cont. Play</div>
 </header>
 
 <!-- ============ CH 02 : OPERATIONS FLEET TRACKER ============ -->
 <section class="channel" id="fleet" data-ch="CH 02" data-name="FLEET TRACKER" data-accent="#00f2ff">
   <span class="ch-tab">CH 02 &middot; Fleet Tracker</span>
   <h2 class="section-title">Operations Fleet Tracker</h2>
-  <p class="fleet-script">every asset, every ocean, live</p>
   <p class="section-kicker">Seven stations. Three oceans. One signal. The Andrew Caleb network never sleeps, and neither does this feed.</p>
   <div class="fleet-wrap">
     <div class="fleet-frame" id="fleetFrame">
@@ -228,16 +230,17 @@ document.documentElement.classList.add('js');
       <span class="tick bl2" aria-hidden="true"></span><span class="tick br2" aria-hidden="true"></span>
       <div class="fleet-osd tl">Live Feed // Sat-Link 07</div>
       <div class="fleet-osd tr" id="fleetCoords">LAT --.- | LON --.-</div>
-      <div class="fleet-osd bl" id="fleetRegion">TRK CH-02 :: Fleet</div>
-      <div class="fleet-osd br" id="fleetUtc">UTC --:--:--</div>
+      <div class="fleet-osd bl" id="fleetRegion"></div>
       <div id="fleetTip" hidden></div>
     </div>
   </div>
   <p class="fleet-pan" aria-hidden="true">&#9666; drag map to pan &#9656;</p>
   <noscript><p class="section-kicker">The live fleet feed requires JavaScript; the rest of the site works without it.</p></noscript>
-  <div class="fleet-log" id="fleetLog" aria-label="Transmission log"></div>
-  <div class="fleet-actions">
-    <a class="btn btn-deploy" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Deploy Assets</a>
+  <div class="fleet-foot">
+    <div class="fleet-log" id="fleetLog" aria-label="Transmission log"></div>
+    <div class="fleet-actions">
+      <a class="btn btn-deploy" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Deploy Assets</a>
+    </div>
   </div>
 </section>
 
@@ -268,7 +271,6 @@ document.documentElement.classList.add('js');
       <p>We move quietly, we speak plainly, and we bring back only what matters.</p>
     </div>
   </div>
-  <p class="ethos-pull">The edge is where we work.</p>
 </section>
 
 <!-- ============ CH 04 : CHANNELS ============ -->
@@ -281,27 +283,27 @@ document.documentElement.classList.add('js');
   <div class="monitors">
     <article class="monitor featured" style="--acc:#ffcc00">
       <div class="mon-head"><span class="ch">FQ 01</span><span class="badge badge-live">Now Playing</span></div>
-      <h3 class="mon-title" data-scramble>Prospecting International</h3>
+      <h3 class="mon-title">Prospecting International</h3>
       <p class="mon-desc">First contact, ground truth, and open doors in markets most people only read about. We go. We look. We come back with names.</p>
     </article>
     <article class="monitor" style="--acc:#ff00ff; --acc-text:#ff7bff">
       <div class="mon-head"><span class="ch">FQ 02</span><span class="badge badge-dev">In Development</span></div>
-      <h3 class="mon-title" data-scramble>The Exchange</h3>
+      <h3 class="mon-title">The Exchange</h3>
       <p class="mon-desc">Every deal needs a middle. We are building one.</p>
     </article>
     <article class="monitor" style="--acc:#00f2ff">
       <div class="mon-head"><span class="ch">FQ 03</span><span class="badge badge-soon">Coming Soon</span></div>
-      <h3 class="mon-title" data-scramble>Far Horizons</h3>
+      <h3 class="mon-title">Far Horizons</h3>
       <p class="mon-desc">Some ventures are still below the horizon. This one is closest.</p>
     </article>
     <article class="monitor" style="--acc:#ff6a00">
       <div class="mon-head"><span class="ch">FQ 04</span><span class="badge badge-standby">Standby</span></div>
-      <h3 class="mon-title" data-scramble>Atlas Division</h3>
+      <h3 class="mon-title">Atlas Division</h3>
       <p class="mon-desc">Mapping opportunity in places the index funds can't pronounce.</p>
     </article>
     <article class="monitor" style="--acc:#b026ff; --acc-text:#c979ff">
       <div class="mon-head"><span class="ch">FQ 05</span><span class="badge badge-standby">Standby</span></div>
-      <h3 class="mon-title" data-scramble>Project Meridian</h3>
+      <h3 class="mon-title">Project Meridian</h3>
       <p class="mon-desc">Details sealed until the tape is ready.</p>
     </article>
     <article class="monitor nosignal" style="--acc:rgba(233,237,245,.5)">
@@ -362,7 +364,7 @@ document.documentElement.classList.add('js');
       <div class="inner">
         <h3>Send Transmission</h3>
         <div class="lines">
-          <p>Tell us where you want to go, or who you need to meet, and we will take it from there.</p>
+          <p>Tell us where you want to go, or who you need to meet, and we will take it from there. All transmissions answered. No exceptions.</p>
           <a class="email" href="mailto:contactandrewcalebintl@gmail.com">contactandrewcalebintl@gmail.com</a><button class="copy-email" id="copyEmail" type="button" aria-label="Copy email address">[Copy]</button>
         </div>
         <!-- The Traffic Desk: JS-only enhancement over the always-working
@@ -414,19 +416,16 @@ document.documentElement.classList.add('js');
           <p class="desk-status" id="deskStatus" aria-live="polite" role="status">Blank tape. Route your traffic and record.</p>
           <div class="actions">
             <a class="btn-rec" id="btnRec" href="mailto:contactandrewcalebintl@gmail.com"><span class="dot" aria-hidden="true"></span>Press Rec</a>
-            <button type="button" class="btn-key" id="copyTx">[Copy Transmission]</button>
+            <button type="button" class="btn-key" id="copyTx">Copy Transmission</button>
             <button type="button" class="btn-key" id="ejectCard" aria-label="Eject contact card: download vCard">&#9167; Eject Contact Card</button>
-            <div class="barcode" aria-hidden="true"></div>
           </div>
         </form>
         <div class="actions nojs-actions">
           <a class="btn-rec" href="mailto:contactandrewcalebintl@gmail.com"><span class="dot" aria-hidden="true"></span>Press Rec</a>
-          <div class="barcode" aria-hidden="true"></div>
         </div>
       </div>
     </div>
   </div>
-  <p class="tape-micro">All transmissions answered. No exceptions.</p>
 </section>
 
 <!-- ============ CH 07 : ACI TEXT (teletext service) ============ -->
@@ -595,7 +594,6 @@ document.documentElement.classList.add('js');
         <button type="button" class="fk-y" data-go="500">Today</button>
         <button type="button" class="fk-b" data-go="600">Contact</button>
       </div>
-      <p class="tt-hint osd" aria-hidden="true">Key a page number &middot; 100&ndash;600</p>
     </div>
   </div>
 </section>
@@ -607,13 +605,11 @@ document.documentElement.classList.add('js');
 
 <!-- ============ FOOTER ============ -->
 <footer class="footer">
-  <p class="cheat">Cheat Code // <b>&#8593; &#8593; &#8595; &#8595; &#8592; &#8594; &#8592; &#8594; B A</b> // Type it anywhere. You did not hear it from us.</p>
-  <p class="cheat-sub">No keyboard? Tap the REC dot three times. Same result. Same deniability.</p>
-  <a class="rewind flip" href="drive/">&#9654; Flip Tape &middot; Side B: The Long Way West</a>
+  <p class="cheat">Cheat Code // <b>&#8593; &#8593; &#8595; &#8595; &#8592; &#8594; &#8592; &#8594; B A</b> // No keyboard? Tap REC three times. You did not hear it from us.</p>
+  <a class="rewind flip" href="drive/">&#9654; Flip Tape &middot; Side B</a>
   <button class="rewind" id="rewBtn">&#9664;&#9664; Rew &middot; Back to Top</button>
-  <p>&copy; 2026 Andrew Caleb International. All rights reserved.</p>
   <p class="signoff">Be Kind, Rewind.</p>
-  <p class="legal">Andrew Caleb International operates worldwide. Some ventures not available in all regions.</p>
+  <p class="legal">&copy; 2026 Andrew Caleb International. All rights reserved. Operates worldwide. Some ventures not available in all regions.</p>
 </footer>
 </div>
 

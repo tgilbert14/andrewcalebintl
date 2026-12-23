@@ -215,6 +215,11 @@ html.rm .car-underglow { animation: none; opacity: .5; }
 .hud, .rail { transition: opacity .35s ease, visibility .35s ease; }
 html.at-end .hud, html.at-end .rail { opacity: 0; visibility: hidden; }
 .hud > div { position: fixed; }
+/* the same shade the dash stands in: the readouts cross neon, bulbs and a sun */
+.hud::before {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 92px;
+  background: linear-gradient(180deg, rgba(10,6,20,.78), rgba(10,6,20,.5) 55%, transparent);
+}
 .hud .tl { top: 14px; left: 18px; }
 .hud .tr { top: 14px; right: 18px; text-align: right; line-height: 1.15; }
 .hud .tc {
@@ -223,7 +228,7 @@ html.at-end .hud, html.at-end .rail { opacity: 0; visibility: hidden; }
 }
 .hud .route-name {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: .78em; letter-spacing: .16em; color: rgba(255,204,0,.78);
+  font-size: .78em; letter-spacing: .16em; color: var(--osd-amber);
 }
 .hud .route-progress {
   position: relative; display: block; height: 2px; margin-top: 4px;
@@ -365,7 +370,7 @@ html.rm .dash .np .np-inner { animation: none; padding-left: 0; display: inline;
 html.js .scene {
   position: fixed;
   left: clamp(24px, 7vw, 110px); right: auto;
-  top: 50%; transform: translateY(-50%) translateY(var(--drift, 0vh));
+  top: 50%; transform: translateY(-50%) translate(var(--dx, 0px), var(--dy, 0px));
   width: min(520px, 82vw);
   max-width: none;
   margin: 0; padding: 0;
@@ -385,7 +390,7 @@ html.js .scene.scene-right .tags { justify-content: flex-end; }
 /* The finale card centers: the road ahead is the subject */
 html.js .scene.center {
   left: 50%; right: auto;
-  transform: translate(-50%, -62%) translateY(var(--drift, 0vh));
+  transform: translate(-50%, -62%) translate(var(--dx, 0px), var(--dy, 0px));
   text-align: center;
 }
 /* Finale sits on the swelling sun (#ffd91f core): the headline needs its
@@ -729,18 +734,18 @@ html.rm .fx-osdflash.on { animation: none; }
   html.js .scene {
     left: 50%; right: auto;
     top: auto; bottom: calc(104px + env(safe-area-inset-bottom));
-    transform: translateX(-50%) translateY(var(--drift, 0vh));
+    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
     width: min(520px, calc(100vw - 36px));
   }
   html.js .scene, html.js .scene.center, html.js .scene.scene-right {
     left: 50%; right: auto; text-align: center;
-    transform: translateX(-50%) translateY(var(--drift, 0vh));
+    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
   }
   html.js .scene .tags, html.js .scene .ctas { justify-content: center; }
   html.js .scene.scene-right p { margin-left: auto; margin-right: auto; }
   html.js .scene.scene-right .tags, .scene-right .route-meta, .route-meta { justify-content: center; }
   html.js .route-meta, html.js .scene-right .route-meta { margin-left: auto; margin-right: auto; }
-  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(var(--drift, 0vh)); }
+  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px)); }
   .scene::before, html.js .scene.scene-right::before { right: auto; left: 50%; transform: translate(-50%, -54%); }
   .scene .h1 { font-size: clamp(2rem, 10.5vw, 3rem); }
   .scene h2, .scene .scene-title { font-size: clamp(1.35rem, 7vw, 2rem); }
@@ -766,6 +771,33 @@ html.rm .fx-osdflash.on { animation: none; }
   .dash .speed { min-width: 0; }
 }
 
+/* Short windows (a laptop with a dock, half a screen): the title card is the
+   one block taller than the room between the HUD and the dash, so its parts
+   shrink with the height instead of climbing into the counter. */
+@media (min-width: 701px) and (max-height: 760px) {
+  html.js .scene-intro { top: calc(50% + 6px); }
+  .scene-intro .route-meta { margin-bottom: 4px; }
+  .scene .eyebrow { margin-bottom: 1.2vh; font-size: clamp(13px, 2.4vh, 17px); letter-spacing: .22em; white-space: nowrap; }
+  .scene .h1 { font-size: clamp(1.9rem, min(8vw, 10.5vh), 5.4rem); }
+  .scene .script { font-size: clamp(1.6rem, min(5.3vw, 7.4vh), 3.8rem); }
+  .brief-card { margin-top: 1.4vh; padding: 1.3vh 16px 1.1vh; }
+  .btn-play { margin-top: 2.2vh; padding: max(6px, 1.5vh) 22px max(4px, 1.1vh); font-size: 18px; }
+  .scene .cue { margin-top: 1.3vh; font-size: 15px; }
+}
+@media (min-width: 701px) and (max-height: 520px) {
+  html.js .scene .route-meta, .scene .cue, .brief-card small { display: none; }
+  .brief-card { margin-top: 12px; }
+  .scene .trk-tab { margin-bottom: 8px; font-size: 15px; }
+  .signal-card { margin-top: 8px; padding: 6px 14px; }
+  .wave { display: none; }
+  .scene h2, .scene .scene-title { font-size: clamp(1.3rem, 6vh, 2rem); }
+  .scene p { font-size: .9rem; }
+}
+/* right-hand copy keeps clear of the lit label on the rail */
+@media (min-width: 701px) and (max-width: 1240px) {
+  html.js .scene.scene-right { right: 232px; width: min(460px, 60vw); }
+}
+
 /* Reduced motion: the drive survives as a slideshow.
    Dual-path law from Side A: these rules mirror the html.rm gates so the
    OS setting works even before/without JS. */
@@ -784,25 +816,4 @@ html.rm .fx-osdflash.on { animation: none; }
   .wave i { animation: none; }
   .fx-osdflash.on { animation: none; }
 }
-
-/* EJECT SEQUENCE — cross-document View Transitions (mirror of Side A's
-   block; both documents must opt in for the tape flip to run). */
-@view-transition { navigation: auto; }
-::view-transition-old(root) {
-  animation: vt-eject .3s cubic-bezier(.4, 0, .8, .6) both;
-}
-::view-transition-new(root) {
-  animation: vt-insert .38s cubic-bezier(.16, .84, .44, 1) both;
-}
-@keyframes vt-eject {
-  to { transform: translateY(9%) scale(.965); opacity: 0; }
-}
-@keyframes vt-insert {
-  from { transform: translateY(-7%) scale(.975); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
-}
-html.rm::view-transition-old(root),
-html.rm::view-transition-new(root) { animation: none; }
 </style>

@@ -63,6 +63,30 @@
 .ar-mq-l { left: 24px; } .ar-mq-r { right: 24px; text-align: right; }
 @media (max-width: 860px) { .ar-mq-l, .ar-mq-r { display: none; } }
 
+/* Two rails of bulbs, every third one lit, chasing. The dark row is painted
+   once; only the lit row moves, one bulb at a time, so it costs three small
+   paints a second and never adds up to a flash. */
+.ar-marquee { --bulb: 22px; }
+.ar-marquee::before, .ar-marquee::after {
+  content: ''; position: absolute; left: 14px; right: 14px; top: 3px; bottom: 3px; z-index: 2; pointer-events: none;
+  background-image: radial-gradient(circle, #b45a78 0 2.4px, #3b0a4a 3px 3.8px, transparent 4.2px);
+  background-size: var(--bulb) 12px; background-repeat: repeat-x, repeat-x;
+  background-image: radial-gradient(circle, #a85070 0 2.4px, #3b0a4a 3px 3.8px, transparent 4.2px), radial-gradient(circle, #a85070 0 2.4px, #3b0a4a 3px 3.8px, transparent 4.2px);
+  background-position: 0 0, 0 100%;
+}
+.ar-marquee::after {
+  background-image: radial-gradient(circle, #fffbe0 0 2.4px, #ffcc00 3.2px, rgba(255,190,60,.45) 4.4px, transparent 9px), radial-gradient(circle, #fffbe0 0 2.4px, #ffcc00 3.2px, rgba(255,190,60,.45) 4.4px, transparent 9px);
+  background-size: calc(var(--bulb) * 3) 12px;
+  background-position: calc(var(--bulb) * -1) 0, calc(var(--bulb) * -1) 100%;
+  animation: ar-chase 1.05s steps(3) infinite;
+}
+@keyframes ar-chase { to { background-position: calc(var(--bulb) * 2) 0, calc(var(--bulb) * -4) 100%; } }
+.ar-play .ar-marquee::after { animation-duration: .7s; }
+html.rm .ar-marquee::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ar-marquee::after { animation: none; } }
+/* demo play: nobody is holding the controls, so the labels go */
+.ar-demo .ar-keys, .ar-demo .ar-boostbtn { opacity: 0; visibility: hidden; }
+
 /* ---------- Bezel + tube ---------- */
 .ar-bezel {
   padding: clamp(8px, 1.8vw, 22px) clamp(6px, 2.2vw, 28px) clamp(10px, 2vw, 24px);
@@ -283,7 +307,7 @@
 html.ar-room .tapenav, html.ar-room .hud { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
 /* The body scanlines and grain sit over the game otherwise, doubling the
    ones already in its own grade */
-html.ar-room .fx-scanlines, html.ar-room .fx-flicker { opacity: 0; animation: none; }
+html.ar-room .fx-scanlines { opacity: 0; animation: none; }
 
 /* Real fullscreen, and the stand-in for iPhones, which only grant the API to video */
 .ar-stage:fullscreen { height: 100%; border-radius: 0; }

@@ -20,10 +20,10 @@ stills. Headless captures of the 3D world need `&gl=1`.
 ## How it works
 
 - **Scroll is the accelerator.** An empty spacer `#track` provides the scroll
-  length: six scene bands with per-scene weights (`WEIGHTS`) and mid-scene dwell
-  (`lingerEase`, the scroll-world remap: `f(x) = (1-L)x + L(4(x-.5)³+.5)`).
-  Scroll maps to a journey time `T ∈ [0,6]`, lerped each frame
-  (dt-normalized `1-0.82^(dt·60)`) so flicks feel like inertia. Scroll is never
+  length. One continuous pace table (`paceY`, `tOf()` / `yOf()`) maps it to a
+  journey time `T ∈ [0,6]`: slower where there is something to read, never a
+  step at a border. A critically damped spring (`follow()`) carries `T`, so
+  flicks have weight and nothing bounces. Scroll is never
   hijacked — native scrollbar, keyboard, and anchors all work.
 - **The six tracks form one story.** The Call → The City → The Deadline → The
   Signal → Off-Map → First Light. Time, distance, route status, and the tape
@@ -35,7 +35,10 @@ stills. Headless captures of the 3D world need `&gl=1`.
   the grid floor and road are canvas perspective-divide math — deliberately NOT
   the CSS `rotateX` + background-position approach (see the hero-grid GPU
   landmine note in `src/01-style-a.html`).
-- **The camera swap** (side view → rear view) happens under a scroll-driven
+- **The camera** in the 3D world is one smoothed path (a desktop and a phone
+  one) arcing round the car; sky, fog and mood ride the same smoothing. Places
+  hand over through haze and the tunnel, never by a cut.
+- **The camera swap** in the 2D fallback (side view → rear view) happens under a scroll-driven
   static-drift tent centered at `T≈4.8` — the same slow analog handoff grammar
   as the Operator's feed on Side A. The rear car is the same wedge from behind:
   stacked bands, louvred red tail bar, one high mirror, `ACI-86` plate. It
@@ -47,7 +50,7 @@ stills. Headless captures of the 3D world need `&gl=1`.
   a normal page over a static sunset (`html:not(.js)` hides the machinery).
 - **The score builds with the drive.** One data-driven record (`DRIVE`, same
   format as Side A's `TRACK_DEFS`, same look-ahead scheduler) whose layers are
-  gated by scene: pad+arp at ignition → drums/bass in the city → gated-reverb
+  walked in and out over a bar as the road asks for them, phrases on bar lines: pad+arp at ignition → drums/bass in the city → gated-reverb
   snare on the expressway → melody on the coast → full lead on the grid → a
   +2-semitone lift for TRK 06 (applied at loop boundaries). Past `T≈5.82` the
   tape runs out: a final major chord falls off pitch, hiss swells, and a
@@ -79,6 +82,7 @@ stills. Headless captures of the 3D world need `&gl=1`.
 - `&audio=1` — tune in without a gesture; only obeys where autoplay policy
   allows (add `--autoplay-policy=no-user-gesture-required` in headless). Pair
   with `--enable-logging=stderr` to smoke-test the scheduler for exceptions.
+- `window.__ndSeek(T, metres)` — pin the tape and roll the car, for filmstrips.
 - `window.__ndState()` — engine state dump (ctx state, T, scene, lift, runout).
 - Konami code (or triple-tap the speedo) — TURBO.
 
@@ -97,3 +101,7 @@ trap), and pressing Play also starts the radio (real activation; a
 prior explicit FM-off wins). Any real input — wheel, touch, scroll
 keys, Escape, grabbing the scrollbar — disengages instantly; dash
 chips and the Play keys themselves don't count. Tab-hide disengages.
+
+## Set pieces
+
+`src/drive/fx/acts.js` holds the cast (jet, The Caller, rival, helicopter, whale, folding valley, constellation) and registers with `world3d.js`; the road is written to run without it. Everything is a function of T, distance and time. `ACI.B3D.cue`, `.clock` and `.nitro` are its inputs. The low quality tier drops set-piece reflections, sun rays, petals, flare and spray first. The top readouts clear at T 5.7 so the whiteout stays clean.

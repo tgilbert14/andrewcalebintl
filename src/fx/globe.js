@@ -359,7 +359,7 @@
     return e;
   }
   var regionEl = document.getElementById('fleetRegion'), coordsEl = document.getElementById('fleetCoords'), tip = document.getElementById('fleetTip');
-  var REGION0 = 'TRK CH-02 :: Fleet';
+  var REGION0 = '';
   var bar = mk('div', 'gb-switch'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Fleet tracker view');
   var bGlobe = mk('button', '', bar, 'Globe'), bFlat = mk('button', '', bar, 'Flat map');
   bGlobe.type = bFlat.type = 'button';
@@ -651,7 +651,7 @@
   /* Open ocean has no time zone office: use the sun */
   function solar(lon, secs) { return new Date(Date.now() + lon * 240e3).toISOString().slice(11, secs ? 19 : 16); }
   function openCard(title, status, clock, note, rows) {
-    cT.textContent = title; cS.textContent = status;
+    cT.textContent = title; cS.textContent = status; card.classList.remove('hit');
     cC.textContent = ''; var tn = document.createTextNode(''); cC.appendChild(tn); mk('small', '', cC, note);
     cardFn = function () { tn.data = clock(); }; cardFn();
     cD.textContent = '';
@@ -711,12 +711,13 @@
   }
   function land() {
     var f = flight; f.done = true; f.k = 1; f.at = performance.now();
-    cS.textContent = 'Contact established';
+    cS.textContent = 'Contact established'; card.classList.add('hit');
     ACI.log('CONTACT ESTABLISHED, ' + f.where.toUpperCase());
     sr.textContent = 'Contact established: ' + f.where + ', out of ' + f.hub.key + '.';
     prosLab.on = 1;
     pins.push(f.B); if (pins.length > 6) pins.shift();
-    ripple(f.B); idleAt = performance.now();
+    ripple(f.B); setTimeout(function () { if (flight === f && !rm()) ripple(f.B); }, 260); /* the shock, and its echo */
+    idleAt = performance.now();
     var s = standoff(f.B); flyTo(s[0], s[1], coarseLayout ? 1.2 : 1.5, 1500);
     blip(880, 1320, 0.22);
   }
@@ -731,6 +732,14 @@
       o.connect(g); g.connect(a.bus); o.start(t); o.stop(t + s + 0.15);
     } catch (e) {}
   }
+
+  /* for src/fx/show.js */
+  ACI.globe = {
+    ready: function () { return on && ok; },
+    fly: function (lon, lat) { launch(dir(lon, lat)); },
+    hub: function (key) { HUBS.forEach(function (h, i) { if (h.key === key) selectHub(i, true); }); },
+    close: function () { if (!card.hidden) closeCard(); }
+  };
 
   /* ---------- pointer + keys ---------- */
   var ptrs = {}, nPtr = 0, drag = null, pinch = 0;
@@ -1080,8 +1089,18 @@
       var j = jobs.shift();
       if (j) idle(function () { try { j(); } catch (e) {} next(); });
       else GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SPLIT_FS], [GL.QUAD_VS, BLUR_FS], [GL.QUAD_VS, PLANET], [RIB_VS, RIB_FS], [DIAL_VS, DIAL_FS], [BEAM_VS, BEAM_FS],
-        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(mount); });
+        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(function () { steady(mount); }); });
     })();
+  }
+  /* The globe stands taller than the map. Somebody already reading further down
+     (a #channel link, a restored page) must not have the page slide under them,
+     and the browser's own scroll anchoring does not catch this one. */
+  function steady(fn) {
+    var next = document.getElementById('ethos'), was = next ? next.getBoundingClientRect().top : 1e9;
+    fn();
+    if (was > innerHeight * 0.5) return;
+    var d = next.getBoundingClientRect().top - was;
+    if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: 'instant' });
   }
   function idle(fn) { if (window.requestIdleCallback) requestIdleCallback(function () { fn(); }, { timeout: 400 }); else setTimeout(fn, 60); }
   function afterCurtain(fn) {

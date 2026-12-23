@@ -1,0 +1,14 @@
+/* ============================================================
+   THE TITLE — the hero's name, cast in chrome (src/fx/title.js)
+   The h1 keeps its text, its box and its place in the outline; only its paint
+   steps aside, and only once a finished frame is standing in the same spot.
+   ============================================================ */
+.tl-canvas { position: absolute; display: none; pointer-events: none; max-width: none; }
+html.gl-title .tl-canvas { display: block; }
+html.gl-title .hero-h1 > span { background-image: none; -webkit-text-fill-color: transparent; color: transparent; filter: none; }
+/* the script crosses the foot of the letters: neon in front of metal */
+html.gl-title .hero-script { position: relative; }
+@media (forced-colors: active), print {
+  html.gl-title .tl-canvas { display: none; }
+  html.gl-title .hero-h1 > span { -webkit-text-fill-color: currentColor; color: CanvasText; }
+}

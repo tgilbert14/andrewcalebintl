@@ -1,0 +1,75 @@
+/* THE FLIP: the cassette that carries you between Side A and Side B.
+   Lives in <head> on both pages, because the arriving page has to paint the
+   tape on its very first frame, before its own stylesheet has been parsed.
+   Everything is in em, and 1em is a tenth of the cassette, so both documents
+   draw the same tape in the same place without measuring anything. */
+.fl {
+  --cw: min(85vw, 820px, 104vh);
+  --cw: min(85vw, 820px, 104svh);
+  --cy: 50vh; --cy: 50svh; /* the small viewport: a sliding URL bar must not move the tape */
+  position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
+  font-size: calc(var(--cw) / 10); line-height: 0; cursor: progress;
+  touch-action: none; -webkit-user-select: none; user-select: none; contain: strict;
+}
+.fl *, .fl *::before { position: absolute; margin: 0; padding: 0; box-sizing: border-box; }
+.fl svg { inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.fl svg * { position: static; }
+.fl-zoom { left: 0; top: 0; width: 100vw; height: 100%; transform-origin: 50vw var(--cy); }
+.fl-c { left: 50vw; top: var(--cy); width: 0; height: 0; } /* everything hangs off the centre of the tape */
+
+/* the deck. Its hole is the cassette window, so the live page shows through */
+.fl-plate {
+  inset: 0; bottom: -20vh;
+  background:
+    radial-gradient(9em 6.4em at 50vw var(--cy), rgba(176,38,255,.42), rgba(106,0,168,.16) 58%, transparent 100%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #07001c 0%, #180636 38%, #3d0d5c 68%, #0a0120 100%);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    calc(50vw - 2.62em) calc(var(--cy) - 1.36em), calc(50vw + 2.62em) calc(var(--cy) - 1.36em),
+    calc(50vw + 2.62em) calc(var(--cy) + 1.36em), calc(50vw - 2.62em) calc(var(--cy) + 1.36em),
+    calc(50vw - 2.62em) calc(var(--cy) - 1.36em));
+}
+.fl-floor { left: 0; top: calc(var(--cy) + 4.3em); width: 100vw; height: 100vh; }
+.fl-bay {
+  left: calc(50vw - 5.22em); top: calc(var(--cy) - 3.4em); width: 10.44em; height: 6.8em; border-radius: .44em;
+  background: linear-gradient(180deg, #05000f, #14042e 70%, #1d0840);
+  box-shadow: inset 0 .16em .5em #000, inset 0 0 0 .02em rgba(0,0,0,.8),
+    0 0 0 .035em rgba(255,0,255,.55), 0 0 .5em rgba(255,0,255,.35), 0 .06em 0 .05em rgba(0,242,255,.4);
+}
+.fl-well { left: -2.7em; top: -1.44em; width: 5.4em; height: 2.88em; background: #0b0220; }
+.fl-lamp { left: -5.2em; top: -3.4em; width: 10.4em; height: 6.8em; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,0,200,.5), rgba(176,38,255,.26) 55%, transparent); }
+.fl-spin { left: -2.12em; top: 0; width: .5em; height: .5em; margin: -.25em; border-radius: 50%;
+  background: radial-gradient(circle, #0b0220 24%, #8d86b8 28%, #4a3f78 62%, #1a0d38 66%); }
+.fl-spin + .fl-spin { left: 2.12em; }
+.fl-shadow { left: -5.9em; top: -3.7em; width: 11.8em; height: 8em; opacity: 0;
+  background: radial-gradient(closest-side, rgba(3,0,12,.92) 42%, rgba(3,0,12,.6) 68%, transparent); }
+
+/* the tape */
+.fl-stage { left: -5em; top: -3.18em; width: 10em; height: 6.36em; -webkit-perspective: 26em; perspective: 26em; }
+.fl-tape { inset: 0; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; }
+.fl-face { inset: 0; border-radius: .3em; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.fl-face.fl-from { transform: translateZ(.55em); }
+.fl-face.fl-to { transform: rotateX(180deg) translateZ(.55em); }
+.fl-edge { left: .22em; width: 9.56em; height: 1.1em; top: 2.63em; }
+.fl-edge.t { transform: rotateX(90deg) translateZ(3.18em); }
+.fl-edge.b { transform: rotateX(-90deg) translateZ(3.18em); }
+.fl-end { left: 4.45em; top: .2em; width: 1.1em; height: 5.96em; background: linear-gradient(90deg, #1a0838, #3d1a78 50%, #1a0838); }
+.fl-end.l { transform: rotateY(-90deg) translateZ(5em); }
+.fl-end.r { transform: rotateY(90deg) translateZ(5em); }
+
+/* the window: print and reels sit over the live picture until it is time */
+.fl-win { left: 2.36em; top: 1.8em; width: 5.28em; height: 2.76em; border-radius: .14em; overflow: hidden; }
+.fl-hub { width: .92em; height: .92em; margin: -.46em; top: 50%; left: .52em; }
+.fl-hub.r { left: 4.76em; }
+.fl-gloss { inset: 0; border-radius: .14em;
+  background: linear-gradient(112deg, rgba(255,255,255,.26) 0 13%, rgba(255,255,255,.05) 13.4% 30%, transparent 30.4% 62%, rgba(255,255,255,.07) 62.4% 69%, transparent 69.4%);
+  box-shadow: inset 0 0 0 .03em rgba(0,0,0,.75), inset 0 .08em .22em rgba(0,0,0,.75); }
+.fl-shade { inset: 0; background: #07001a; opacity: 0; }
+.fl-sheen { top: 0; bottom: 0; left: -20%; width: 46%; opacity: .5;
+  background: linear-gradient(100deg, transparent 8%, rgba(255,255,255,.04) 24%, rgba(255,255,255,.62) 48%, rgba(120,240,255,.3) 56%, transparent 84%); }
+.fl-osd { left: max(18px, 3.4vw); top: max(18px, 3.6vh); width: 170px; height: 34px; }
+.fl-osd svg { opacity: 0; filter: drop-shadow(0 0 6px rgba(255,204,0,.55)); }
+
+/* FX off / reduced motion: no tape, no camera. A short dissolve through ink. */
+.fl-ink { background: #120230; }
