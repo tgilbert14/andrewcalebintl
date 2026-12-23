@@ -1,15 +1,20 @@
 <a class="skip-link" href="#main">Skip to content</a>
 
 <!-- BOOT OVERLAY -->
-<button class="boot" id="boot" aria-label="Intro playing. Press to skip.">
-  <span class="play" aria-hidden="true">Play</span>
-  <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
-  <span class="sub">SP &middot; Stereo Hi-Fi</span>
-  <span class="sub" id="bootStatus">Tracking...</span>
-  <span class="track" aria-hidden="true"></span>
-  <span class="hint">Hint: operators who know the code get the car.</span>
-  <span class="skip">Press any key / tap to skip</span>
-</button>
+<div class="boot" id="boot" role="region" aria-label="Intro">
+  <!-- The whole stage is the Play key: any press on it is the gesture that
+       lets the browser make a sound. Skip sits on top as its own control. -->
+  <button type="button" class="bt-stage" id="bootPlay" aria-label="Press play. Rolls the intro, sound on.">
+    <span class="play" aria-hidden="true">Play</span>
+    <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
+    <span class="sub">SP &middot; Stereo Hi-Fi</span>
+    <span class="bt-press" aria-hidden="true"><i></i>Press Play</span>
+    <span class="sub" id="bootStatus">Tracking...</span>
+    <span class="track" aria-hidden="true"></span>
+    <span class="bt-foot"><span class="bt-note" id="bootNote"></span><span class="hint">Hint: operators who know the code get the car.</span></span>
+  </button>
+  <button type="button" class="bt-skip" id="bootSkip" aria-label="Skip the intro">Skip <b aria-hidden="true">&#9654;&#9654;</b></button>
+</div>
 <script>
 /* Same-session repeat visits skip the boot curtain immediately, before the
    ~380KB document (map data included) finishes parsing. style.display, not

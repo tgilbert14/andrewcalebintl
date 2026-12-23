@@ -1,6 +1,6 @@
 /* ============================================================
    ACI.B3D — "THE LONG WAY WEST", shot on location.
-   One continuous road, six places, one car, one orbiting camera.
+   One continuous road, six places, one car, one camera, no cuts.
 
    The trick that makes scroll, idle rolling and deep links agree:
    a prop is owned by a DISTANCE slot (hash of its index), and what
@@ -118,7 +118,7 @@ float zb(float z,float a,float b){return smoothstep(a-b,a+b,z);}
 void main(){float col=aP.x,a=abs(col);float u=col*14.;if(a>38.)u=sign(col)*(532.+pow(a-38.,2.2)*60.);
  float row=aP.y+uRow;float s=row*14.-mod(uD,14.);float ws=uD+s,z=uT+s/600.;
  vec3 c=rc(s);float au=abs(u);
- float cau=1.-zb(z,.72,.1),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-zb(z,4.12,.1)),grid=zb(z,4.12,.1);
+ float cau=1.-zb(z,.72,.1),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-zb(z,4.12,.2)),grid=zb(z,4.12,.2);
  float n=vnoise(vec2(u,ws)*.011+3.),n2=vnoise(vec2(u,ws)*.031+9.);
  float ridge=(1.-abs(n*2.-1.))*.75+n2*.35;
  float mt=smoothstep(30.,230.,au);
@@ -147,7 +147,7 @@ vec3 water(vec3 v,float dist){
   c+=uMoon.w*vec3(.8,.78,1.)*lane*(smoothstep(.3,.62,sp)*1.9+.12);}
  return c;}
 void main(){float u=k.x,s=k.y,z=k.z;vec3 v=w-uCam;float dist=length(v);v/=dist;
- float au=abs(u),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),grid=zb(z,4.12,.1),coast=zb(z,2.98,.06)*(1.-grid),cau=1.-zb(z,.72,.1);
+ float au=abs(u),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),grid=zb(z,4.12,.2),coast=zb(z,2.98,.06)*(1.-grid),cau=1.-zb(z,.72,.1);
  vec3 c=vec3(0.);float wt=cau+(u<0.?coast:0.);
  if(wt>.01)c+=water(v,dist)*wt;
  if(city>.01){vec2 uv=gl_FragCoord.xy/uRes;float n=vnoise(vec2(u*.7,s*.7));
@@ -183,7 +183,7 @@ void main(){float t=aP.y;float s=t<0.?-uDs0*t*t:uDs1*t*t;w=roadP(aP.x,aP.z,s);k=
   S.roadF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform sampler2D uRef;uniform vec2 uRes;uniform vec4 uCar;uniform float uBlur,uHead,uTunnel;
 float ln(float x,float c,float hw,float fw){return 1.-smoothstep(hw,hw+fw,abs(x-c));}
 void main(){float u=k.x,s=k.y,z=k.z,ds=k.w;vec3 v=w-uCam;float dist=length(v);v/=dist;float au=abs(u),fu=fwidth(u)+.001,fs=fwidth(s)+.001;
- float grid=zb(z,4.12,.1),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-grid);
+ float grid=zb(z,4.12,.2),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-grid);
  float nr=1./(1.+fs*4.);float gn=vnoise(vec2(u,s)*7.)*nr;
  float pud=smoothstep(.42,.68,vnoise(vec2(u*.42,s*.13))*.75+vnoise(vec2(u*1.3,s*.6))*.25);
  float wet=.34+.66*city-.06*exw+.22*grid;
@@ -223,39 +223,40 @@ void main(){float u=k.x,s=k.y,z=k.z,ds=k.w;vec3 v=w-uCam;float dist=length(v);v/
  c+=rf*wet*mix(.42,1.,pud)*(.16+.84*F)*mix(1.,.5,sh);
  /* off the map: tarmac forgets itself, one cell at a time */
  if(grid>.001){vec2 g=abs(fract(vec2(u/3.65,s/7.)-.5)-.5);vec2 gf=vec2(fu/3.65,fs/7.);vec2 l=(1.-smoothstep(gf*.7+.006,gf*1.5+.014,g))*clamp(.25/gf,0.,1.);
-  float cell=hash2(floor(vec2(u/3.65,s/7.)));float on=smoothstep(cell*.8,cell*.8+.2,grid);
+  float cell=hash2(floor(vec2(u/3.65,s/7.)));float on=smoothstep(cell*.45,cell*.45+.55,grid);
   vec3 gc=vec3(.02,.002,.05)+vec3(1.,.1,.85)*max(l.x*.35,l.y*.6)*step(au,7.8);
   float ed=ln(au,7.7,.09,fu)*clamp(.3/fu,.25,1.);gc+=vec3(.05,.95,1.)*(ed*1.9+exp(-abs(au-7.7)*2.2)*.35*(1.+uBeat*.6));
   gc+=rf*(.14+.8*F)*mix(.55,.95,pud);gc*=1.-.8*occ;gc+=uc*ug*(1.-occ*.8)*(.3+.3*uBeat)*uCar.z+vec3(1.,.02,.09)*rd*.3;
-  c=mix(c,gc,on);c+=vec3(1.,.4,.9)*4.*on*(1.-on)*.5;}
+  c=mix(c,gc,on);c+=vec3(1.,.4,.9)*on*(1.-on)*.32;}
  if(au>11.99)c*=.25;
  o=vec4(fogM(c,w),1.);}`;
 
   /* BOXES: towers, posts, slabs, dark traffic. iA u,y,ds,type
      iB size,seed  iC colour,emissive  iD yaw,follow,hue,haze */
-  S.boxV = VCOM + `in vec3 aP,aN;in vec4 iA,iB,iC,iD;out vec3 w,l,n,wn;flat out vec4 m,c;flat out vec3 sz;out float z;
+  S.boxV = VCOM + `in vec3 aP,aN;in vec4 iA,iB,iC,iD;out vec3 w,l,n,wn;flat out float gone;flat out vec4 m,c;flat out vec3 sz;out float z;
 void main(){vec3 p=aP*iB.xyz;p.y+=iB.y*.5;float cy=cos(iD.x),sy=sin(iD.x);vec3 q=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy),nn=vec3(aN.x*cy+aN.z*sy,aN.y,-aN.x*sy+aN.z*cy);
  float k=iD.y>.5?rs(iA.z):0.,r=1./sqrt(1.+k*k);vec3 c0=iD.y>.5?roadP(iA.x,0.,iA.z):vec3(iA.x,0.,-iA.z);
  /* mirrored about its own ground, so the bay reflects the bay */
  float base=iD.y>.5?0.:iA.y;float h=(iD.y>.5?iA.y:0.)+q.y;
  w=c0+vec3((q.x-q.z*k)*r,base+h*uMir,(q.x*k+q.z)*r);
  wn=vec3((nn.x-nn.z*k)*r,nn.y,(nn.x*k+nn.z)*r);
- l=p;n=aN;m=vec4(iA.w,iB.w,iD.z,iD.w);c=iC;sz=iB.xyz;z=uT+iA.z/600.;gl_Position=uVP*vec4(w,1.);}`;
-  S.boxF = FNOISE + FSKY + `in vec3 w,l,n,wn;flat in vec4 m,c;flat in vec3 sz;in float z;out vec4 o;uniform float uTunnel;
-void main(){vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
+ l=p;n=aN;gone=(iD.y-step(.5,iD.y))/.4;m=vec4(iA.w,iB.w,iD.z,iD.w);c=iC;sz=iB.xyz;z=uT+iA.z/600.;gl_Position=uVP*vec4(w,1.);}`;
+  S.boxF = FNOISE + FSKY + `in vec3 w,l,n,wn;flat in float gone;flat in vec4 m,c;flat in vec3 sz;in float z;out vec4 o;uniform float uTunnel;
+void main(){if(gone>.004&&gone*1.04>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+ vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
  if(ty>.5&&ty<2.5){
   float a=abs(n.x)>.5?l.z+sd:l.x+sd*1.7,b=l.y,hw=abs(n.x)>.5?sz.z*.5:sz.x*.5,ac=abs(n.x)>.5?l.z:l.x;
-  vec2 cs=ty<1.5?vec2(1.9+m.y*1.2,3.2):vec2(4.2,5.);vec2 q=vec2(a,b)/cs,i=floor(q),f=fract(q);vec2 fw=fwidth(q);float F=max(fw.x,fw.y);
+  vec2 cs=ty<1.5?vec2(1.9+m.y*1.2,3.2):vec2(4.2,5.);vec2 q=vec2(a,b)/cs,i=floor(q),f=fract(q);vec2 fw=fwidth(q)+1e-4;float F=max(fw.x,fw.y);
   float h=hash2(i+floor(sd*7.)),fl=hash2(vec2(i.y,floor(sd*3.)));
   float lit=step(ty<1.5?.66:.6,h)+step(.9,fl)*step(.25,h);lit=min(lit,1.);
   vec2 g=smoothstep(vec2(.14)-fw,vec2(.14)+fw,f)*(1.-smoothstep(vec2(.84,.74)-fw,vec2(.84,.74)+fw,f));float mk=g.x*g.y;
   vec3 wc=h<.8?vec3(1.,.72,.3):(h<.9?vec3(.2,.85,1.):(h<.96?vec3(1.,.3,.85):vec3(1.,.95,.8)));
   vec3 hue=m.z<.33?vec3(1.,.05,.85):(m.z<.66?vec3(0.,.8,1.):(m.z<.83?vec3(.6,.15,1.):vec3(1.,.42,.12)));
   float top=step(.5,abs(n.y));
-  vec3 r=reflect(v,wn);r.y=abs(r.y);float fr=pow(1.-abs(dot(v,wn)),3.);
+  vec3 r=reflect(v,wn);r.y=abs(r.y);float fr=pow(max(1.-abs(dot(v,wn)),0.),3.);
   col=vec3(.032,.012,.075)+skyB(r)*(.1+.45*fr)*(ty<1.5?1.:.55);
   /* street light climbs the first floors and dies */
-  col+=hue*exp(-b/8.)*.24*(ty<1.5?1.:.25);
+  col+=hue*exp(-max(b,0.)/8.)*.24*(ty<1.5?1.:.25);
   float nrm=1.-smoothstep(.06,.25,F);if(ty<1.5){float rm=mix(.45+.75*f.y,1.,.3);rm*=mix(1.,.35+.65*step(.05,abs(f.x-.49)),1.);rm*=.75+.25*step(.45,fract(f.y*9.+h*3.));rm*=.7+.5*vnoise(vec2(f.x*5.+h*40.,f.y*2.5));wc*=mix(1.,rm*1.05,nrm);}
   float av=ty<1.5?.13:.15;
   col+=mix(wc*lit*mk*(.65+.75*hash2(i+5.)),vec3(1.,.5,.5)*av,smoothstep(.45,1.4,F))*(1.-top)*c.a;
@@ -265,8 +266,9 @@ void main(){vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
    float it=vnoise(vec2(a*2.6,floor(b*1.4)*3.7));float gd=.18+.55*exp(-abs(b-3.2)*1.2)+.3*exp(-abs(b-.5)*2.);
    gl*=mix(.55,1.,pn);col=mix(col,sc*gd*(.55+.75*it)+vec3(1.,.8,.6)*.12*it,gl*step(.25,sh));
    col+=sc*1.5*smoothstep(.22,.05,abs(b-4.))*step(.25,sh);}
-  /* tube lighting down the corners and round the parapet */
-  float tb=fract(m.y*13.7);if(tb<.4&&top<.5&&ty<1.5){float e=min(hw-abs(ac),sz.y-b);float ew=fwidth(ac)+fwidth(b);
+  /* tube lighting down the corners and round the parapet. Clamped,
+     because a multisampled silhouette extrapolates past the wall */
+  float tb=fract(m.y*13.7);if(tb<.4&&top<.5&&ty<1.5){float e=max(min(hw-abs(ac),sz.y-b),0.);float ew=fwidth(ac)+fwidth(b);
    col+=hue*(1.-smoothstep(.16,.2+ew,e))*1.6*clamp(.5/ew,.2,1.)*(.85+.3*uBeat)+hue*exp(-e*1.1)*.16;}
   if(top>.5)col=vec3(.03,.012,.06);
   col*=c.rgb;
@@ -276,8 +278,10 @@ void main(){vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
   col=c.rgb*(.55+.5*g)*(.35+.4*hemi)+c.rgb*lc*(1.5*exp(-ls*ls/120.)+.25)*(1.-uTunnel)*(1.-zb(z,3.,.1));col+=c.rgb*c.a;
  }else{
   float f=max(dot(wn,normalize(vec3(-.3,.6,-.4))),0.);vec3 r=reflect(v,wn);
-  col=c.rgb*(c.a>0.?c.a:(.4+f*.7))+(c.a>0.?vec3(0.):skyB(vec3(r.x,abs(r.y),r.z))*.22*(.2+pow(1.-abs(dot(v,wn)),3.)));
+  col=c.rgb*(c.a>0.?c.a:(.4+f*.7))+(c.a>0.?vec3(0.):skyB(vec3(r.x,abs(r.y),r.z))*.22*(.2+pow(max(1.-abs(dot(v,wn)),0.),3.)));
  }
+ /* fading ones match the sky they stand against, not the horizon below it */
+ if(gone>.004){vec3 fv=w-uCam;o=vec4(mix(col,skyB(normalize(vec3(fv.x,max(fv.y,0.)*mix(.7,1.,min(gone*4.,1.)),fv.z))),1.-exp(-pow(length(fv)*m.w*uFog,1.5))),1.);return;}
  o=vec4(fogK(col,w,m.w),1.);}`;
 
   /* SIGNS: one canvas-drawn atlas, tubes and highway green. */
@@ -372,6 +376,8 @@ void main(){float mt=floor(m.x+.5);vec3 N=normalize(n),v=normalize(w-uCam);
   if(uLampA.w>.01){for(int i=0;i<4;i++){float sd=(i&1)==0?-1.:1.;float ds=uLampA.x+(i>1?-36.:0.);
     vec3 P=uCp+uFwd*ds+uRgt*(sd*6.8-uCar.x)+vec3(0.,9.6,0.)-w;float d2=dot(P,P);P*=inversesqrt(d2);vec3 lc=lampC(uT,mod(float(i)+uLampA.z+floor(float(i)*.5),2.))*uLampA.w;
     df+=lc*max(dot(N,P),0.)*62./(d2+30.);sp+=lc*pow(max(dot(r,P),0.),90.)*3.4;}}
+  /* tiles bounce the ring light on to the paint; on the coast the sea does it */
+  df+=uTunnel*vec3(1.,.52,.42)*(.16+.3*max(N.y,0.)+.12*abs(N.x))+uMoon.w*vec3(.5,.42,.8)*(.05+.10*hemi);
   c=base*(amb*(.2+.52*hemi)+df*1.1+.03);
   vec3 e=envi(r);c+=e*(.10+.90*fr)*vec3(1.,.9,.95)+base*e*.22+sp;
   c=mix(c,vec3(.012,.006,.018)+e*fr*.2,gr);
@@ -440,6 +446,12 @@ void main(){vec3 d=iA.xyz;vec3 f=vec3(0.,.04,-1.);vec3 r=d-f*dot(d,f);float pl=f
   S.coneV = `in vec3 aP,aN;uniform mat4 uVP,uMo;uniform vec3 uCam;out vec3 n,v;out float t;
 void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP.z-1.6)/17.;gl_Position=uVP*w;}`;
   S.coneF = `in vec3 n,v;in float t;out vec4 o;uniform vec4 uCol;void main(){float f=abs(dot(normalize(n),v));o=vec4(uCol.rgb*uCol.a*f*f*pow(max(1.-t,0.),2.2)*smoothstep(0.,.02,t),0.);}`;
+
+  /* the sun taking the frame: opacity saturates outward from the disc */
+  S.flrV = `out vec2 p;void main(){p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(p,0.,1.);}`;
+  S.flrF = `in vec2 p;out vec4 o;uniform vec2 uC;uniform float uAsp;uniform vec4 uK;
+void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.y*uK.y));float a=1.-exp(-g);
+ o=vec4(mix(vec3(1.2,.5,.3),vec3(1.4,1.27,.95),smoothstep(.05,.85,a))*a,a);}`;
 
   /* ============================================================
      GEOMETRY
@@ -663,59 +675,151 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   /* ============================================================
-     CAMERA: one take. The orbit angle only ever decreases, so the
-     whole film is a single slow turn round the car.
+     KEYFRAMES, BAKED. Interpolating straight between keys leaves a kink
+     in the acceleration at every one of them, and a dozen small kinks is
+     what a cut feels like. So each table is laid out as a monotone curve
+     (Fritsch-Carlson: never overshoots into the scenery), then run three
+     times through a sliding average. Averages of a monotone curve are
+     still monotone, and three passes leave position, speed and
+     acceleration all continuous. Done once; a frame only looks things up.
+     ============================================================ */
+  var STEP = 0.01, PADN = 30;
+  function bake(keys, w) {
+    var C = keys[0].length - 1, N = Math.round(6 / STEP) + 1 + PADN * 2, a = new Float64Array(N * C), b, c, n, i = 0, hw = Math.round(w / STEP);
+    var sl = keys.map(function (k, i) {
+      return k.map(function (v, c) {
+        if (!c || i === 0 || i === keys.length - 1) return 0;
+        var p = (v - keys[i - 1][c]) / (k[0] - keys[i - 1][0]), q = (keys[i + 1][c] - v) / (keys[i + 1][0] - k[0]);
+        return p * q <= 0 ? 0 : 2 * p * q / (p + q);
+      });
+    });
+    for (n = 0; n < N; n++) {
+      var T = clamp((n - PADN) * STEP, 0, 6);
+      while (i < keys.length - 2 && T > keys[i + 1][0]) i++;
+      var A = keys[i], B = keys[i + 1], h = B[0] - A[0], t = clamp((T - A[0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
+      for (c = 1; c <= C; c++) a[n * C + c - 1] = (2 * t3 - 3 * t2 + 1) * A[c] + (t3 - 2 * t2 + t) * h * sl[i][c] + (3 * t2 - 2 * t3) * B[c] + (t3 - t2) * h * sl[i + 1][c];
+    }
+    for (var pass = 0; pass < 3; pass++) {
+      b = new Float64Array(N * C);
+      for (c = 0; c < C; c++) for (n = 0; n < N; n++) {
+        var sum = 0; for (var q = -hw; q <= hw; q++) sum += a[clamp(n + q, 0, N - 1) * C + c];
+        b[n * C + c] = sum / (hw * 2 + 1);
+      }
+      a = b;
+    }
+    return function (T, out) {
+      var x = clamp(T, 0, 6) / STEP + PADN, n = Math.floor(x), t = x - n;
+      for (var c = 0; c < C; c++) {
+        var o = n * C + c, p0 = a[o - C], p1 = a[o], p2 = a[o + C], p3 = a[o + C * 2];
+        out[c] = p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+      }
+      return out;
+    };
+  }
+
+  /* ============================================================
+     CAMERA: one take, one operator. He starts off the car's left hip,
+     drifts across its tail as town arrives, cranes up over the last block,
+     walks out along the right-hand side to shoot the nose with the skyline
+     behind it, lets the tunnel carry the car past him, and is back on the
+     tail in time for the edge of the map. Never more than one lane away on
+     the city streets (lamp posts stand at 9.2 m).
      az 0 = behind, + = camera to the right; sx/sy = where the car
      sits in frame (NDC), achieved with a shift lens so verticals
-     stay vertical. m* = the portrait framing.
+     stay vertical.
+       T, az, el, dist, ty, tz, fov, sx, sy
      ============================================================ */
-  var CK = ['az', 'el', 'dist', 'ty', 'tz', 'fov', 'sx', 'sy', 'mx', 'my', 'md', 'roll'];
-  var CAM = [
-    [0.00, -34, 5.5, 8.4, .62, 0, 40, .40, -.34, .02, .36, 1.36, 0],
-    [0.45, -24, 4.0, 7.6, .62, 0, 41, .42, -.34, .02, .36, 1.36, 0],
-    [0.82, 6, 2.6, 6.8, .62, 0, 45, .12, -.36, 0, .22, 1.34, 0],
-    [1.15, 24, 2.8, 6.6, .62, 0, 46, -.40, -.40, 0, .20, 1.32, 0],
-    [1.50, 31, 4.2, 7.4, .62, 0, 44, -.47, -.40, 0, .22, 1.32, 0],
-    [1.84, 4, 17, 14, .6, -3, 44, -.12, -.20, 0, .26, 1.24, 0],
-    [2.10, -82, 6, 8.6, .6, 0, 42, .22, -.30, 0, .28, 1.29, 0],
-    [2.42, -194, 3.6, 7.4, .60, 0, 42, .46, -.34, .02, .26, 1.34, 0],
-    [2.68, -203, 3.2, 7.0, .60, 0, 43, .42, -.34, 0, .26, 1.34, 0],
-    [2.95, -236, 3.6, 7.6, .60, 0, 42, .02, -.32, 0, .28, 1.29, 0],
-    [3.18, -274, 3.4, 8.4, .60, 0, 40, -.40, -.36, 0, .24, 1.39, 0],
-    [3.55, -304, 4.6, 9.6, .60, 0, 40, -.47, -.42, 0, .24, 1.36, 0],
-    [3.86, -344, 13, 8.6, .7, -.6, 46, -.14, -.24, 0, .24, 1.1, 0],
-    [4.05, -360, 9.5, 3.15, 1.02, -3.1, 60, 0, -.16, 0, .10, 1.0, 0],
-    [4.20, -361, 8.5, 3.10, 1.02, -3.1, 60, .06, -.16, 0, .10, 1.0, 0],
-    [4.52, -384, 13, 11.5, .6, -2, 46, .38, -.26, .02, .26, 1.24, 0],
-    [4.80, -372, 8, 9.5, .6, 0, 44, .16, -.36, 0, .16, 1.24, 0],
-    [5.05, -360, 4.2, 7.4, .6, 0, 43, 0, -.56, 0, .02, 1.12, 0],
-    [5.45, -360, 3.6, 7.8, .6, 0, 42, 0, -.66, 0, .04, 1.12, 0],
-    [5.80, -360, 3.0, 8.0, .6, 0, 50, 0, -.56, 0, .02, 1.1, 0],
-    [6.00, -360, 3.0, 8.0, .6, 0, 54, 0, -.50, 0, .0, 1.1, 0]
-  ];
-  /* monotone cubic slopes (Fritsch–Carlson): eases through every key and
-     never overshoots into the scenery */
-  var SLOPE = CAM.map(function (k, i) {
-    return k.map(function (v, c) {
-      if (!c || i === 0 || i === CAM.length - 1) return 0;
-      var a = (v - CAM[i - 1][c]) / (k[0] - CAM[i - 1][0]), b = (CAM[i + 1][c] - v) / (CAM[i + 1][0] - k[0]);
-      return a * b <= 0 ? 0 : 2 * a * b / (a + b);
-    });
-  });
-  var shot = {};
-  function camAt(T) {
-    var i = 0; T = clamp(T, 0, 6);
-    while (i < CAM.length - 2 && T > CAM[i + 1][0]) i++;
-    var a = CAM[i], b = CAM[i + 1], h = b[0] - a[0], t = clamp((T - a[0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
-    for (var c = 0; c < CK.length; c++) shot[CK[c]] = (2 * t3 - 3 * t2 + 1) * a[c + 1] + (t3 - 2 * t2 + t) * h * SLOPE[i][c + 1] + (3 * t2 - 2 * t3) * b[c + 1] + (t3 - t2) * h * SLOPE[i + 1][c + 1];
+  var CAM = bake([
+    [0.00, -34, 4.0, 8.4, .62, 0, 40, .40, -.34],
+    [0.45, -23, 3.6, 7.8, .62, 0, 41, .40, -.34],
+    [0.85, 2, 2.8, 7.1, .62, 0, 45, .08, -.36],
+    [1.15, 20, 3.0, 7.0, .62, 0, 46, -.36, -.39],
+    [1.36, 27, 4.4, 7.4, .62, 0, 45, -.45, -.40],
+    [1.56, 32, 7.6, 8.4, .62, 0, 44, -.47, -.37],
+    [1.76, 41, 11, 9.3, .62, 0, 45, -.38, -.32],
+    [1.94, 62, 9.5, 7.5, .62, 0, 47, -.13, -.31],
+    [2.10, 92, 6.2, 6.4, .60, 0, 50, .12, -.32],
+    [2.28, 124, 4.4, 7.0, .60, 0, 46, .36, -.33],
+    [2.48, 148, 3.6, 7.5, .60, 0, 42, .47, -.34],
+    [2.64, 147, 3.3, 7.4, .60, 0, 43, .43, -.34],
+    [2.83, 116, 3.4, 7.2, .60, 0, 46, .10, -.33],
+    [3.02, 79, 3.7, 7.7, .60, 0, 46, -.24, -.35],
+    [3.22, 62, 4.0, 8.7, .60, 0, 42, -.42, -.38],
+    [3.55, 51, 5.2, 9.4, .60, 0, 40, -.47, -.42],
+    [3.85, 26, 9.0, 8.8, .64, 0, 45, -.22, -.33],
+    [4.10, 4, 11.5, 6.8, .72, -.4, 51, 0, -.30],
+    [4.28, -9, 11.5, 7.6, .70, -.3, 50, .20, -.29],
+    [4.55, -21, 11, 10.4, .6, 0, 46, .38, -.28],
+    [4.80, -11, 8.0, 9.4, .6, 0, 44, .18, -.38],
+    [5.06, 0, 4.6, 7.7, .6, 0, 43, 0, -.54],
+    [5.45, 0, 3.6, 7.8, .6, 0, 42, 0, -.64],
+    [5.80, 0, 3.0, 8.0, .6, 0, 49, 0, -.57],
+    [6.00, 0, 3.0, 8.0, .6, 0, 53, 0, -.51]
+  ], .04);
+  /* Portrait has no width for a car side-on, so the phone's operator stays
+     behind the tail and sways: which also means he drives into the tunnel
+     and out onto the coast looking straight down the barrel of it. */
+  var CAMP = bake([
+    [0.00, -34, 5.5, 11.4, .62, 0, 40, .02, .36],
+    [0.45, -22, 4.4, 10.4, .62, 0, 41, .02, .34],
+    [0.85, 2, 3.0, 9.2, .62, 0, 45, 0, .24],
+    [1.15, 18, 3.2, 8.9, .62, 0, 46, 0, .21],
+    [1.50, 29, 5.0, 9.8, .62, 0, 44, 0, .23],
+    [1.86, 14, 14, 13.0, .62, 0, 44, 0, .25],
+    [2.20, -18, 9.0, 10.8, .60, 0, 43, 0, .26],
+    [2.50, -31, 4.8, 9.6, .60, 0, 43, 0, .26],
+    [2.74, -18, 3.8, 8.6, .60, 0, 45, 0, .25],
+    [2.95, 8, 3.8, 8.8, .60, 0, 45, 0, .25],
+    [3.18, 48, 4.0, 10.0, .60, 0, 43, 0, .24],
+    [3.42, 68, 4.4, 10.2, .60, 0, 42, 0, .20],
+    [3.62, 62, 5.4, 10.4, .60, 0, 42, 0, .20],
+    [3.88, 27, 9.0, 9.8, .64, 0, 45, 0, .22],
+    [4.10, 5, 11.5, 8.6, .70, -.3, 48, 0, .20],
+    [4.28, -8, 11.5, 9.4, .70, -.2, 48, .01, .22],
+    [4.55, -19, 11, 12.4, .6, 0, 46, .02, .25],
+    [4.80, -10, 8.0, 11.0, .6, 0, 44, .01, .16],
+    [5.06, 0, 4.6, 8.6, .6, 0, 43, 0, .04],
+    [5.45, 0, 3.6, 8.7, .6, 0, 42, 0, .04],
+    [5.80, 0, 3.0, 8.8, .6, 0, 49, 0, .02],
+    [6.00, 0, 3.0, 8.8, .6, 0, 53, 0, 0]
+  ], .05);
+  var CK = ['az', 'el', 'dist', 'ty', 'tz', 'fov', 'sx', 'sy'], shot = {}, shotV = [];
+  function camAt(T, port) {
+    (port ? CAMP : CAM)(T, shotV);
+    for (var c = 0; c < CK.length; c++) shot[CK[c]] = shotV[c];
     return shot;
+  }
+
+  /* ============================================================
+     PLACE. The car rolls even when nobody scrolls. Far from a border that
+     is a treadmill and nobody can tell; on a border it is a flaw, because
+     towers would rise and sink as they crossed a line that never comes any
+     nearer. So near a border the roll is real: letting go there lets the
+     car coast over the line and into the next place, and the world stays
+     rigid while it does. The metres it borrowed are paid back out of the
+     next scroll, forwards or back, without ever reversing the car.
+     Windows are [from, to] in journey time.
+     ============================================================ */
+  var HOLD = [[.42, 1.02], [1.66, 2.47], [3.86, 4.42]];
+  var ahead = 0, tread = 0, lastT = null;
+  function advance(T, metres, rm) {
+    if (rm || lastT === null) { ahead = 0; if (rm) tread = 0; }
+    else ahead = Math.max(0, ahead - Math.abs(T - lastT) * .75 * ahead / (ahead + .05)); /* tapers, so the last metre is not a gear change */
+    lastT = T;
+    if (!rm) {
+      var p = T + ahead, w = 0;
+      for (var i = 0; i < HOLD.length; i++) w = Math.max(w, env(p, HOLD[i][0] - .02, HOLD[i][0] + .06, HOLD[i][1] - .12, HOLD[i][1]));
+      ahead += metres * w / KM; tread += metres * (1 - w); /* w is nil at the far end, so it parks there */
+    }
+    ACI.B3D.place = T + ahead;
+    return (T + ahead) * KM + tread;
   }
 
   /* ---------- light and weather, keyed to T ---------- */
   function hx(s) { return [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255]; }
   /* five stops, zenith to horizon. Same law as the 2D sky: orange never
      touches blue without magenta standing between them. */
-  var SKY = [
+  var SKY = bake([
     [0.0, ['#12022e', '#3d0f66', '#7a08a8', '#e0189a', '#ff7a2a'], [0, .40, .64, .84, 1]],
     [0.6, ['#0e0228', '#350d5e', '#6a0a9a', '#c41496', '#ff5a3c'], [0, .42, .66, .85, 1]],
     [1.0, ['#06000f', '#150238', '#330a5e', '#5c1282', '#7a1c94'], [0, .42, .68, .88, 1]],
@@ -724,12 +828,13 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     [2.9, ['#05000e', '#0e0228', '#280a50', '#561468', '#8a2a6a'], [0, .44, .70, .89, 1]],
     [3.2, ['#040010', '#0d0432', '#261a5c', '#48308a', '#7a4cb8'], [0, .42, .68, .88, 1]],
     [3.9, ['#050012', '#100438', '#341a6c', '#6a2ca0', '#a044c0'], [0, .42, .68, .88, 1]],
-    [4.4, ['#050014', '#10033a', '#2c0766', '#7a0ca6', '#ff2a92'], [0, .40, .66, .88, 1]],
-    [4.9, ['#10043c', '#4a0f9a', '#a816b8', '#f0308c', '#ff7a30'], [0, .34, .58, .78, 1]],
+    [4.3, ['#050014', '#10033a', '#2c0766', '#7a0ca6', '#ee2a9c'], [0, .40, .66, .88, 1]],
+    [4.6, ['#090226', '#240a5c', '#5a1090', '#b61aa6', '#ff5264'], [0, .37, .62, .83, 1]],
+    [4.95, ['#10043c', '#4a0f9a', '#a816b8', '#f0308c', '#ff7a30'], [0, .34, .58, .78, 1]],
     [6.0, ['#2c0a5c', '#8317d1', '#e01bb4', '#ff3d8f', '#ffb02a'], [0, .28, .50, .70, 1]]
-  ].map(function (k) { return [k[0], k[1].map(hx), k[2]]; });
+  ].map(function (k) { return [k[0]].concat([].concat.apply([], k[1].map(hx)), k[2]); }), .06);
   /* T, fog, bloom, bend, hills, glow rgb, glow falloff, cloud, cloud dark */
-  var MOOD = [
+  var MOOD = bake([
     [0.0, .0016, .62, .55, .10, .55, .16, .10, 9, 1, .0],
     [0.7, .0022, .60, .45, .10, .40, .10, .16, 8, .8, .3],
     [1.1, .0046, .62, .22, .12, .22, .04, .26, 5, 0, .8],
@@ -738,19 +843,17 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     [2.8, .0022, .60, .85, .60, .20, .06, .08, 7, .2, .9],
     [3.2, .0013, .58, .90, .85, .04, .02, .12, 7, .45, .7],
     [3.9, .0014, .58, .90, .80, .14, .02, .20, 7, .3, .6],
-    [4.4, .0011, .60, .70, .55, .30, .03, .22, 11, .0, .5],
-    [4.95, .0014, .42, .0, .0, .45, .16, .12, 6, .5, .0],
+    [4.3, .0011, .60, .72, .58, .26, .03, .21, 11, .0, .5],
+    [4.6, .0012, .52, .34, .28, .46, .13, .18, 8, .2, .3],
+    [4.95, .0014, .42, .0, .0, .48, .18, .13, 6, .5, .0],
     [6.0, .0016, .34, .0, .0, .55, .26, .10, 5, .9, .0]
-  ];
-  var skC = new Float32Array(15), skT = new Float32Array(5), mood = [];
+  ], .06);
+  var skC = new Float32Array(15), skT = new Float32Array(5), skV = [], mood = [0], moodV = [];
   function moodAt(T) {
-    var i = 0, k, s, c, a, b;
-    while (i < SKY.length - 2 && T > SKY[i + 1][0]) i++;
-    a = SKY[i]; b = SKY[i + 1]; k = smooth((T - a[0]) / (b[0] - a[0]));
-    for (s = 0; s < 5; s++) { skT[s] = mix(a[2][s], b[2][s], k); for (c = 0; c < 3; c++) skC[s * 3 + c] = mix(a[1][s][c], b[1][s][c], k); }
-    i = 0; while (i < MOOD.length - 2 && T > MOOD[i + 1][0]) i++;
-    a = MOOD[i]; b = MOOD[i + 1]; k = smooth((T - a[0]) / (b[0] - a[0]));
-    for (c = 1; c < a.length; c++) mood[c] = mix(a[c], b[c], k);
+    var c; SKY(T, skV); MOOD(T, moodV);
+    for (c = 0; c < 15; c++) skC[c] = Math.max(0, skV[c]);
+    for (c = 0; c < 5; c++) skT[c] = skV[15 + c];
+    for (c = 0; c < moodV.length; c++) mood[c + 1] = moodV[c];
   }
 
   /* ============================================================
@@ -764,10 +867,16 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var pm = [0, 1].map(function () { return new Float32Array(MAXP * 4); }), np = 0;
 
   function put(a, i, x, y, z, w) { i *= 4; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = w; }
-  function box(u, y, ds, ty, w, h, l, seed, r, g, b, e, yaw, fol, hue) {
+  /* vis: 1 = standing there, 0 = still only haze. Things that come and go
+     with the journey do it by thickening the air in front of them (plus a
+     fine grain, so clouds and stars show through on the way), never by
+     growing or sinking. */
+  function box(u, y, ds, ty, w, h, l, seed, r, g, b, e, yaw, fol, hue, vis) {
     if (nb >= MAXB) return;
+    var gone = vis === undefined ? 0 : clamp(1 - vis, 0, 1), hz = 1 + 14 * gone * gone;
     put(bx[0], nb, u, y, ds, ty); put(bx[1], nb, w, h, l, seed); put(bx[2], nb, r, g, b, e); /* landmarks sit past the fog's reach, so they take a thinner cut of it */
-    put(bx[3], nb++, yaw || 0, fol === undefined ? 1 : fol, hue || 0, fol === 0 ? .38 : 1);
+    put(bx[3], nb++, yaw || 0, (fol === undefined ? 1 : fol) + gone * .4, hue || 0, /* the follow flag has room for a passenger */
+       (fol === 0 ? .38 : 1) * hz);
   }
   function line(u, y, ds, rad, du, dy, dds, fol, r, g, b, hard) {
     if (nl >= MAXL) return;
@@ -783,7 +892,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   var PROGS = [['sky', 'skyV', 'skyF'], ['gnd', 'gndV', 'gndF'], ['road', 'roadV', 'roadF'], ['box', 'boxV', 'boxF'], ['sgn', 'sgnV', 'sgnF'], ['plm', 'plmV', 'plmF'], ['tun', 'tunV', 'tunF'],
-      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF']];
+      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF'], ['flr', 'flrV', 'flrF']];
   /* sixteen programs linked back to back is a visible freeze: hand them to
      the driver first and only build once it says they are ready */
   function warm(done) {
@@ -874,55 +983,60 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   /* ---------- the set: everything standing beside the road ---------- */
   var LAMP = 36, TUN_P = 640, TUN_L = 190, TUN_O = 300;
   var tun = { a: 0, s: 0, on: false };
-  /* a tunnel owns a distance range; props politely stay out of it */
-  function tunnels(D, T, lo, hi) {
-    tun.on = false; tun.a = 0;
-    for (var i = Math.floor((D + lo - TUN_O) / TUN_P) - 1; i <= Math.ceil((D + hi) / TUN_P); i++) {
-      var s = i * TUN_P + TUN_O - D; if (s > hi || s + TUN_L < lo) continue;
-      var z = T + (s + TUN_L / 2) / KM; if (z < 2.22 || z > 2.93) continue;
-      tun.on = true; tun.s = s;
-      if (s < 4 && s + TUN_L > -4) tun.a = Math.min(smooth((4 - s) / 14), smooth((s + TUN_L + 4) / 14));
-    }
+  /* one tunnel, and it stands in the journey, not in the odometer: idling
+     inside it is a longer tunnel, never a portal that pops up in the way */
+  function tunnels(T, lo, hi) {
+    var s = (2.665 - T) * KM; tun.on = s < hi && s + TUN_L > lo; tun.a = 0; tun.s = s;
+    if (tun.on && s < 6 && s + TUN_L > -6) tun.a = Math.min(smooth((6 - s) / 22), smooth((s + TUN_L + 6) / 22));
   }
   function inTun(s) { return tun.on && s > tun.s - 8 && s < tun.s + TUN_L + 8; }
   var NEON = [[1, .08, .8], [.05, .85, 1], [.62, .2, 1], [1, .45, .15]];
 
-  function dress(T, D, time, st, camW, lo, hi) {
+  function dress(T, D, time, st, camW, lo, hi, cu, cs) {
     nb = nl = ns = np = 0;
     var i, s, z, e, k, side, u, h, w, r, a, b;
     var blur = st.blur, beat = st.bass || 0;
-    tunnels(D, T, lo, hi);
+    tunnels(T, lo, hi);
+    var vis;
+    /* what the bay hides ahead of us and the night takes behind us */
+    var v1 = 1 - smooth((T - .26) / .32), v2 = smooth((T - 1.95) / .3);
+    function town(s) { return (1 - v1 * smooth((s - 230) / 190)) * (1 - v2 * smooth((-s - 250) / 230)); }
+    /* a district ends one building at a time, each at its own address */
+    /* far off it can be half there; by the time we are alongside it has
+       made up its mind, so nobody drives past a ghost */
+    function lot(e, k, s) { return smooth((e - .06 - rnd(k, 14) * .88) / mix(.03, .34, smooth((Math.abs(s) - 80) / 130)) + .5); }
     function each(pitch, off, fn) {
       for (var i = Math.ceil((D + lo - off) / pitch); i * pitch + off - D <= hi; i++) { var s = i * pitch + off - D; fn(i, s, T + s / KM); }
     }
     /* TRK 02 — the canyon: street wall, second row, giants in the haze */
     each(25, 0, function (i, s, z) {
-      e = env(z, .66, .9, 1.88, 2.04); if (e < .02) return;
+      var on = env(z, .64, .9, 1.84, 2.08), tw = town(s); if (on < .02 || tw < .02) return;
       for (side = -1; side <= 1; side += 2) {
         k = i * 2 + (side > 0 ? 1 : 0); r = rnd(k, 1);
+        vis = tw * lot(on, k, s); if (vis < .03) continue; e = 1;
         w = 15 + rnd(k, 2) * 9; h = (14 + r * r * 66) * e; u = side * (13.2 + w / 2 + rnd(k, 3) * 2.5);
-        box(u, 0, s, 1, w, h, 21 + rnd(k, 4) * 3, rnd(k, 5), 1, 1, 1, 1, 0, 1, rnd(k, 6));
-        if (r > .45) box(u + side * 1.5, h, s, 1, w * .62, h * .42, 13, rnd(k, 7), 1, 1, 1, 1, 0, 1, rnd(k, 6));
-        if (h > 48) { box(u, h * (r > .45 ? 1.42 : 1), s, 0, .3, 12 * e, .3, 0, .05, .02, .08, 0); line(u, h * (r > .45 ? 1.42 : 1) + 12 * e, s, 1.6, 0, 0, 0, 1, 1.2, .08, .1, 0); }
+        box(u, 0, s, 1, w, h, 21 + rnd(k, 4) * 3, rnd(k, 5), 1, 1, 1, 1, 0, 1, rnd(k, 6), vis);
+        if (r > .45) box(u + side * 1.5, h, s, 1, w * .62, h * .42, 13, rnd(k, 7), 1, 1, 1, 1, 0, 1, rnd(k, 6), vis);
+        if (h > 48) { box(u, h * (r > .45 ? 1.42 : 1), s, 0, .3, 12 * e, .3, 0, .05, .02, .08, 0, 0, 1, 0, vis); line(u, h * (r > .45 ? 1.42 : 1) + 12 * e, s, 1.6, 0, 0, 0, 1, 1.2 * vis, .08 * vis, .1 * vis, 0); }
         /* signs hang over the pavement, facing traffic, or run down the wall */
-        if (e > .7 && rnd(k, 8) < .62) {
+        if (vis > .5 && rnd(k, 8) < .62) {
           var cell = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15][(rnd(k, 9) * 12) | 0], vert = rnd(k, 10) < .42 ? 1 : 0, sw = vert ? 9 + rnd(k, 11) * 5 : 6 + rnd(k, 11) * 3.5;
           var sy = vert ? 7 + sw / 2 + rnd(k, 12) * 5 : 6.4 + rnd(k, 12) * 7, su = side * (vert ? 11.4 : 13.2 - sw * .32);
-          sign(su, sy, s - 11, cell, sw, sw / 2, 1.15, vert, 0, 0, 0);
-          a = NEON[(rnd(k, 9) * 4) | 0]; line(su, sy, s - 11.1, sw * .62, 0, 0, 0, 1, a[0] * .16, a[1] * .16, a[2] * .16, 0);
+          sign(su, sy, s - 11, cell, sw, sw / 2, 1.15 * smooth(vis * 2 - 1), vert, 0, 0, 0);
+          a = NEON[(rnd(k, 9) * 4) | 0]; b = .16 * smooth(vis * 2 - 1); line(su, sy, s - 11.1, sw * .62, 0, 0, 0, 1, a[0] * b, a[1] * b, a[2] * b, 0);
         }
       }
     });
     each(41, 9, function (i, s, z) {
-      e = env(z, .6, .86, 1.94, 2.2); if (e < .02) return;
-      for (side = -1; side <= 1; side += 2) { k = i * 2 + (side > 0 ? 1 : 0) + 5000; h = (55 + rnd(k, 1) * 75) * e; box(side * (52 + rnd(k, 2) * 26), 0, s, 1, 26 + rnd(k, 3) * 10, h, 28, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5)); }
+      a = env(z, .6, .86, 1.94, 2.2); b = town(s); if (a < .02 || b < .02) return;
+      for (side = -1; side <= 1; side += 2) { k = i * 2 + (side > 0 ? 1 : 0) + 5000; vis = b * lot(a, k, s); if (vis < .03) continue; h = 55 + rnd(k, 1) * 75; box(side * (52 + rnd(k, 2) * 26), 0, s, 1, 26 + rnd(k, 3) * 10, h, 28, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5), vis); }
     });
     each(66, 20, function (i, s, z) {
-      e = env(z, .66, .95, 2.0, 2.5); if (e < .02) return;
+      a = env(z, .66, .95, 2.0, 2.5); b = town(s); if (a < .02 || b < .02) return;
       for (side = -1; side <= 1; side += 2) {
-        k = i * 2 + (side > 0 ? 1 : 0) + 9000; h = (105 + rnd(k, 1) * 120) * e; u = side * (120 + rnd(k, 2) * 60);
-        box(u, -15, s, 2, 34 + rnd(k, 3) * 12, h, 34, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5));
-        if (rnd(k, 6) > .5) line(u, h - 12, s, 3.4, 0, 0, 0, 1, 1, .06, .1, 0);
+        k = i * 2 + (side > 0 ? 1 : 0) + 9000; vis = b * lot(a, k, s); if (vis < .03) continue; h = 105 + rnd(k, 1) * 120; u = side * (120 + rnd(k, 2) * 60);
+        box(u, -15, s, 2, 34 + rnd(k, 3) * 12, h, 34, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5), vis);
+        if (rnd(k, 6) > .5) line(u, h - 12, s, 3.4, 0, 0, 0, 1, vis, .06 * vis, .1 * vis, 0);
       }
     });
 
@@ -946,8 +1060,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     each(24, 12, function (i, s, z) {
       for (side = -1; side <= 1; side += 2) {
         k = i * 2 + (side > 0 ? 1 : 0) + 200; r = rnd(k, 1); e = 0;
-        if (z < .78) e = i % 2 === 0 || r > .8 ? 1 : 0; else if (z < 1.95) e = r < .3 ? .9 : 0; else if (z > 3.0 && z < 4.12) e = side < 0 ? (r < .42 ? 1 : 0) : (r < .7 ? 1 : 0);
-        if (z > .7 && z < .82) e *= Math.abs(z - .76) / .06; if (z > 4.04) e *= clamp((4.12 - z) / .08, 0, 1); if (z > 2.9 && z < 3.06) e *= clamp((z - 3) / .06, 0, 1);
+        if (z < .78) e = i % 2 === 0 || r > .8 ? 1 : 0; else if (z < 1.95) e = r < .3 ? .9 : 0; else if (z > 3.0 && z < 4.2) e = side < 0 ? (r < .42 ? 1 : 0) : (r < .7 ? 1 : 0);
+        if (z > .7 && z < .82) e *= Math.abs(z - .76) / .06; if (z > 3.96) e *= clamp((4.2 - z) / .24, 0, 1); if (z > 2.9 && z < 3.06) e *= clamp((z - 3) / .06, 0, 1);
         if (e > .02) palm(side * (z > 3 && side > 0 ? 12.5 + r * 5 : 10.7), -.1, s, (8.5 + rnd(k, 2) * 5) * e, rnd(k, 3));
       }
     });
@@ -956,19 +1070,21 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     each(12, 0, function (i, s, z) {
       if (z < .7) for (side = -1; side <= 1; side += 2) { box(side * 11.8, .75, s, 0, .08, .08, 12.1, 0, .16, .06, .2, 0); box(side * 11.8, 0, s, 0, .1, .8, .1, 0, .1, .04, .14, 0); }
       else if (z > 1.99 && z < 2.97 && !inTun(s)) for (side = -1; side <= 1; side += 2) { box(side * 9.9, 0, s, 3, .5, 1.0, 12.1, .3, .2, .13, .2, 0); line(side * 9.6, .8, s, .22, 0, 0, 0, 1, 1, .5, .15, 0); }
-      else if (z > 2.97 && z < 4.1) {
+      else if (z > 2.97 && z < 4.14) {
         box(-9.6, .48, s, 0, .07, .3, 12.1, 0, .34, .3, .46, 0); box(-9.6, 0, s - 3, 0, .12, .75, .12, 0, .14, .1, .2, 0); box(-9.6, 0, s + 3, 0, .12, .75, .12, 0, .14, .1, .2, 0);
-        line(-9.5, .66, s, .16, 0, 0, 0, 1, 1.2, .3, .25, 0); if (i & 1) line(9.4, .7, s, .16, 0, 0, 0, 1, .9, .85, 1, 0);
+        line(-9.5, .66, s, .16, 0, 0, 0, 1, 1.2, .3, .25, 0); if (i & 1) line(11.6, .7, s, .16, 0, 0, 0, 1, .9, .85, 1, 0);
       }
     });
 
     /* TRK 03 — overpasses and the green signs that know nothing */
     each(TUN_P / 2, TUN_O + TUN_L + 130, function (i, s, z) {
-      if (z < 2.06 || z > 2.92 || inTun(s)) return;
-      box(0, 8.6, s, 3, 90, 1.7, 11, .5, .17, .11, .19, 0, .12); box(0, 10.3, s - 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12); box(0, 10.3, s + 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12);
-      for (side = -1; side <= 1; side += 2) { box(side * 13, -15, s, 3, 2, 23.8, 3, .7, .16, .1, .18, 0); line(side * 5, 8.45, s - 4, .5, 0, 0, 8, 1, 1, .5, .16, 1); }
+      if (z < 2.0 || z > 2.92 || inTun(s)) return;
+      /* never first seen in full: air on both ends of its life */
+      vis = smooth((z - 2.0) / .07) * (s < tun.s ? smooth((tun.s - 14 - s) / 40) : 1); if (vis < .03) return;
+      box(0, 8.6, s, 3, 90, 1.7, 11, .5, .17, .11, .19, 0, .12, 1, 0, vis); box(0, 10.3, s - 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12, 1, 0, vis); box(0, 10.3, s + 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12, 1, 0, vis);
+      for (side = -1; side <= 1; side += 2) { box(side * 13, -15, s, 3, 2, 23.8, 3, .7, .16, .1, .18, 0, 0, 1, 0, vis); line(side * 5, 8.45, s - 4, .5, 0, 0, 8, 1, vis, .5 * vis, .16 * vis, 1); }
       /* somebody up there is going the other way */
-      for (a = 0; a < 4; a++) { b = ((rnd(i, a) * 90 + time * (a & 1 ? 14 : -12)) % 90 + 90) % 90 - 45; line(b, 11.6, s + (a & 1 ? 2 : -2), .7, a & 1 ? -1.4 : 1.4, 0, 0, 1, a & 1 ? .9 : 1, a & 1 ? .85 : .08, a & 1 ? .7 : .1, 0); }
+      for (a = 0; a < 4; a++) { b = ((rnd(i, a) * 90 + time * (a & 1 ? 14 : -12)) % 90 + 90) % 90 - 45; line(b, 11.6, s + (a & 1 ? 2 : -2), .7, a & 1 ? -1.4 : 1.4, 0, 0, 1, (a & 1 ? .9 : 1) * vis, (a & 1 ? .85 : .08) * vis, (a & 1 ? .7 : .1) * vis, 0); }
     });
     each(TUN_P / 2, TUN_O + TUN_L + 32, function (i, s, z) {
       if (z < 2.05 || z > 2.94 || inTun(s)) return;
@@ -979,21 +1095,31 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
 
     /* traffic: oncoming whites, overtaken reds. Position is pure time and
        distance, so it is the same traffic for everybody. */
-    function vehicle(u, s, dir, k) {
-      var p = roadP(u, 1, s), dx = p[0] - camW[0], dz = p[2] - camW[2]; if (dx * dx + dz * dz < 46) return;
-      var sl = 1.5 + blur * 16;
-      box(u, .32, s, 0, 1.8, .62, 4.2, 0, .035, .02, .06, 0); box(u, .94, s + .2 * dir, 0, 1.45, .46, 2, 0, .02, .012, .04, 0);
+    /* The camera is a car on this road too. Anything about to run through
+       it moves over a lane well before it gets there, so nothing ever has
+       to blink out in front of the lens. */
+    var cg = roadP(0, 0, 0), ch = Math.atan(rsx(0)), cdx = camW[0] - cg[0], cdz = camW[2] - cg[2];
+    var camU = cdx * Math.cos(ch) + cdz * Math.sin(ch), camS = cdx * Math.sin(ch) - cdz * Math.cos(ch);
+    function vehicle(u, s, dir, vis) {
+      var sg = u < 0 ? -1 : 1, c = camU * sg, need = clamp(c + 2.5 - Math.abs(u), 0, 3);
+      if (c > 1.5 && need > 0) u += sg * need * smooth(1.35 - Math.abs(s - camS) / 40);
+      var p = roadP(u, 1, s), dx = p[0] - camW[0], dz = p[2] - camW[2], d2 = Math.sqrt(dx * dx + dz * dz); if (d2 < 2.4) return;
+      var sl = 1.5 + blur * 16, g = vis * smooth((d2 - 3) / 9);
+      box(u, .32, s, 0, 1.8, .62 * vis, 4.2, 0, .035, .02, .06, 0); box(u, .94 * vis, s + .2 * dir, 0, 1.45, .46 * vis, 2, 0, .02, .012, .04, 0);
       for (var q = -1; q <= 1; q += 2) {
-        line(u + q * .62, .66, s - 2.15, dir < 0 ? .62 : .5, 0, 0, dir < 0 ? sl * .3 : -sl, 1, dir < 0 ? 1.5 : 1.5, dir < 0 ? 1.35 : .05, dir < 0 ? 1.15 : .09, .55);
-        if (dir < 0) line(u + q * .62, .66, s + 2.15, .42, 0, 0, sl, 1, 1.4, .04, .08, .5); else line(u + q * .62, .66, s + 2.15, .55, 0, 0, .3, 1, 1.3, 1.2, 1, .5);
+        line(u + q * .62, .66, s - 2.15, dir < 0 ? .62 : .5, 0, 0, dir < 0 ? sl * .3 : -sl, 1, 1.5 * g, (dir < 0 ? 1.35 : .05) * g, (dir < 0 ? 1.15 : .09) * g, .55);
+        if (dir < 0) line(u + q * .62, .66, s + 2.15, .42, 0, 0, sl, 1, 1.4 * g, .04 * g, .08 * g, .5); else line(u + q * .62, .66, s + 2.15, .55, 0, 0, .3, 1, 1.3 * g, 1.2 * g, 1 * g, .5);
       }
     }
     for (i = 0; i < 16; i++) {
       var span = 900, on = i < 9, v = on ? -(24 + rnd(i, 1) * 8) : 12 + rnd(i, 1) * 5; /* metres per second along the route */
       s = ((rnd(i, 2) * span + i * 61 + time * v - D - lo) % span + span) % span + lo;
       if (s > hi) continue; z = T + s / KM;
-      if (z > 3.02 ? i % 5 || z > 3.95 : (z < .7 && i % 2)) continue;
-      vehicle(on ? -5.6 : 5.6, s, on ? -1 : 1, i);
+      /* the kerb lane empties at the city line: from there on it is the
+         camera's. Each border is crossed by dimming, not by vanishing. */
+      vis = on ? (i % 5 ? 1 - smooth((z - 2.55) / .1) : 1 - smooth((z - 3.8) / .15)) * (i % 2 ? smooth((z - .62) / .12) : 1) : (1 - smooth((z - 1.5) / .16)) * (i % 2 ? smooth((z - .62) / .12) : 1);
+      vis *= smooth((hi - s) / 70) * smooth((s - lo) / 40); /* the lap has to close somewhere */
+      if (vis > .03) vehicle(on ? -5.6 : 5.6, s, on ? -1 : 1, vis);
     }
 
     /* speed made visible: motes along the shoulder, stretched by the pace */
@@ -1026,31 +1152,31 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   function landmarks(T, D, time, st) {
     var i, e, a, x, z, h, w, k;
     /* the town across the bay, swelling as the causeway delivers us */
-    e = env(T, -1, -.5, .72, .98);
+    e = env(T, -1, -.5, .70, .98);
     if (e > .01) {
       k = 1 + smooth(T / .95) * .8;
       for (i = 0; i < 46; i++) {
         a = -.40 + i / 45 * 1.75; z = (1050 + rnd(i, 71) * 260) / k; w = 24 + rnd(i, 72) * 28;
         /* two downtowns, one bay between them: a skyline needs a shape */
         h = 14 + rnd(i, 73) * 26 + 128 * Math.exp(-Math.pow((a - .80) / .17, 2)) * (.45 + .55 * rnd(i, 74)) + 74 * Math.exp(-Math.pow((a - .10) / .15, 2)) * (.4 + .6 * rnd(i, 75));
-        h *= e; x = Math.sin(a) * z;
-        box(x, seaY, Math.cos(a) * z, 2, w, h, w, rnd(i, 76), 1, 1, 1, 1.35, -a, 0, rnd(i, 77));
-        if (h > 80) { box(x, seaY + h, Math.cos(a) * z, 0, 1, 20, 1, 0, .05, .02, .08, 0, 0, 0); line(x, seaY + h + 20, Math.cos(a) * z, 4, 0, 0, 0, 0, 1.3, .06, .12, 0); }
+        x = Math.sin(a) * z;
+        box(x, seaY, Math.cos(a) * z, 2, w, h, w, rnd(i, 76), 1, 1, 1, 1.35, -a, 0, rnd(i, 77), e);
+        if (h > 80) { box(x, seaY + h, Math.cos(a) * z, 0, 1, 20, 1, 0, .05, .02, .08, 0, 0, 0, 0, e); line(x, seaY + h + 20, Math.cos(a) * z, 4, 0, 0, 0, 0, 1.3 * e, .06 * e, .12 * e, 0); }
       }
     }
     /* TRK 03: the same town, now behind us */
-    e = env(T, 1.95, 2.15, 2.75, 3.0);
+    e = env(T, 1.95, 2.3, 2.75, 2.98);
     if (e > .01) for (i = 0; i < 30; i++) {
-      a = 3.1416 - .8 + i / 29 * 1.6; z = 560 + rnd(i, 81) * 200; w = 26 + rnd(i, 82) * 26; h = (30 + rnd(i, 83) * 60 + 120 * Math.exp(-Math.pow((a - 3.05) / .28, 2)) * rnd(i, 84)) * e;
-      box(Math.sin(a) * z, -20, Math.cos(a) * z, 2, w, h, w, rnd(i, 85), 1, 1, 1, 1.2, -a, 0, rnd(i, 86));
+      a = 3.1416 - .8 + i / 29 * 1.6; z = 560 + rnd(i, 81) * 200; w = 26 + rnd(i, 82) * 26; h = (30 + rnd(i, 83) * 60 + 120 * Math.exp(-Math.pow((a - 3.05) / .28, 2)) * rnd(i, 84));
+      box(Math.sin(a) * z, -20, Math.cos(a) * z, 2, w, h, w, rnd(i, 85), 1, 1, 1, 1.2, -a, 0, rnd(i, 86), e);
     }
     /* TRK 04: the mast on the point, and what it is saying */
-    e = env(T, 2.98, 3.2, 4.0, 4.2);
+    e = env(T, 2.9, 3.14, 3.92, 4.24);
     if (e > .01) {
       a = -1.21 + (T - 3.5) * .16; z = 250; x = Math.sin(a) * z; var zz = Math.cos(a) * z, y0 = seaY, H = 52;
-      box(x, y0, zz, 0, 70, 7, 46, 0, .035, .02, .07, 0, .3, 0); box(x + 14, y0 + 5, zz + 4, 0, 34, 6, 30, 0, .035, .02, .07, 0, .8, 0);
+      box(x, y0, zz, 0, 70, 7, 46, 0, .035, .02, .07, 0, .3, 0, 0, e); box(x + 14, y0 + 5, zz + 4, 0, 34, 6, 30, 0, .035, .02, .07, 0, .8, 0, 0, e);
       /* lighthouse body, then lattice mast */
-      box(x, y0 + 7, zz, 0, 6, 17, 6, 0, .42, .36, .55, 0, .4, 0); box(x, y0 + 12, zz, 0, 6.2, 4, 6.2, 0, .5, .05, .16, 0, .4, 0); box(x, y0 + 24, zz, 0, 4, 3, 4, 0, 1.6, 1.3, .8, 1.2 * e, .4, 0); box(x, y0 + 27, zz, 0, 5, 1.4, 5, 0, .3, .04, .1, 0, .4, 0);
+      box(x, y0 + 7, zz, 0, 6, 17, 6, 0, .42, .36, .55, 0, .4, 0, 0, e); box(x, y0 + 12, zz, 0, 6.2, 4, 6.2, 0, .5, .05, .16, 0, .4, 0, 0, e); box(x, y0 + 24, zz, 0, 4, 3, 4, 0, 1.6, 1.3, .8, 1.2 * e, .4, 0, 0, e); box(x, y0 + 27, zz, 0, 5, 1.4, 5, 0, .3, .04, .1, 0, .4, 0, 0, e);
       for (i = 0; i < 7; i++) { var y1 = y0 + 28 + i * 3.6, ww = 2.6 * (1 - i / 9); line(x - ww, y1, zz, .5, ww * 2 * .85, 3.6, 0, 0, .8 * e, .25 * e, .5 * e, .6); line(x + ww, y1, zz, .5, -ww * 2 * .85, 3.6, 0, 0, .8 * e, .25 * e, .5 * e, .6); }
       var ty = y0 + 28 + 27; line(x, y0 + 28, zz, .45, 0, 27, 0, 0, .7 * e, .5 * e, .9 * e, .6); line(x, ty, zz, 7, 0, 0, 0, 0, .1 * e, .95 * e, 1.1 * e, .1);
       /* carrier rings, facing the listener */
@@ -1068,8 +1194,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     /* TRK 06: the place we were going, standing in the light */
     e = env(T, 4.7, 5.0, 6, 7);
     if (e > .01) for (i = 0; i < 34; i++) {
-      k = i & 1 ? 1 : -1; x = k * (64 + (i >> 1) * 17 + rnd(i, 91) * 9); w = 11 + rnd(i, 92) * 12; h = (12 + rnd(i, 93) * 30 + (k > 0 ? 54 : 30) * Math.exp(-Math.pow((Math.abs(x) - 165) / 48, 2)) * (.5 + .5 * rnd(i, 97))) * e;
-      box(x, -2, 760 - rnd(i, 94) * 60, 0, w, h, w, 0, .06, .008, .09, 0, 0, 0, 0);
+      k = i & 1 ? 1 : -1; x = k * (64 + (i >> 1) * 17 + rnd(i, 91) * 9); w = 11 + rnd(i, 92) * 12; h = (12 + rnd(i, 93) * 30 + (k > 0 ? 54 : 30) * Math.exp(-Math.pow((Math.abs(x) - 165) / 48, 2)) * (.5 + .5 * rnd(i, 97)));
+      box(x, -2, 760 - rnd(i, 94) * 60, 0, w, h, w, 0, .06, .008, .09, 0, 0, 0, 0, e);
     }
   }
 
@@ -1088,6 +1214,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     st = st || {}; W = st.W || innerWidth; H = st.H || innerHeight;
     gov.fit(cv, W, H);
     var w = cv.width, h = cv.height, asp = w / h, port = asp < .82, dt = st.dt || 0;
+    var Tc = T; if (st.place !== undefined && !st.rm) T = st.place; /* Tc: where the tape is; T: where the car is */
     var D = st.d === undefined ? T * KM : st.d, rm = !!st.rm, beat = rm ? .3 : (st.bass || 0);
     moodAt(T);
     amp[0] = mood[3]; amp[1] = mood[4];
@@ -1100,8 +1227,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     /* where the car is: right lane until the road runs out of lanes, then
        the middle, then gone up the light */
     var cu = 1.85 * (1 - smooth((T - 4.75) / .3)), cs = T > 5.05 ? Math.pow((T - 5.05) / .8, 3) * 130 : 0;
-    var c = camAt(T); if (ACI.B3D.pose) for (var pk in ACI.B3D.pose) c[pk] = ACI.B3D.pose[pk]; /* stills rig */
-    var D2R = Math.PI / 180, dist = c.dist * (port ? c.md : 1), sh = rm ? 0 : clamp(sm.sp / 160, 0, 1);
+    var c = camAt(Tc, port); if (ACI.B3D.pose) for (var pk in ACI.B3D.pose) c[pk] = ACI.B3D.pose[pk]; /* stills rig */
+    var D2R = Math.PI / 180, dist = c.dist, sh = rm ? 0 : clamp(sm.sp / 160, 0, 1);
     if (asp >= .82 && asp < 1.45) dist *= 1 + (1.45 - asp) * .35;
     var az = c.az * D2R, el = c.el * D2R, hd = Math.atan(rsx(0)) * .92;
     var bw = rm ? 0 : Math.sin(time * .43) * .012 + Math.sin(time * .29) * .01;
@@ -1114,7 +1241,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     var jx = (Math.sin(time * 31) + Math.sin(time * 47.3)) * .006 * sh, jy = (Math.sin(time * 37.7) + Math.sin(time * 53.1)) * .008 * sh;
     eye[0] += jx; eye[1] = Math.max(eye[1] + jy, tg[1] - c.ty + .42);
     var fov = (c.fov + sm.blur * 13 + (st.turbo ? 5 : 0)) * D2R; if (port) fov = Math.min(1.22, fov * 1.22);
-    var tanF = Math.tan(fov / 2), sx = port ? c.mx : c.sx, sy = port ? c.my : c.sy;
+    var tanF = Math.tan(fov / 2), sx = c.sx, sy = c.sy;
     var near = .2, pr = M.persp(fov, asp, near, 3200); pr[8] = -sx; pr[9] = -sy;
     lean += ((-rsx(30) + rsx(0)) * .25 - lean) * (rm ? 1 : Math.min(1, dt * 2));
     var up = [Math.sin(lean) * .6, 1, 0], vw = M.look(eye, tg, up), vp = M.mul(pr, vw);
@@ -1122,12 +1249,12 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
 
     /* the sun: two radii of story. It clears the horizon through TRK 05 and
        then simply keeps coming. */
-    var rise = smooth((T - 4.3) / .75), sw = smooth((T - 5) / 1), sR = .05 + .085 * rise + .36 * sw;
-    sun[1] = sR; sun[0] = sR * (-1 + 1.62 * rise) + sw * .02; sun[2] = smooth((T - 4.28) / .3);
+    var rise = smooth((T - 4.58) / .62), sw = smooth((T - 5) / 1), sR = .05 + .085 * rise + .36 * sw;
+    sun[1] = sR; sun[0] = sR * (-1 + 1.62 * rise) + sw * .02; sun[2] = smooth((T - 4.3) / .4); /* the glow is up long before the disc is */
     var mA = -.96, me = .30, mo = env(T, 2.8, 3.15, 4.15, 4.6);
     moon[0] = Math.sin(mA) * Math.cos(me); moon[1] = Math.sin(me); moon[2] = -Math.cos(mA) * Math.cos(me); moon[3] = mo;
     /* water keeps its own level while the road goes over hills */
-    seaY = (T > 2 ? -11 : -2.6) - amp[1] * (4.5 * Math.sin(ph[2]) + 1.1 * Math.sin(ph[3])) * (T > 2 ? 1 : 0);
+    var hiSea = smooth((T - 1.3) / .8); seaY = mix(-2.6, -11 - amp[1] * (4.5 * Math.sin(ph[2]) + 1.1 * Math.sin(ph[3])), hiSea);
 
     var fwd = -fw3[2] / Math.hypot(fw3[0], fw3[2] || .001), hi = 90 + 650 * smooth((fwd + 1.05) / 1.5), lo = -(90 + 650 * smooth((1.05 - fwd) / 1.5));
     if (GL.coarse) { hi *= .85; lo *= .85; }
@@ -1149,7 +1276,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     upload(E.box, bx); upload(E.lin, li); upload(E.sgn, sg); upload(E.plm, pm);
 
     var lampD = Math.ceil(D / LAMP) * LAMP - D; /* the next lamp ahead of the car */
-    var lampK = T < 2.9 ? (1 - tun.a) : 0;
+    var lampK = (1 - tun.a) * (1 - smooth((T - 2.8) / .15)), brk = (st.brake || 0) * (1 - smooth((T - 4.8) / .3));
     function solids(mir) {
       common(P.box, vp, eye, T, D, time, beat, mir); E.box.draw(undefined, nb);
       if (ns) { common(P.sgn, vp, eye, T, D, time, beat, mir); P.sgn.tex('uAtl', 0, tex); E.sgn.draw(undefined, ns); }
@@ -1158,7 +1285,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       if (carOn) {
         var mm = mir > 0 ? mo3 : mirM;
         common(P.car, vp, eye, T, D, time, beat, mir);
-        P.car.tex('uAtl', 0, tex).set({ uMo: mm, uPop: pop, uHead: head, uBrake: T > 5 ? 0 : (st.braking ? 1 : 0), uLit: lit, uSpin: clamp(sm.sp / 45, 0, 1) * (rm ? .3 : 1), uCar: [cu, cs, T > 5.4 ? .6 : 1, 0],
+        P.car.tex('uAtl', 0, tex).set({ uMo: mm, uPop: pop, uHead: head, uBrake: brk, uLit: lit, uSpin: clamp(sm.sp / 45, 0, 1) * (rm ? .3 : 1), uCar: [cu, cs, 1 - .4 * smooth((T - 5.2) / .4), 0],
           uCp: cp, uFwd: [-Math.sin(yaw), 0, -Math.cos(yaw)], uRgt: [Math.cos(yaw), 0, -Math.sin(yaw)], uLampA: [lampD, 0, Math.round((D + lampD) / LAMP) & 1, lampK] });
         P.car.set({ uWheel: 0, uWh: [0, 0, 0, 0] }); E.car.draw();
         P.car.set({ uWheel: 1 });
@@ -1181,7 +1308,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     solids(1);
     common(P.road, vp, eye, T, D, time, beat, 1);
-    P.road.tex('uRef', 0, ref.t).set({ uDs0: -lo + 40, uDs1: hi + 40, uCar: [cu, cs, carOn ? 1 : 0, 0], uHead: carOn ? head * (T > 4.9 ? .5 : 1) : 0 });
+    P.road.tex('uRef', 0, ref.t).set({ uDs0: -lo + 40, uDs1: hi + 40, uCar: [cu, cs, carOn ? 1 : 0, 0], uHead: carOn ? head * (1 - .5 * smooth((T - 4.6) / .4)) : 0 });
     E.road.draw();
     common(P.gnd, vp, eye, T, D, time, beat, 1);
     /* one hundred rows of lattice, spent where the lens is looking */
@@ -1191,10 +1318,10 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     common(P.sky, vp, eye, T, D, time, beat, 1);
     P.sky.set({ uRay: [tanF * asp, tanF, sx, sy], uR: rt3, uU: up3, uF: fw3, uCloud: [mood[9], mood[10]] }); GL.quad(gl);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-    var stars = env(T, .75, 1.6, 5.0, 5.5) * (T < 2.9 ? .35 : 1) * (T < .9 ? .5 : 1) * (1 - tun.a);
-    if (stars > .01) { common(P.star, vp, eye, T, D, time, beat, 1); P.star.set({ uPx: [w / 2, h / 2], uWarp: rm ? env(T, 4.1, 4.5, 5.2, 5.5) * .35 : env(T, 4.05, 4.4, 5.0, 5.4) * (.35 + .65 * sm.blur), uA: stars * .95 }); E.star.draw(undefined, E.nStar); }
+    var stars = env(T, .75, 1.6, 4.9, 5.5) * mix(.35, 1, smooth((T - 2.75) / .4)) * (1 - tun.a);
+    if (stars > .01) { common(P.star, vp, eye, T, D, time, beat, 1); P.star.set({ uPx: [w / 2, h / 2], uWarp: rm ? env(T, 4.0, 4.5, 4.9, 5.4) * .35 : env(T, 3.95, 4.42, 4.75, 5.35) * (.35 + .65 * sm.blur), uA: stars * .95 }); E.star.draw(undefined, E.nStar); }
     lights(1, [w / 2, h / 2]);
-    if (carOn && head > .02) { P.cone.use().set({ uVP: vp, uMo: mo3, uCam: eye, uCol: [1, .84, .58, head * (.085 + mood[1] * 14) * (1 + lit) * (T > 4.6 ? .5 : 1)] }); E.cone.draw(); }
+    if (carOn && head > .02) { P.cone.use().set({ uVP: vp, uMo: mo3, uCam: eye, uCol: [1, .84, .58, head * (.085 + mood[1] * 14) * (1 + lit) * (1 - .5 * smooth((T - 4.4) / .4))] }); E.cone.draw(); }
     var rain = env(T, .72, .98, 1.86, 2.06);
     if (rain > .01) {
       common(P.rain, vp, eye, T, D, time, beat, 1);
@@ -1202,9 +1329,19 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       /* rain falls in the world; we are the ones moving */
       P.rain.set({ uPx: [w / 2, h / 2], uFl: h / 2 / tanF, uVel: [-1.5, -15, rv], uOff: [tr * 1.5, tr * 15, -(D % 4600)], uCol: [.62, .72, 1, .46 * rain] }); E.rain.draw(undefined, E.nRain);
     }
+    /* FIRST LIGHT: the whiteout belongs to the sun. It opens at the disc and
+       spreads until it is the frame, then lets go a little so the card that
+       follows sits in morning, not in a bulb. */
+    var gb = clamp((T - 5.3) / .7, 0, 1), tail = clamp(st.tail || 0, 0, 1);
+    if (gb > .002) {
+      var sp = M.pt(vp, [eye[0], eye[1] + sR * 900 * .9, eye[2] - 900]), sg2 = .4 + 2.3 * gb * gb;
+      gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      P.flr.use().set({ uC: [sp[0] / sp[3], sp[1] / sp[3]], uAsp: asp, uK: [3.6 * Math.pow(gb, 2.6) * (1 - .84 * smooth(tail)), sg2, 0, 0] }); GL.quad(gl);
+      gl.enable(gl.DEPTH_TEST);
+    }
     gl.depthMask(true); gl.disable(gl.BLEND);
 
-    var white = smooth((T - 5.78) / .22) * .94;
+    var white = smooth((T - 5.86) / .18) * mix(.8, .06, smooth(tail));
     R.end({ bloom: mood[2], thresh: .72, aberr: .005 + sm.blur * .016 + (st.turbo ? .006 : 0), vig: .42, grain: rm ? 0 : .022, t: time, expo: 1.06, fade: [1, .965, .79, white] });
 
     /* where the car ended up on screen, for the tap target */
@@ -1216,7 +1353,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   function carLights(u, s, head, lit, facing, beat, T, st) {
     /* offsets follow the bend because the capsule itself is on the road */
     var back = clamp(-facing + .25, 0, 1), front = clamp(facing, 0, 1), q;
-    var br = (st.braking ? 1.6 : 1) * (1 + beat * .2);
+    var br = (1 + .6 * (st.brake || 0)) * (1 + beat * .2);
     line(u - .86, .72, s - 2.2, .62, .5, 0, 0, 1, .55 * back * br, .02 * br, .07 * back * br, 0);
     line(u + .36, .72, s - 2.2, .62, .5, 0, 0, 1, .55 * back * br, .02 * br, .07 * back * br, 0);
     if (head > .02) for (q = -1; q <= 1; q += 2) {
@@ -1228,7 +1365,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   ACI.B3D = {
-    KM: KM, ready: false, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
+    KM: KM, ready: false, place: 0, advance: advance, camAt: camAt, moodAt: function (T) { moodAt(T); return [].slice.call(skC).concat([].slice.call(skT), mood.slice(1)); }, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
     supported: function () { return GL.supported(); },
     /* init(canvas, {onReady, onFail, onLost, onRestored}) → bool. False means
        "stay 2D" at once; otherwise onReady or onFail follows when the shaders

@@ -29,6 +29,8 @@
      FLIGHT PLAN. Each section gives an arrival (i) and a departure (o);
      whatever is not named inherits BASE. hz is where the horizon sits,
      in half-screens below centre, so framing survives any aspect ratio.
+     via = what the journey to the next place passes through: fraction of the
+     gap, then only the keys that should differ from a straight blend.
      ============================================================ */
   var KEYS = ['x', 'y', 'z', 'hz', 'yaw', 'roll', 'fov',
     'ar', 'ag', 'ab', 'br', 'bg', 'bb', 'cr', 'cg', 'cb', 'dr', 'dg', 'db',
@@ -62,35 +64,55 @@
   var PLAN = [
     { sel: '#top',
       i: K(DUSKSKY, { sy: .085, si: 1, star: .5, cld: 1, sea: 1, fog: .00062, spd: 5, dc: .96, bloom: .36 }),
-      o: K(DUSKSKY, { y: 10, z: -40, sy: .05, si: 1, star: .55, cld: 1, sea: 1, fog: .00062, spd: 5, dc: .7, bloom: .36 }) },
+      o: K(DUSKSKY, { y: 10, z: -40, sy: .05, si: 1, star: .55, cld: 1, sea: 1, fog: .00062, spd: 5, dc: .82, bloom: .36 }),
+      /* a climbing turn into the cloud deck */
+      via: [[.30, { roll: .035, yaw: -.03 }], [.62, { roll: .075, yaw: -.05 }]] },
     { sel: '#fleet',
       i: K(ORBIT, { y: 430, z: -830, hz: -.20, sy: -.05, si: .4, star: 1, curve: .00026, lit: 1, fog: .0009, dc: .38, de: 1, spd: 5, bloom: .55 }),
-      o: K(ORBIT, { y: 390, z: -1130, hz: .16, sy: -.08, si: .3, star: 1, moon: .25, mx: .62, curve: .00026, lit: 1, fog: .0009, dc: .42, de: 1, spd: 7, bloom: .55 }) },
+      o: K(ORBIT, { y: 396, z: -1100, hz: .14, sy: -.08, si: .3, star: 1, moon: .12, mx: .62, curve: .00026, lit: 1, fog: .0009, dc: .42, de: 1, spd: 7, bloom: .55 }),
+      /* roll over the limb and dive; the moon only comes up once we are under the cloud */
+      via: [[.42, { roll: -.085, yaw: .05, moon: .3 }], [.74, { roll: -.05, yaw: .02 }]] },
     { sel: '#ethos',
-      i: K(NEONSKY, { y: 38, z: -1800, hz: .22, star: 1, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }),
-      o: K(NEONSKY, { y: 30, z: -2560, hz: .12, star: .9, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }) },
+      i: K(NEONSKY, { y: 40, z: -1880, hz: .22, star: 1, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }),
+      o: K(NEONSKY, { y: 32, z: -2370, hz: .13, star: .9, moon: 1, mx: .52, grd: 1, fog: .0019, dc: .42, de: 1.1, spd: 24 }),
+      /* the haze thins at the canyon mouth so the skyline is there to fly at */
+      via: [[.46, { y: 40, fog: .00155, spd: 19, roll: .03 }]] },
     { sel: '#channels',
-      i: K(CITYSKY, { y: 66, z: -3560, hz: .18, star: .5, moon: .8, mx: .4, str: 1, fog: .0024, dc: .42, de: 1.15, spd: 15 }),
-      o: K(CITYSKY, { y: 40, z: -4500, hz: .06, star: .3, moon: .4, mx: .4, str: 1, fog: .0026, dc: .42, de: 1.15, spd: 13 }) },
+      i: K(CITYSKY, { y: 68, z: -3440, hz: .18, star: .5, moon: .8, mx: .4, str: 1, fog: .0021, dc: .42, de: 1.15, spd: 15 }),
+      o: K(CITYSKY, { y: 54, z: -4080, hz: .09, star: .35, moon: .5, mx: .4, str: 1, fog: .0024, dc: .42, de: 1.15, spd: 14 }),
+      /* peel off the rooftops and down between the towers; rain finds us low */
+      via: [[.38, { y: 34, roll: -.07, yaw: .03, rain: .08 }], [.70, { roll: -.03, rain: .5 }]] },
     { sel: '#operator',
-      i: K(RAINSKY, { y: 8.5, z: -5000, hz: .10, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }),
-      o: K(RAINSKY, { y: 7.5, z: -5500, hz: .16, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }) },
+      i: K(RAINSKY, { y: 8.5, z: -4960, hz: .10, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }),
+      o: K(RAINSKY, { y: 7.8, z: -5290, hz: .15, star: .12, str: 1, fog: .0040, dc: .34, de: 1.2, rain: .9, spd: 4, bloom: .68 }),
+      /* the rain gives out before the buildings do: open sky at the end of the street */
+      via: [[.46, { y: 14, rain: .22, fog: .0026, star: .55, roll: .035 }], [.72, { y: 27, rain: 0, fog: .0019, star: .85 }]] },
     { sel: '#contact',
-      i: K(MASTSKY, { y: 44, z: -6240, hz: .46, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
-      o: K(MASTSKY, { y: 58, z: -6560, hz: .30, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }) },
+      i: K(MASTSKY, { y: 44, z: -6190, hz: .46, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
+      o: K(MASTSKY, { y: 57, z: -6480, hz: .32, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
+      /* moon out first, then the portal has the sky to itself */
+      via: [[.30, { moon: .45 }], [.55, { y: 40, moon: 0, roll: -.03, tt: .25 }]] },
     { sel: '#text',
-      i: K(DEEP, { y: 30, z: -7330, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }),
-      o: K(DEEP, { y: 30, z: -8000, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }) },
+      i: K(DEEP, { y: 30, z: -7350, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }),
+      o: K(DEEP, { y: 30, z: -7740, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }) },
     { sel: '#deck',
-      i: K(DEEP, { y: 30, z: -8250, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 30, td: 1 }),
-      o: K(DEEP, { y: 30, z: -8850, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 30, td: 1 }) },
+      i: K(DEEP, { y: 30, z: -8230, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 26, td: 1 }),
+      o: K(DEEP, { y: 30, z: -8560, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 26, td: 1 }) },
     { sel: '#arcade',
-      i: K(DEEP, { y: 30, z: -9050, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }),
-      o: K(DEEP, { y: 30, z: -9600, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }) },
+      i: K(DEEP, { y: 30, z: -9080, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }),
+      o: K(DEEP, { y: 30, z: -9330, hz: 0, fog: .004, dc: .44, de: 1, spd: 17, ta: 1 }),
+      /* first light is waiting outside long before the walls end */
+      via: [[.34, sunup({ y: 30, z: -9640, dc: .46, spd: 10, hz: .02, ta: 1 })], [.72, sunup({ y: 24, z: -9990, dc: .50, spd: 6, hz: .10, ta: 1 })]] },
     { sel: 'footer.footer',
-      i: K(DAWN, { y: 13, z: BAY2 + 5, hz: .18, sy: .03, si: 1, star: .25, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .5, de: .95, bloom: .38 }),
+      i: K(DAWN, { y: 13, z: BAY2 + 5, hz: .18, sy: .05, si: 1, star: .25, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .5, de: .95, bloom: .38 }),
       o: K(DAWN, { y: 8, z: BAY2 - 25, hz: -.02, sy: .19, si: 1.05, star: .15, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .40, de: 1, bloom: .38 }) }
   ];
+  function sunup(o) {
+    var d = { sy: -.02, si: 1, star: .3, cld: 1, sea: 1, fog: .0007, bloom: .42 }, k;
+    for (k in DAWN) d[k] = DAWN[k];
+    for (k in o) d[k] = o[k];
+    return d;
+  }
 
   /* ============================================================
      SHADERS
@@ -184,7 +206,7 @@
      gate live in the vertex shader so the CPU never touches a building. */
   var CITY_VS = COM + [
     'in vec3 pos,nrm;in vec4 a,b;uniform mat4 uVP;uniform vec4 uW;uniform vec2 uGt;uniform float uMir,uSp;out vec3 P,Q,Nn;flat out vec4 I;out float H;',
-    'void main(){float z=a.y;if(uW.x>0.){z+=uDr;float top=uCam.z+70.;z=top-mod(top-z,uW.x);}z+=uW.y;float g=uW.x>0.?gate(z,uGt.x,uGt.y):1.;',
+    'void main(){float z=a.y,far=1.;if(uW.x>0.){z+=uDr;float top=uCam.z+70.;z=top-mod(top-z,uW.x);far=smoothstep(top-uW.x,top-uW.x+130.,z);}z+=uW.y;float g=uW.x>0.?gate(z,uGt.x,uGt.y)*far:1.;',
     ' vec3 s=vec3(a.z,b.x*g,a.w);vec3 w=vec3(a.x*mix(1.,uSp,step(uW.x,0.)),b.y*g,z);Q=vec3(pos.x*s.x,(pos.y+.5)*s.y,pos.z*s.z);P=w+Q;H=s.y;Nn=nrm;I=vec4(b.z,b.w,s.xz);',
     ' vec3 R=P;R.y*=uMir;P=R;gl_Position=uVP*vec4(R,1.);if(g<.01)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var CITY_FS = COF + [
@@ -205,19 +227,19 @@
     ' o=vec4(haze(col,P),1.);}'].join('\n');
 
   var TER_VS = COM + [
-    'in vec2 ij;uniform mat4 uVP;uniform float uZc,uUp;uniform vec4 uTg;out vec3 P;out vec2 G;out float Hh;',
+    'in vec2 ij;uniform mat4 uVP;uniform float uZc,uUp;uniform vec2 uGr;uniform vec4 uTg;out vec3 P;out vec2 G;out float Hh,Al;',
     'float path(float z){return sin(z*.0052)*30.+sin(z*.0131)*10.;}',
     'float ridge(vec2 p){float n=vnoise(p)*2.-1.;return 1.-abs(n);}',
     'void main(){float zc=uZc-ij.y*8.,x=(ij.x)*8.;float z=zc+uDr;float d=abs(x-path(zc));float m=smoothstep(20.,120.,d);',
     ' float r=ridge(vec2(x,zc)*.012);float h=m*(8.+r*r*86.+ridge(vec2(x,zc)*.034+5.)*26.)+smoothstep(140.,460.,d)*70.*ridge(vec2(x,zc)*.0042+3.);',
-    ' float g=gate(z,uTg.x,uTg.y)+gate(z,uTg.z,uTg.w)*.42;g*=uUp;P=vec3(x,h*g+.02,z);G=vec2(x,zc)/8.;Hh=h;gl_Position=uVP*vec4(P,1.);if(g<.004)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
+    ' float g=gate(z,uTg.x,uTg.y)+gate(z,uTg.z,uTg.w)*.42;g*=uUp;P=vec3(x,h*g+.02,z);G=vec2(x,zc)/8.;Hh=h;Al=uUp*smoothstep(uGr.y,uGr.y-14.,ij.y)*smoothstep(uGr.x,uGr.x-9.,abs(ij.x));gl_Position=uVP*vec4(P,1.);if(g<.004)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var TER_FS = COF + [
-    'in vec3 P;in vec2 G;in float Hh;out vec4 o;',
+    'in vec3 P;in vec2 G;in float Hh,Al;out vec4 o;',
     'void main(){vec3 n=normalize(cross(dFdx(P),dFdy(P)));if(n.y<0.)n=-n;float l=length(P-uCam);float t=clamp(Hh/110.,0.,1.);',
     ' vec3 c=vec3(.016,.004,.05)+vec3(.13,.008,.20)*max(dot(n,normalize(vec3(.3,.35,-1.))),0.)*(.4+t)+vec3(.02,.07,.13)*max(dot(n,normalize(vec3(-.8,.4,.4))),0.)*t;',
     ' float g=max(line(G.x,.022),line(G.y,.022));vec3 lc=mix(PINK,CYAN,smoothstep(.12,.72,t));',
     /* pulses run up the valley; bass opens them up */
-    ' float pu=pow(.5+.5*sin(G.y*.16+uT*2.2),18.);c+=lc*g*(.62+uAu.x*.8+pu*(1.1+uAu.y*1.4));c+=lc*exp(-Hh*.10)*.035;o=vec4(haze(c,P),1.);}'].join('\n');
+    ' float pu=pow(.5+.5*sin(G.y*.16+uT*2.2),18.);c+=lc*g*(.62+uAu.x*.8+pu*(1.1+uAu.y*1.4));c+=lc*exp(-Hh*.10)*.035;o=vec4(haze(c,P)*Al,Al);}'].join('\n');
 
   /* Palms: a real mesh, back-lit. Kept near black, because a silhouette
      is what makes the sky behind it look like light. */
@@ -243,14 +265,16 @@
     ' c+=PINK*step(abs(L.y+.02),.05)*step(.40,abs(L.x))*step(abs(L.x),.60)*.8;o=vec4(haze(c,P),1.);}'].join('');
 
   /* The wall pinches shut at the end of the mesh, so its far edge is never a
-     hole in the sky; past the real exit it is transparent and dawn gets in. */
+     hole in the sky; past the real exit it is transparent and dawn gets in.
+     Seen from far outside the end fades instead, so the portal materialises
+     over the hills rather than irising open. */
   var TUN_VS = COM + [
     'in vec2 aj;uniform mat4 uVP;uniform vec2 uGt;uniform vec3 uTs;uniform sampler2D uH;out vec3 P;out vec2 U;out float Sp,Al;',
     'vec2 bend(float w){return vec2(sin(w*.0105)*15.+sin(w*.0237)*4.,sin(w*.0083+1.)*9.);}',
     'void main(){float z=uCam.z+8.-aj.y*3.3;float w=z-uDr;float th=aj.x*6.28318;float b=abs(fract(aj.x+.25)*2.-1.);',
     ' Sp=textureLod(uH,vec2(b*.92+.02,aj.y/126.),0.).r;float R=23.-Sp*(4.*uTs.x+11.*uTs.y+1.2*uTs.z);R+=44.*exp(-(uGt.x-z)/26.)*step(z,uGt.x);R*=1.-smoothstep(118.,126.,aj.y);',
     ' float k=uTs.z;vec2 d=vec2(cos(th),sin(th));float sq=1./max(abs(d.x),abs(d.y));d*=mix(1.,sq*.88,k);', /* the arcade is square */
-    ' float g=smoothstep(uGt.x,uGt.x-14.,z)*gate(z,1e6,uGt.y+40.);vec2 c=bend(w)*smoothstep(uGt.x,uGt.x-300.,z)*smoothstep(uGt.y,uGt.y+300.,z);P=vec3(c.x+d.x*R,30.+c.y+d.y*R,z);U=vec2(aj.x,w);Al=g;gl_Position=uVP*vec4(P,1.);if(z>uGt.x)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
+    ' float g=smoothstep(uGt.x,uGt.x-14.,z)*gate(z,1e6,uGt.y+40.);vec2 c=bend(w)*smoothstep(uGt.x,uGt.x-300.,z)*smoothstep(uGt.y,uGt.y+300.,z);P=vec3(c.x+d.x*R,30.+c.y+d.y*R,z);U=vec2(aj.x,w);Al=g*mix(1.,smoothstep(126.,102.,aj.y),smoothstep(uGt.x+230.,uGt.x+330.,uCam.z));gl_Position=uVP*vec4(P,1.);if(z>uGt.x)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var TUN_FS = COF + [
     'in vec3 P;in vec2 U;in float Sp,Al;out vec4 o;uniform vec3 uTs;uniform vec2 uGt;',
     'const int INV[24]=int[24](24,60,126,219,255,36,90,165, 60,126,255,153,255,102,90,129, 24,60,126,255,255,126,60,24);',
@@ -276,17 +300,20 @@
     ' else{w.z+=uDr;float top=uCam.z+20.;w.z=top-mod(top-w.z,uW.x);float g=gate(w.z,uGt.x,uGt.y);w.xy+=q*a.w*g;w.y*=uMir;C.rgb*=g;}',
     ' P=w;gl_Position=uVP*vec4(w,1.);}'].join('\n');
   var ADD_FS = COF + [
-    'in vec2 U;flat in vec4 C;in vec3 P;out vec4 o;uniform float uMode,uMir;uniform sampler2D uAt,N;',
+    'in vec2 U;flat in vec4 C;in vec3 P;out vec4 o;uniform float uMode,uMir,uK;uniform sampler2D uAt,N;',
     'void main(){float l=length(P-uCam);if(uMode<.5){float d=length(U);float g=max(0.,1.-d);o=vec4(C.rgb*(g*g*g*.7+smoothstep(.16,.0,d)*1.6)*C.a,0.);}',
     ' else if(uMode<1.5){float d=length(U),f=fwidth(d);float r=smoothstep(.97+f,.97,d)*smoothstep(.90-f*2.,.97,d);r+=.18*smoothstep(1.,.5,d)*smoothstep(.2,1.,d);o=vec4(C.rgb*r*C.a*exp(-l*.0022),0.);}',
     ' else{float id=C.a;vec2 t=U*.5+.5;if(uMir<0.)t.x+=(texture(N,vec2(P.y*.12,(P.z-uDr)*.07+uT*.05)).r-.5)*.22;t=clamp(t,.01,.99);t.y=1.-t.y;vec2 k=(t+vec2(mod(id,4.),floor(id/4.)))/vec2(4.,2.);vec4 s=texture(uAt,k);',
-    '  float bz=.86+.14*sin(uT*31.*fract(C.r*7.3+id*.37)+id*9.);float n=smoothstep(16.,52.,l)*exp(-l*uFogK*.9);float m=uMir<0.?.62:1.25;o=vec4((C.rgb*(s.r*1.25+s.g*.8)+vec3(1.,.9,.95)*s.g*.55)*n*m*bz,0.);}}'].join('\n');
+    '  float bz=.86+.14*sin(uT*31.*fract(C.r*7.3+id*.37)+id*9.);float n=smoothstep(16.,52.,l)*exp(-l*uFogK*.9);float m=uMir<0.?.62*uK:1.25;o=vec4((C.rgb*(s.r*1.25+s.g*.8)+vec3(1.,.9,.95)*s.g*.55)*n*m*bz,0.);}}'].join('\n');
 
   /* Streaks: traffic on the avenue, air lanes above it, and rain */
   var STK_VS = COM + [
-    'in vec3 pos;in vec4 a,b;uniform mat4 uVP;uniform vec4 uW;uniform vec2 uGt;uniform float uMode,uMir;out vec4 C;out float V;out vec3 P;',
+    'in vec3 pos;in vec4 a,b;uniform mat4 uVP;uniform vec4 uW;uniform vec2 uGt;uniform float uMode,uMir,uRn,uPh;out vec4 C;out float V;out vec3 P;',
     'void main(){vec3 w;float g=1.;if(uMode<.5){float z=a.z+uDr+uT*a.w;float top=uCam.z+90.;z=top-mod(top-z,uW.x);g=gate(z,uGt.x,uGt.y);V=pos.z+.5;if(a.w<0.)V=1.-V;',
     '  w=vec3(a.x+pos.x*.42,a.y+pos.y*.26,z+pos.z*b.w);C=vec4(b.rgb*g,1.);}',
+    /* warp: threads hung on the lens, not on the world. World-fixed ones would
+       jump a random distance every frame at this speed, and that is a strobe. */
+    ' else if(uMode>1.5){vec3 s=mod(a.xyz+vec3(0.,0.,uPh*(.7+.6*fract(a.y))),vec3(90.,60.,86.))-vec3(45.,30.,85.);w=uCam+s+vec3(pos.x*.055,pos.y*.055,pos.z*(3.+26.*uRn));V=.5+pos.z;C=vec4(mix(vec3(1.,.12,.85),vec3(.15,.85,1.),step(.62,fract(a.x*7.3)))*(.5+.8*fract(a.z)),1.);}',
     ' else{vec3 s=a.xyz;s.y-=uT*a.w;s.z+=uDr;s.x+=uT*3.;vec3 o=uCam-vec3(45.,uCam.y+2.,85.);w=o+mod(s-o,vec3(90.,60.,86.));V=.55+pos.z;w+=vec3(pos.x*.045+pos.z*.09,-pos.z*b.w,0.);C=vec4(b.rgb,1.);}',
     ' w.y*=uMir;P=w;gl_Position=uVP*vec4(w,1.);if(g<.02)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var STK_FS = COF + 'in vec4 C;in float V;in vec3 P;out vec4 o;uniform float uMode,uMir,uRn;void main(){float l=length(P-uCam);float n=smoothstep(5.,30.,l);if(uMode>.5)o=vec4(C.rgb*V*uRn*.46*smoothstep(3.,12.,l)*exp(-l*.02),0.);else o=vec4(C.rgb*pow(clamp(V,0.,1.),2.2)*n*exp(-l*uFogK*.8)*(uMir<0.?.35:1.25),0.);}';
@@ -586,43 +613,84 @@
      FLIGHT COMPUTER: scroll -> state, monotone cubic so the camera
      never overshoots a waypoint however lopsided the sections are.
      ============================================================ */
-  var kx = [], kv = [], km = [], W = 0, H = 0, S = new Float32Array(NK), scr = 0, cur = -1, vel = 0;
+  var kx = [], kv = [], km = [], W = 0, H = 0, VH = 1, S = new Float32Array(NK), scr = 0, cur = -1, tv = 0, warp = 0, wph = 0;
+  var LUT = null, LN = 0, LH = 1; /* the finished path: B-spline control rows, LH px apart */
+  function knot(x, row) { kx.push(x); kv.push(row); }
+  /* the gap between two places, bent through whatever the plan hangs in it */
+  function through(a, b, t, over) {
+    var e = t * t * (3 - 2 * t);
+    return KEYS.map(function (k, i) { return over[k] !== undefined ? over[k] : a[i] + (b[i] - a[i]) * e; });
+  }
   function measure() {
     W = root.clientWidth; H = cv.clientHeight || innerHeight;
-    var y0 = window.scrollY, vh = root.clientHeight, max = Math.max(1, root.scrollHeight - vh), list = [];
+    var y0 = window.scrollY, vh = VH = Math.max(1, root.clientHeight), max = Math.max(1, root.scrollHeight - vh), list = [];
     PLAN.forEach(function (p) {
       var el = document.querySelector(p.sel); if (!el) return;
       var b = el.getBoundingClientRect(); if (b.height < 2) return;
       list.push({ p: p, t: b.top + y0, b: b.bottom + y0 });
     });
     kx = []; kv = [];
+    /* Leave early, arrive as the title does: the wider the gap, the less the
+       next place has to rush. A section too short for that keeps 30% of itself. */
     list.forEach(function (s, i) {
-      kx.push(i ? s.t - .15 * vh : 0); kv.push(s.p.i);
-      kx.push(i < list.length - 1 ? s.b - .85 * vh : max); kv.push(s.p.o);
+      var last = i === list.length - 1;
+      var arr = i ? s.t - .12 * vh : 0, dep = i ? Math.max(s.b - 1.15 * vh, arr + .3 * (s.b - arr)) : .1 * vh;
+      if (last && i) arr = max - .16 * vh;
+      if (i === list.length - 2) dep = Math.min(dep, max - 1.05 * vh);
+      s.a = arr; s.d = last ? max : Math.max(arr + .08 * vh, dep);
     });
-    var n = kx.length, i, k; if (!n) { kx = [0, 1]; kv = [PLAN[0].i, PLAN[0].i]; n = 2; }
     /* short sections and a short footer can cross waypoints over: re-space
        from the end back, so the sunrise always lands exactly at the bottom */
-    kx[n - 1] = Math.max(max, n);
-    for (i = n - 2; i > 0; i--) kx[i] = Math.min(kx[i], kx[i + 1] - (i === n - 2 ? .16 * vh : .06 * vh));
+    for (var j = list.length - 1; j > 0; j--) {
+      list[j].a = Math.min(list[j].a, list[j].d - .08 * vh);
+      list[j - 1].d = Math.min(list[j - 1].d, list[j].a - .3 * vh);
+    }
+    list.forEach(function (s, i) {
+      var nx = list[i + 1]; knot(s.a, s.p.i); knot(s.d, s.p.o);
+      if (nx) (s.p.via || []).forEach(function (v) { knot(s.d + (nx.a - s.d) * v[0], through(s.p.o, nx.p.i, v[0], v[1])); });
+    });
+    var n = kx.length, i, k; if (!n) { kx = [0, 1]; kv = [PLAN[0].i, PLAN[0].i]; n = 2; }
+    kx[0] = 0; kx[n - 1] = Math.max(kx[n - 1], n);
     for (i = 1; i < n; i++) kx[i] = Math.max(kx[i], kx[i - 1] + 1);
     km = kx.map(function () { return new Float32Array(NK); });
     for (k = 0; k < NK; k++) for (i = 1; i < n - 1; i++) {
       var h0 = kx[i] - kx[i - 1], h1 = kx[i + 1] - kx[i], d0 = (kv[i][k] - kv[i - 1][k]) / h0, d1 = (kv[i + 1][k] - kv[i][k]) / h1;
       if (d0 * d1 > 0) { var w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; km[i][k] = (w1 + w2) / (w1 / d0 + w2 / d1); }
     }
+    bake();
   }
-  function sample(x) {
+  function mono(x, out, at) {
     var n = kx.length, i = 0; x = Math.max(kx[0], Math.min(kx[n - 1], x));
     while (i < n - 2 && x > kx[i + 1]) i++;
     var h = kx[i + 1] - kx[i], t = (x - kx[i]) / h, t2 = t * t, t3 = t2 * t, a = kv[i], b = kv[i + 1], ma = km[i], mb = km[i + 1];
-    for (var k = 0; k < NK; k++) S[k] = (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * h * ma[k] + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * h * mb[k];
+    for (var k = 0; k < NK; k++) out[at + k] = (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * h * ma[k] + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * h * mb[k];
+  }
+  /* The cubic is smooth but its acceleration still steps at every waypoint,
+     and you feel that as a nudge. So it only lays down control points for a
+     uniform B-spline: continuous acceleration, no overshoot, and each place
+     starts bleeding into the next a little before the waypoint says so. */
+  function bake() {
+    var end = kx[kx.length - 1], m = Math.max(4, Math.round(end / (.13 * VH))), i, k;
+    LH = end / m; LN = m + 3; LUT = new Float32Array(LN * NK);
+    for (i = 0; i <= m; i++) mono(i * LH, LUT, (i + 1) * NK);
+    /* odd reflection pins the curve to the first and last frame exactly */
+    for (k = 0; k < NK; k++) { LUT[k] = 2 * LUT[NK + k] - LUT[2 * NK + k]; LUT[(m + 2) * NK + k] = 2 * LUT[(m + 1) * NK + k] - LUT[m * NK + k]; }
+  }
+  function sample(x) {
+    if (!LUT) return;
+    var u = Math.max(0, Math.min(LN - 3, x / LH)), i = Math.min(LN - 4, Math.floor(u)), t = u - i, q = 1 - t, o = i * NK;
+    var a = q * q * q / 6, b = (3 * t * t * t - 6 * t * t + 4) / 6, d = t * t * t / 6, c = 1 - a - b - d;
+    for (var k = 0; k < NK; k++) S[k] = a * LUT[o + k] + b * LUT[o + NK + k] + c * LUT[o + 2 * NK + k] + d * LUT[o + 3 * NK + k];
   }
   function G(k) { return S[KI[k]]; }
-  /* section-space coordinate: scroll distance in legs, so damping feels the
-     same on a phone (tall sections) as on a desktop */
-  function toLeg(y) { var i = 0, n = kx.length; y = Math.max(kx[0], Math.min(kx[n - 1], y)); while (i < n - 2 && y > kx[i + 1]) i++; return i + (y - kx[i]) / (kx[i + 1] - kx[i]); }
-  function fromLeg(l) { var i = Math.max(0, Math.min(kx.length - 2, Math.floor(l))); return kx[i] + (l - i) * (kx[i + 1] - kx[i]); }
+  /* place in the plan as a number, only for holding position across a re-layout */
+  function legOf(y) { var i = 0, n = kx.length; y = Math.max(kx[0], Math.min(kx[n - 1], y)); while (i < n - 2 && y > kx[i + 1]) i++; return i + (y - kx[i]) / (kx[i + 1] - kx[i]); }
+  function legAt(l) { var i = Math.max(0, Math.min(kx.length - 2, Math.floor(l))); return kx[i] + (l - i) * (kx[i + 1] - kx[i]); }
+
+  /* At warp every place melts toward one violet night, so a run past eight
+     skies is one long breath instead of eight flashes. */
+  var HAUL = K(NEONSKY, { fog: .0042, dc: .42, de: .95, si: 0, bloom: .5 });
+  var MELT = ['ar', 'ag', 'ab', 'br', 'bg', 'bb', 'cr', 'cg', 'cb', 'dr', 'dg', 'db', 'fog', 'dc', 'de', 'si', 'bloom'].map(function (k) { return KI[k]; });
 
   var T = 0, drift = 0, px = 0, py = 0, tpx = 0, tpy = 0, frameNo = 0;
   function ss(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
@@ -638,12 +706,14 @@
     gov.fit(cv, W, H);
     var w = cv.width, h = cv.height, asp = w / h, au = ACI.audio();
     var bass = still ? .15 : au.bass, beat = still ? 0 : au.beat, hi = still ? .1 : au.high, lvl = still ? .15 : au.level;
-    sample(fromLeg(cur));
+    sample(cur);
+    var wp = still ? 0 : warp;
+    if (wp > .001) MELT.forEach(function (k) { S[k] += (HAUL[k] - S[k]) * wp * .86; });
 
     /* narrow screens get a taller lens, or a phone sees a slit of the bay */
     var tf = G('fov') * Math.max(1, Math.min(1.62, Math.pow(1.6 / asp, .40)));
-    var spd = still ? 0 : Math.min(1, Math.abs(vel) / 5);
-    tf *= 1 + spd * .16;
+    var lean = still ? 0 : tv / (2.5 + Math.abs(tv)); /* -1..1, soft at both ends */
+    tf *= 1 + lean * lean * .05 + wp * .16;
     var cx = G('x'), cy = G('y'), cz = G('z'), curve = G('curve'), roll = G('roll'), yaw = G('yaw');
     var inCan = Math.min(ss(CAN0, CAN0 - 260, cz), ss(CAN1 - 60, CAN1 + 240, cz));
     var inTun = Math.min(ss(TUN0, TUN0 - 300, cz), ss(TUN1, TUN1 + 300, cz));
@@ -661,7 +731,7 @@
     cx += px * (inTun > 0 ? 3 : 1.5) + Math.sin(T * .21) * .5 * idle; cy += -py * .9 + Math.sin(T * .33) * .35 * idle * sway;
     cy = Math.max(2, cy); yaw += px * .035; roll += px * -.008;
     var dip = Math.asin(Math.min(.9, Math.sqrt(2 * curve * cy)));
-    var pitch = Math.atan(G('hz') * tf) - dip - py * .018 + (inTun ? (bendY(zc - 60) - bendY(zc)) / 60 * inTun * .8 : 0);
+    var pitch = Math.atan(G('hz') * tf) - lean * .014 - dip - py * .018 + (inTun ? (bendY(zc - 60) - bendY(zc)) / 60 * inTun * .8 : 0);
     var cp = Math.cos(pitch), f = [Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
     var V = M.look([cx, cy, cz], [cx + f[0], cy + f[1], cz + f[2]], [Math.sin(roll), Math.cos(roll), 0]);
     var VP = M.mul(M.persp(2 * Math.atan(tf), asp, .5, 3200), V);
@@ -712,7 +782,7 @@
 
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     /* the city, and its double in the wet asphalt */
-    var wrap = [CITY_L, 0, 0, 0], gt = [CIT0, CIT1], cityOn = cz < CIT0 + 900 && cz > CIT1 - 20;
+    var wrap = [CITY_L, 0, 0, 0], gt = [CIT0, CIT1], cityOn = cz < CIT0 + 1250 && cz > CIT1 - 20;
     if (cityOn) {
       P(R.pCity).tex('N', 0, R.noise).set({ uW: wrap, uGt: gt, uSil: 0, uMir: -1 }); R.city.draw(undefined, A.city.n);
       R.pCity.set({ uMir: 1 }); R.city.draw(undefined, A.city.n);
@@ -722,8 +792,11 @@
       P(R.pCity).tex('N', 0, R.noise).set({ uW: [0, bay, 0, 0], uGt: [0, 0], uSil: 1, uMir: 1 }); R.skyline.draw(undefined, A.sky.n);
       if (cz > -320 || cz < BAY2 + 400) { P(R.pPalm); R.palms.draw(undefined, A.palms.n); }
     }
-    if (R.pTer && ((cz < CAN0 + 900 && cz > CAN1 - 30) || (cz < HIL0 + 700 && cz > HIL1 - 60))) {
-      P(R.pTer).set({ uZc: Math.floor((cz - drift) / 8) * 8 + 40, uTg: [CAN0, CAN1, HIL0, HIL1], uUp: ss(-1120, -1420, cz) }); R.ter.draw();
+    if (R.pTer && ((cz < CAN0 + 340 && cz > CAN1 - 30) || (cz < HIL0 + 700 && cz > HIL1 - 60))) {
+      P(R.pTer).set({ uZc: Math.floor((cz - drift) / 8) * 8 + 40, uTg: [CAN0, CAN1, HIL0, HIL1], uUp: ss(-1170, -1400, cz), uGr: [(LITE ? 96 : 124) / 2, LITE ? 96 : 122] });
+      /* the mesh is a rectangle and from altitude it looks like one: its rim is
+         glass, and the whole valley develops while the cloud is around us */
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); R.ter.draw(); gl.disable(gl.BLEND);
     }
     gn = 0;
     var mastOn = R.pStr && cz < HIL0 + 800 && cz > HIL1 + 60;
@@ -736,13 +809,13 @@
     }
     /* the jet: crosses the sunset now and then, then flies wing beside us up top */
     var hi2 = ss(230, 380, cy), jm = null, jp = null, js = 1;
-    if (cz > -330 && cy < 130) {
+    if (cz > -330 && cy < 230) {
       var jt = ((T + 13) % 34) / 17; /* half the cycle is empty sky */
       if (jt < 1) { js = 2.0; jp = [(-250 + 500 * jt) * Math.max(.6, spread), 92 + 26 * jt, -250 - 30 * jt]; jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(-1.45), M.rotX(.09), M.rotZ(-.16), M.scale(js, js, js)); }
     } else if (hi2 > .3 && cz > -1300) {
       var tr = (cz + 830) / -300; /* 0..1 through the fleet leg: it slowly pulls ahead */
       js = 1.9; var half = 74 * tf * asp;
-      jp = [cx + half * (.70 + .16 * Math.sin(T * .13)) + (1 - hi2) * 120, cy + 3 + 13 * tf - dip * 46 + Math.sin(T * .5) * 1.2, cz - 62 - tr * 34];
+      jp = [cx + half * (.70 + .16 * Math.sin(T * .13)) + (1 - hi2) * 120 + ss(-1080, -1290, cz) * 150, /* peels off before the dive */ cy + 3 + 13 * tf - dip * 46 + Math.sin(T * .5) * 1.2, cz - 62 - tr * 34];
       jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(.42), M.rotX(.05), M.rotZ(-.20 + Math.sin(T * .37) * .07), M.scale(js, js, js));
     }
     if (jm) {
@@ -771,7 +844,7 @@
     }
     gl.blendFunc(gl.ONE, gl.ONE);
     if (cityOn && R.pStk) {
-      P(R.pAdd).tex('uAt', 1, R.atlas).tex('N', 0, R.noise).set({ uMode: 2, uW: wrap, uGt: gt, uMir: -1 }); gl.disable(gl.DEPTH_TEST); if (cy < 34) R.signs.draw(undefined, A.signs.n);
+      P(R.pAdd).tex('uAt', 1, R.atlas).tex('N', 0, R.noise).set({ uMode: 2, uW: wrap, uGt: gt, uMir: -1 }); var wet = 1 - ss(16, 34, cy); if (wet > 0) { gl.disable(gl.DEPTH_TEST); R.pAdd.set({ uK: wet }); R.signs.draw(undefined, A.signs.n); }
       gl.enable(gl.DEPTH_TEST); R.pAdd.set({ uMir: 1 }); R.signs.draw(undefined, A.signs.n);
       P(R.pStk).set({ uMode: 0, uW: wrap, uGt: gt, uMir: 1, uRn: 0 }); R.cars.draw(undefined, A.cars.n);
       if (G('rain') > .02) { R.pStk.set({ uMode: 1, uRn: G('rain') }); R.rain.draw(undefined, A.rain.n); }
@@ -781,12 +854,17 @@
 
     /* reading shade. Copy columns are 1180 wide; on phones that is everything. */
     gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
-    var veil = 1 - .55 * ss(.35, 1, spd), dc = G('dc'), de = G('de'), wide = ss(700, 1200, W);
+    var veil = 1 - .62 * wp, dc = G('dc'), de = G('de'), wide = ss(700, 1200, W);
     if (wide < 1) de = de + (Math.min(de, dc * 1.35) - de) * (1 - wide);
     R.shade.use().set({ uD: [dc * veil, de * veil, Math.min(1.1, 1120 / W), 0] }); GL.quad(gl);
+    /* after the shade: the threads are what you see while the places go by */
+    if (wp > .02 && R.pStk) {
+      gl.blendFunc(gl.ONE, gl.ONE);
+      P(R.pStk).set({ uMode: 2, uMir: 1, uRn: wp, uPh: wph, uW: wrap, uGt: gt }); R.rain.draw(undefined, A.rain.n);
+    }
     gl.depthMask(true);
 
-    R.post.end({ bloom: G('bloom') + bass * .22, thresh: .72, aberr: .003 + spd * .009 + beat * .002, vig: .42, grain: .025, t: still ? 1 : T });
+    R.post.end({ bloom: G('bloom') + bass * .22, thresh: .72, aberr: .003 + wp * .008 + beat * .002, vig: .42, grain: .025, t: still ? 1 : T });
     return true;
   }
 
@@ -810,7 +888,30 @@
     var h = cv.clientHeight; if (h && h !== H) { H = h; if (!running) render(true); }
   }
   function still() { if (dead) return; try { snapTo(); T = histT = 5.5; if (render(true)) show(); } catch (e) { bail(e); } }
-  function snapTo() { cur = toLeg(window.scrollY); vel = 0; }
+  function snapTo() { cur = scr = window.scrollY; tv = warp = 0; }
+  /* A critically damped spring with weight: speed is continuous, so a wheel
+     tick is a push and a stopped wheel is a coast, never a jerk. Solved
+     exactly, so it flies the same at 30 and at 120 fps. */
+  function fly(d) {
+    var gap = scr - cur, far = Math.abs(gap) / VH, gliding = !!ACI.gliding;
+    /* A tuned channel's scroll is already one eased gesture: stay close to it.
+       Anything else that lands far away (End, the scrollbar) arrives as a jump,
+       and becomes a flight here: speed limited by what is left to cover. */
+    var st = gliding ? .26 : .27 + .30 * ss(1.2, 5, far), om = 2 / st, e = Math.exp(-om * d);
+    var lim = gliding ? 1e9 : (2.8 + .85 * far) * st * VH;
+    var c = -Math.max(-lim, Math.min(lim, gap)), aim = cur - c, v = tv * VH, q = (v + om * c) * d;
+    var v1 = (v - om * q) * e, most = 24 * VH * d;
+    /* a jump still has to spool up; braking is the spring's own business */
+    if (!gliding && far > 1.2 && v1 * gap > 0 && Math.abs(v1) > Math.abs(v) + most) {
+      v1 = v + (gap > 0 ? most : -most); cur += (v + v1) / 2 * d;
+    } else cur = aim + (c + q) * e;
+    v = v1;
+    if (Math.abs(scr - cur) < .04 && Math.abs(v) < .5) { cur = scr; v = 0; }
+    tv = v / VH;
+    warp += (ss(3.6, 9, Math.abs(tv)) - warp) * (1 - Math.exp(-d * 6));
+    if (warp < .0005) warp = 0;
+    wph += d * 150 * (tv < 0 ? -1 : 1) * (.3 + warp);
+  }
   function frame(t) {
     if (!running || dead) { running = enrolled = false; return false; }
     if (document.hidden) { lastT = 0; return; }
@@ -827,12 +928,8 @@
         return false;
       }
     }
-    var tgt = toLeg(scr), prev = cur; if (cur < 0) cur = tgt;
-    /* critically soft, but speed-limited: End-key jumps become a warp run
-       through every place instead of a teleport or a strobe */
-    var step = (tgt - cur) * (1 - Math.exp(-d * 5.5)), lim = d * (3.2 + Math.abs(tgt - cur) * 1.1);
-    cur += Math.max(-lim, Math.min(lim, step));
-    vel += ((cur - (prev < 0 ? cur : prev)) / Math.max(d, .001) - vel) * (1 - Math.exp(-d * 7));
+    if (cur < 0) snapTo();
+    fly(d);
     px += (tpx - px) * (1 - Math.exp(-d * 3.5)); py += (tpy - py) * (1 - Math.exp(-d * 3.5));
     T += d; drift += d * G('spd') * (1 + ACI.audio().bass * .5);
     try { if (render(false)) show(); } catch (e) { bail(e); enrolled = false; return false; }
@@ -887,7 +984,7 @@
   function remeasure() { clearTimeout(mt); mt = setTimeout(function () {
     if (!R || dead) return;
     /* keep the camera where it is while the plan re-lays under it */
-    var y = cur >= 0 ? fromLeg(cur) : 0; measure(); scr = window.scrollY; if (cur >= 0) cur = toLeg(y); if (!running) sync();
+    var l = cur >= 0 && LUT ? legOf(cur) : -1; measure(); scr = window.scrollY; if (l >= 0) cur = legAt(l); if (!running) sync();
   }, 120); }
   window.addEventListener('resize', remeasure);
   try { new ResizeObserver(remeasure).observe(document.getElementById('page') || document.body); } catch (e) {}

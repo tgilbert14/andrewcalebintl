@@ -18,7 +18,538 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
 <noscript><style>.boot{display:none}.fleet-wrap,.fleet-log,.fleet-actions{display:none}</style></noscript>
-<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<style>
+/* THE FLIP: the cassette that carries you between Side A and Side B.
+   Lives in <head> on both pages, because the arriving page has to paint the
+   tape on its very first frame, before its own stylesheet has been parsed.
+   Everything is in em, and 1em is a tenth of the cassette, so both documents
+   draw the same tape in the same place without measuring anything. */
+.fl {
+  --cw: min(85vw, 820px, 104vh);
+  --cw: min(85vw, 820px, 104svh);
+  --cy: 50vh; --cy: 50svh; /* the small viewport: a sliding URL bar must not move the tape */
+  position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
+  font-size: calc(var(--cw) / 10); line-height: 0; cursor: progress;
+  touch-action: none; -webkit-user-select: none; user-select: none; contain: strict;
+}
+.fl *, .fl *::before { position: absolute; margin: 0; padding: 0; box-sizing: border-box; }
+.fl svg { inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.fl svg * { position: static; }
+.fl-zoom { left: 0; top: 0; width: 100vw; height: 100%; transform-origin: 50vw var(--cy); }
+.fl-c { left: 50vw; top: var(--cy); width: 0; height: 0; } /* everything hangs off the centre of the tape */
+
+/* the deck. Its hole is the cassette window, so the live page shows through */
+.fl-plate {
+  inset: 0; bottom: -20vh;
+  background:
+    radial-gradient(9em 6.4em at 50vw var(--cy), rgba(176,38,255,.42), rgba(106,0,168,.16) 58%, transparent 100%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #07001c 0%, #180636 38%, #3d0d5c 68%, #0a0120 100%);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    calc(50vw - 2.62em) calc(var(--cy) - 1.36em), calc(50vw + 2.62em) calc(var(--cy) - 1.36em),
+    calc(50vw + 2.62em) calc(var(--cy) + 1.36em), calc(50vw - 2.62em) calc(var(--cy) + 1.36em),
+    calc(50vw - 2.62em) calc(var(--cy) - 1.36em));
+}
+.fl-floor { left: 0; top: calc(var(--cy) + 4.3em); width: 100vw; height: 100vh; }
+.fl-bay {
+  left: calc(50vw - 5.22em); top: calc(var(--cy) - 3.4em); width: 10.44em; height: 6.8em; border-radius: .44em;
+  background: linear-gradient(180deg, #05000f, #14042e 70%, #1d0840);
+  box-shadow: inset 0 .16em .5em #000, inset 0 0 0 .02em rgba(0,0,0,.8),
+    0 0 0 .035em rgba(255,0,255,.55), 0 0 .5em rgba(255,0,255,.35), 0 .06em 0 .05em rgba(0,242,255,.4);
+}
+.fl-well { left: -2.7em; top: -1.44em; width: 5.4em; height: 2.88em; background: #0b0220; }
+.fl-lamp { left: -5.2em; top: -3.4em; width: 10.4em; height: 6.8em; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,0,200,.5), rgba(176,38,255,.26) 55%, transparent); }
+.fl-spin { left: -2.12em; top: 0; width: .5em; height: .5em; margin: -.25em; border-radius: 50%;
+  background: radial-gradient(circle, #0b0220 24%, #8d86b8 28%, #4a3f78 62%, #1a0d38 66%); }
+.fl-spin + .fl-spin { left: 2.12em; }
+.fl-shadow { left: -5.9em; top: -3.7em; width: 11.8em; height: 8em; opacity: 0;
+  background: radial-gradient(closest-side, rgba(3,0,12,.92) 42%, rgba(3,0,12,.6) 68%, transparent); }
+
+/* the tape */
+.fl-stage { left: -5em; top: -3.18em; width: 10em; height: 6.36em; -webkit-perspective: 26em; perspective: 26em; }
+.fl-tape { inset: 0; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; }
+.fl-face { inset: 0; border-radius: .3em; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.fl-face.fl-from { transform: translateZ(.55em); }
+.fl-face.fl-to { transform: rotateX(180deg) translateZ(.55em); }
+.fl-edge { left: .22em; width: 9.56em; height: 1.1em; top: 2.63em; }
+.fl-edge.t { transform: rotateX(90deg) translateZ(3.18em); }
+.fl-edge.b { transform: rotateX(-90deg) translateZ(3.18em); }
+.fl-end { left: 4.45em; top: .2em; width: 1.1em; height: 5.96em; background: linear-gradient(90deg, #1a0838, #3d1a78 50%, #1a0838); }
+.fl-end.l { transform: rotateY(-90deg) translateZ(5em); }
+.fl-end.r { transform: rotateY(90deg) translateZ(5em); }
+
+/* the window: print and reels sit over the live picture until it is time */
+.fl-win { left: 2.36em; top: 1.8em; width: 5.28em; height: 2.76em; border-radius: .14em; overflow: hidden; }
+.fl-hub { width: .92em; height: .92em; margin: -.46em; top: 50%; left: .52em; }
+.fl-hub.r { left: 4.76em; }
+.fl-gloss { inset: 0; border-radius: .14em;
+  background: linear-gradient(112deg, rgba(255,255,255,.26) 0 13%, rgba(255,255,255,.05) 13.4% 30%, transparent 30.4% 62%, rgba(255,255,255,.07) 62.4% 69%, transparent 69.4%);
+  box-shadow: inset 0 0 0 .03em rgba(0,0,0,.75), inset 0 .08em .22em rgba(0,0,0,.75); }
+.fl-shade { inset: 0; background: #07001a; opacity: 0; }
+.fl-sheen { top: 0; bottom: 0; left: -20%; width: 46%; opacity: .5;
+  background: linear-gradient(100deg, transparent 8%, rgba(255,255,255,.04) 24%, rgba(255,255,255,.62) 48%, rgba(120,240,255,.3) 56%, transparent 84%); }
+.fl-osd { left: max(18px, 3.4vw); top: max(18px, 3.6vh); width: 170px; height: 34px; }
+.fl-osd svg { opacity: 0; filter: drop-shadow(0 0 6px rgba(255,204,0,.55)); }
+
+/* FX off / reduced motion: no tape, no camera. A short dissolve through ink. */
+.fl-ink { background: #120230; }
+</style>
+<script>
+/* ============================================================
+   THE FLIP. Side A and Side B are two documents and one tape. The leaving
+   page pulls its picture back into the window of a cassette, lifts it out of
+   the deck and turns it over; the arriving page paints the same cassette on
+   its first frame, seats it, and lets its own picture swell out of the window.
+
+   How two pages share one movement: the whole thing is a function of ONE
+   clock. The leaving page writes the time it started into sessionStorage; the
+   arriving page subtracts and joins in at that instant. The leaving page never
+   waits for the network either: if the other side is slow it simply finishes
+   the turn and rests in the deck, reels running, and that rest is exactly the
+   pose a late page joins at.
+
+   Not a cross-document View Transition: that freezes the old picture while the
+   new page loads (mid-turn, the worst moment), and one browser in three does
+   not have it. This is WAAPI on transform and opacity, so it runs on the
+   compositor and stays smooth while the new side parses and compiles shaders.
+   ============================================================ */
+(function () {
+  'use strict';
+  var KEY = 'aci_flip', TTL = 15000;
+  var COVER = 0.66;  /* page fully hidden: safe to change documents from here on */
+  var REST = 1.52;   /* seated in the deck, other side up: safe to wait here */
+  var SWELL = 0.68;  /* then the new picture opens */
+  var root = document.documentElement;
+  /* This runs before <body>, so which side we are comes from the canonical link */
+  var canon = document.querySelector('link[rel=canonical]');
+  var HERE = canon && /\/drive\/$/.test(canon.href) ? 'B' : 'A', THERE = HERE === 'A' ? 'B' : 'A';
+  var ss = { get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { sessionStorage.setItem(k, v); return sessionStorage.getItem(k) === v; } catch (e) { return false; } },
+    del: function (k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
+  function still() {
+    var p = ss.get('aci_fx');
+    if (p === '0' || p === '1') return p === '0';
+    try { return root.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  var able = false, basic = !!root.animate;
+  try { able = basic && CSS.supports('translate', '1px') && CSS.supports('clip-path', 'polygon(evenodd, 0 0, 1px 0, 1px 1px)'); } catch (e) {}
+
+  /* ---------- the print ---------- */
+  /* Lettering is outlines, not fonts: the page faces are inlined further down
+     the document, and a label that re-sets itself in another typeface on the
+     second frame gives the whole trick away. */
+  var TXT = {
+    aci: [103, 'M38 0l-6 0l0-9l-23 0l0 9l-6 0l0-18q0-3 1-7q2-3 4-5q2-2 6-4q3-1 7-1l14 0q0 0 1 0q1 0 1 1q1 0 1 1q0 1 0 1zm-29-15l23 0l0-14l-11 0q-1 0-2 0q-1 1-2 1q-1 0-2 1q-2 1-3 2q-1 1-2 3q-1 2-1 4zm73 15l-23 0q-1 0-2 0q-1 0-2-1q-1 0-2-1q-1-1-2-2q0-1-1-2q0-1 0-3l0-17q0-1 0-2q0-1 1-2q0-1 1-2q1-1 2-1q1-1 2-2q1 0 3 0l23 0l0 6l-23 0q-1 0-2 1q-1 1-1 2l0 17q0 1 1 2q1 1 2 1l23 0zm17 0l-6 0l0-35l6 0z'],
+    A: [125, 'M114 0l-19 0l0-26l-67 0l0 26l-19 0l0-53q0-11 4-21q4-9 11-16q7-7 17-11q9-4 21-4l43 0q1 0 3 1q2 0 3 2q2 1 2 3q1 2 1 4zm-86-45l67 0l0-41l-33 0q-1 0-4 0q-3 1-7 2q-3 1-7 3q-5 2-8 6q-3 3-6 9q-2 6-2 13z'],
+    B: [121, 'M116-23q0 3-1 7q-2 5-4 8q-3 3-7 6q-5 2-11 2l-72 0q-3 0-4-1q-2 0-3-2q-2-1-2-3q-1-2-1-4l0-85q0-2 1-4q0-2 2-3q1-2 3-2q1-1 4-1l63 0q4 0 8 1q4 1 7 4q4 3 6 7q2 5 2 11l0 4q0 5-1 11q-2 5-6 11q3 2 6 4q3 3 5 7q2 3 4 8q1 5 1 10zm-19-4q0-3-1-6q-2-3-4-6q-2-2-5-3q-3-1-7-1l-42 0l0-19l34 0q4 0 7-1q3-1 5-4q2-2 3-5q1-3 1-6l0-4q0-4-4-4l-54 0l0 67l63 0q0 0 1 0q1 0 1-1q1 0 1-1q1-1 1-2z'],
+    side: [102, 'M25-7q0 1 0 2q0 1-1 2q0 1-1 1q-1 1-2 1q0 1-1 1q-1 0-2 0l-16 0l0-4l16 0q2 0 2-1q1-1 1-2q0-1 0-1q0-1-1-1q0 0 0-1q-1 0-2 0l-9 0q-2 0-3 0q-1 0-2-1q-1-1-2-2q0-2 0-4q0-2 0-3q1-1 2-2q1-1 2-1q1-1 3-1l14 0l0 5l-14 0q-2 0-2 0q-1 1-1 2q0 1 1 2q0 1 2 1l9 0l0 0q1 0 2 0q1 0 2 1q0 0 1 1q1 0 1 1q1 1 1 2q0 1 0 2zm12 7l-4 0l0-24l4 0zm33-10q0 2-1 4q0 2-2 3q-1 2-3 2q-2 1-4 1l-11 0q-1 0-1 0q-1 0-1-1q0 0-1 0q0-1 0-1l0-20q0 0 0 0q1-1 1-1q0 0 1-1q0 0 1 0l11 0q2 0 4 1q2 1 3 2q2 1 2 3q1 2 1 4zm-4-4q0-1-1-2q0-1-1-2q-1-1-2-1q-1 0-2 0l-9 0l0 15l9 0q1 0 2-1q1 0 2-1q1-1 1-2q1-1 1-2zm32 4l-14 0l0-4l14 0zm2 10l-16 0q-1 0-2 0q-1-1-2-1q-1-1-1-2q-1-1-1-3l0-16q0 0 0 0q1-1 1-1q0 0 1-1q0 0 0 0l20 0l0 5l-17 0l0 13q0 1 0 1q0 1 1 1l16 0z'],
+    tA: [583, 'M81-19l0 2q0 1-1 3q-3 4-11 10q-7 6-11 6q-3 0-5-2q-2-2-2-5q0-3 6-14q10-16 26-37q-3 3-17 18q-32 32-37 37q-1 0-2 0q-2 0-4-1q-2-1-2-3l0 0q1-2 10-21q10-19 16-30q-9 11-19 24q-19 24-27 42q-1 1-2 1q-1 0-3 0q-5-2-5-5q0-1 8-13q7-11 17-24q10-14 20-26q15-17 19-17q1 0 1 0q1 1 1 1q0 0 0 0q1-1 3-1q2 0 4 1q2 0 2 1q0 1-5 10q-17 30-23 41q5-6 16-18q10-11 21-22q15-14 18-14q1 0 3 0q3 1 6 1q1 0 2 1q0 0 0 1q0 0 0 1q-17 22-28 39q-11 16-14 22q5-1 16-13q0 0 1 0q0-1 0-1q1-1 1 2q1 1 1 1q0 1 0 1q0 1 0 1zm41-20q4 0 4 3q0 1-1 2q0 1-2 5q-3 3-5 9q-3 6-4 10q0 1 0 1q0 3 2 3q1 0 3-1q3-2 4-3q2-2 3-4q2-1 2-2q0 0 1 0q1 0 1 2q0 1 0 3q0 1 0 2q-1 3-6 7q-5 4-9 4q-5 0-6-3q-2-2-2-5q0-3 1-6q-5 6-10 10q-5 4-9 4q-3 0-6-3q-2-2-2-7q0-4 2-9q2-5 5-8q3-4 7-7q9-7 16-7q3 0 4 1q2 1 3 2q1-2 2-2q1-1 2-1zm-7 6q-8 0-17 10q-4 3-7 8q-2 5-2 7q0 1 1 1q1 0 8-5q6-6 8-9q3-2 9-12zm16 23l0 1q0 1 1 2q1 1 2 1q6 0 11-2q5-2 5-4q0-1-2-1q-2-1-6-2q-4-1-6-1q-2-1-3-1q-1-1-2-2q-2-1-2-5q0-3 2-6q3-3 6-6q4-2 8-4q9-3 15-3q5 0 7 2q0 1 0 2l0 0q0 3-1 5q-1 1-4 2q-2 2-4 2q-1 0-2-1q0 0 0 0q0-1-1-1q0 0 0 0q0-1 0-2q1 0 1-1q-3 0-7 2q-4 1-6 3q-3 1-5 3q-1 2-1 2q0 1 2 1q11 3 14 4q3 2 4 3q2 2 2 4q0 3-3 6q-2 3-6 5q-8 4-15 4q-6 0-8-2q-2-2-2-4q0-3 1-5q1-2 3-2q2 0 2 1zm68-55l2 0q1 0 1 1q0 0 0 0q0 1-1 3q-1 1-2 4q-2 2-2 2q4 0 6 0q1 0 2 0q1 0 1 1q1 1 2 2q1 0 1 1q0 2-2 2q-1 1-3 1q-11 1-13 1q-4 7-11 20q-7 13-8 17q0 1 0 2q0 2 2 2q2 0 5-1q2-2 4-4q6-5 6-5q2 0 2 5q0 2-3 4q-5 4-8 7q-4 2-7 2q-1 0-2 0q-4-1-6-3q-2-2-2-6q1-4 3-9q2-6 5-12q6-10 11-18l-2 0q-6 1-7 1l0 0q-1 0-3-1q-1 0-1-1q0-1 1-2q0-1 0-1q1-1 3-3q2-1 4-1q1 0 2 0q1 0 2 0q2 0 2 0l5-1q4-6 6-8q1-2 2-2q0 0 1 0zm22 27q0 3-2 6q-3 2-7 2q-1 0-1 0q0-1 0-1q0-1 0-2q-2 0-4 2q-2 1-6 3q-3 3-3 4q0 1 1 1q1 0 4-1q2-1 3-1q1 0 2 0q0 0 1 2q1 1 1 1q0 1-1 2q-2 1-3 2q-2 1-3 1q-10 6-10 8q0 4 6 4q5 0 9-3q4-2 7-4q3-3 3-3q1-1 2-1q1 0 1 3q0 3 0 4q-1 1-2 2q-11 9-21 9q-5 0-8-1q-6-3-6-8q0-7 10-11q-2-1-3-2q0-2 0-5q0-2 3-6q2-3 6-5q9-5 16-5q2 0 4 1q1 1 1 2zm15 10q12-13 20-13q3 0 4 1q1 1 1 3q0 2-3 7q-2 4-5 8q-1 1-3 1q-1 0-2-1q-1-1-1-3q0-3 4-8l0 0q-2 1-9 7q-6 6-11 12q-5 5-10 12q-2 2-3 2q-1 0-3-1q-1 0-2-1q0 0 0-1q0 0 0-1q1-1 2-3q1-2 3-5q2-4 7-12q5-8 5-10q2-3 4-4q2-3 7-3q2 0 2 1q0 3-5 9zm65 12l0 1q0 0 0 0q1 1 1 1q0 0 1-1q7-10 12-17q5-8 7-12q3-3 4-5q4-6 7-10q-13 3-21 3q-8 0-11-1q-4-1-5-2q-1-1-1-3q0-1 0-2q0-3 3-4q3-2 5-2q2 0 2 1q0 0-1 1q-1 1-1 1q0 2 12 2q12 0 27-3q9-7 15-7q4 0 6 2q1 2 1 3q0 1-2 3q-2 1-4 2q-6 2-12 3q-3 4-9 12q-5 8-7 10q-2 3-6 10q-4 7-8 12q-3 5-6 10q-8 10-13 10q-3 0-4-1q-2-1-2-4q0-3 3-7q3-4 5-6q1-1 2-1q0 0 0 1zm74-23q4 0 4 3q0 1-1 2q0 1-3 5q-2 3-4 9q-3 6-4 10q0 1 0 1q0 3 2 3q1 0 3-1q2-2 4-3q2-2 3-4q2-1 2-2q0 0 1 0q1 0 1 2q0 1 0 3q0 1 0 2q-2 3-7 7q-5 4-9 4q-4 0-6-3q-2-2-2-5q0-3 1-6q-4 6-9 10q-6 4-9 4q-4 0-6-3q-3-2-3-7q0-4 2-9q3-5 6-8q3-4 7-7q9-7 16-7q3 0 4 1q2 1 2 2q2-2 3-2q0-1 2-1zm-7 6q-8 0-18 10q-3 3-6 8q-3 5-3 7q0 1 1 1q2 0 8-5q7-6 9-9q2-2 9-12zm39-21l1 0q1 0 1 1q1 2 1 2q0 0-2 2l-14 22q8-8 16-11q3-2 5-2q2 0 4 2q1 1 1 4q0 2-1 6q-1 3-3 7q-3 4-6 8q-3 4-7 7q-3 4-7 6q-5 2-8 2q-6 0-6-6q-6 9-14 21q-8 13-8 14q-1 0-1 0q0 0-1 0q-1-1-2-2q-1-1-1-3q0-2 1-4q7-11 27-43q19-31 21-32q1-1 2-1zm4 23q0-1-1-1q-2 0-11 9q-9 8-14 15q1 2 4 2q2 0 6-3q4-3 8-7q3-4 6-8q2-4 2-7zm43-7q0 3-2 6q-3 2-7 2q-1 0-1 0q0-1 0-1q0-1 0-2q-2 0-4 2q-3 1-6 3q-3 3-3 4q0 1 1 1q1 0 4-1q2-1 3-1q1 0 2 0q0 0 1 2q1 1 1 1q0 1-2 2q-1 1-3 2q-1 1-2 1q-11 6-11 8q0 4 7 4q5 0 9-3q4-2 7-4q3-3 3-3q1-1 2-1q1 0 1 3q0 3 0 4q-1 1-3 2q-10 9-20 9q-5 0-8-1q-6-3-6-8q0-7 10-11q-2-1-3-2q0-2 0-5q0-2 2-6q3-3 7-5q9-5 16-5q2 0 4 1q1 1 1 2zm73-17q0 1 0 5q-1 3-4 8q0 0 0 1q0 1 0 2q0 2-2 6q-2 3-5 8q-3 5-7 9q-4 5-9 9q-4 4-9 6q-5 2-8 2q-4 0-7-2q-2-2-2-7q0-4 2-10q2-6 6-12q4-6 9-12q5-6 10-11q6-4 11-7q5-3 8-3q4 0 5 3q2 2 2 5zm-44 43q0 5 3 5q3 0 7-4q8-6 18-19q-3 2-5 2q-1 0-2-1q-1-2-1-4q0-2 1-2q7-3 11-8q4-5 4-10q-1-2-3-2q-2 0-7 5q-5 4-10 11q-6 6-10 13q-4 7-6 13q0 0 0 1zm89-43q0 1-1 5q0 3-4 8q0 0 0 1q1 1 0 2q0 2-2 6q-2 3-5 8q-3 5-7 9q-4 5-8 9q-4 4-9 6q-5 2-9 2q-4 0-6-2q-3-2-3-7q0-4 2-10q3-6 6-12q4-6 9-12q6-6 11-11q5-4 10-7q5-3 9-3q3 0 5 3q2 2 2 5zm-45 43q1 5 3 5q3 0 8-4q7-6 17-19q-3 2-4 2q-2 0-3-1q-1-2-1-4q0-2 2-2q6-3 10-8q4-5 4-10q0-2-2-2q-3 0-8 5q-5 4-10 11q-5 6-10 13q-4 7-5 13q-1 0-1 1zm57-18q-16 26-17 30q0 0-2 1q-1 0-2 0q0 0 0 0q-2-2-2-3q-1-1-1-1q-1 0-1 0q0-2 11-19q10-18 16-26q-1 1-3 2q-1 1-2 1q0 0 0 0q0-1-1-1q0-1 0-1q0-1 0-1q0-1 0-2q0 0 4-4q3-3 7-6q4-3 6-3q1 0 3 2q1 2 1 3q0 1-7 11q-7 11-10 17z'],
+    tB: [459, 'M53-78l4-1q2 0 3 1q1 1 1 1q0 1 0 2q-1 1-5 21q-4 21-6 30q9-12 22-31q12-18 14-24q1-2 2-3q1-1 2-1q1-1 2-1q2 0 4 1q3 1 3 3q0 3-10 18q-9 16-22 33q-12 17-20 27q-2 2-4 2q-2 0-4-1q-3 0-3-2q0-6 11-58q-9 12-22 32q-13 22-15 27q-1 3-2 4q-1 0-2 0l-5 1q-1 0-2-1q-1-1-1-1q0-3 6-14q6-10 14-23q8-13 17-25q9-12 14-16q1-1 2-1zm58 18q0 3-2 6q-3 3-6 3q-4 0-4-3q0-3 3-6q3-3 6-3q2 0 3 1q0 0 0 2zm-8 48q0 1-1 2q-2 6-8 9q-6 3-10 3q-5 0-8-3q-3-3-3-6q0-3 3-8q3-6 6-11q3-5 3-5q0-1-1-2q-1-1-1-2q0 0 2-3q2-2 6-4q3-3 5-3q1 0 3 2q1 1 1 3q0 1-13 23q0 1-1 2q-1 1-1 2q0 0-1 1q-1 2-1 4q0 2 2 2q3 0 6-2q2-2 4-4q5-5 6-5q2 0 2 5zm37-30q2-2 5-2q1 0 2 0q1 0 2 0q0 0 0 1q1 1 1 1q0 0 0 1q0 0 0 0q-1 1-1 1q0 0-1 0q-12 18-24 40q13-12 23-17q1 0 1 0q1 0 1 1q1 1 1 3q0 2-1 3q0 0-2 2q-2 1-6 4q-4 2-8 5q-10 7-16 14q-8 10-12 16q-1 3-4 3q-6 0-6-6q0-6 6-12q4-5 8-8q3-3 4-3q4-6 11-18q-6 7-12 10q-5 4-8 4q-9 0-9-7q0-6 3-12q3-6 8-10q4-5 10-8q5-4 10-6q5-2 9-2q3 0 5 2zm-4 4q-6 2-12 5q-5 3-9 7q-3 3-6 7q-5 7-5 11q0 1 1 1q0 0 2-1q1-1 4-4q3-2 7-5q8-8 18-21zm58 22q0 2 0 4q0 1-1 2q0 1-2 3q-2 2-4 4q-6 5-12 5q-9 0-9-8q0-7 12-28q0 0 0-1q-4 3-16 16q-12 14-16 19q0 0-1 1q-2 1-2 1q-1 0-2-1q-1 0-1 0q-1 0-1-1q0 0 2-5q2-4 5-11q9-19 26-49q6-10 10-15q2-3 8-3q1 0 1 1q0 1 0 2q0 0 0 1l-6 9q-17 27-26 45q8-10 16-16q5-3 8-3q2 0 4 0q2 1 2 4q0 1-3 8q-11 21-11 24q0 2 2 2q3 0 9-5q4-5 5-6q1 0 1 0q1 0 2 1zm33-54l2 0q1 0 1 1q1 0 1 1q0 0-2 2q-1 2-2 4q-2 3-2 3q4 0 6 0q2 0 3 0q0 0 1 1q1 1 2 2q0 0 0 2q0 1-1 2q-2 0-3 0q-13 2-14 2q-5 7-12 21q-8 14-9 18q0 2 0 3q0 2 2 2q2 0 5-2q3-2 5-4q6-5 7-5q1 0 1 5q0 2-2 5q-6 4-10 7q-3 2-7 2q-1 0-2 0q-4-1-6-3q-2-3-2-7q0-4 2-10q3-5 6-12q6-10 12-20l-2 1q-6 0-7 0l-1 0q-2 0-3 0q-1-1-1-2q0-1 0-2q1-1 1-1q1-1 3-3q3-1 4-1q1 0 2 0q1-1 3-1q1 0 2 0l5 0q5-7 6-9q2-2 2-2q1 0 1 0zm33 16l-1 0l-1 0q-1 0-3-1q-1-1-1-4q0-3 3-6q3-4 8-7q5-3 13-5q8-1 17-1q17 0 27 6q10 7 10 18q0 7-3 14q-3 7-8 13q-6 6-13 11q-6 5-14 8q-16 8-31 8q-8 0-10-1q0-1-1-1q-1-1-1-1q-1-1-1-3q0-2 0-4q2-6 15-26q13-19 22-31q0-1 6-1q2 0 3 0q1 0 1 1q0 1-3 5q-3 4-18 28q-15 24-15 24q0 1 4 1q5 0 12-2q7-2 14-6q6-3 12-7q5-5 9-9q9-10 9-18q0-8-7-14q-7-5-20-5q-8 0-15 3q-8 3-11 5q-2 2-2 3q0 0 0 0l3 0q0 0 0 0q0 0-1 1q-1 0-1 1q-1 1-3 2q-2 1-4 1zm83 24q12-14 21-14q3 0 4 1q2 1 2 3q0 2-3 7q-3 5-6 9q-1 2-3 2q-2 0-3-2q-1-1-1-3q0-3 4-8l0 0q-2 0-9 7q-7 7-12 12q-5 6-11 14q-1 2-3 2q-1 0-3-1q-2 0-2-1q0 0 0-1q0-1 0-2q0-1 2-2q1-2 3-6q3-5 8-13q5-8 6-10q2-4 3-5q2-4 8-4q2 0 2 2q0 3-5 10zm56-30q0 3-3 6q-2 3-6 3q-3 0-3-3q0-3 3-6q3-3 6-3q2 0 2 1q1 0 1 2zm-9 48q0 1 0 2q-3 6-8 9q-6 3-11 3q-4 0-7-3q-3-3-3-6q0-3 3-8q3-6 6-11q3-5 3-5q0-1-1-2q-1-1-1-2q0 0 2-3q2-2 5-4q4-3 5-3q2 0 4 2q1 1 1 3q0 1-13 23q0 1-1 2q-1 1-1 2q-1 0-1 1q-1 2-1 4q0 2 2 2q3 0 6-2q2-2 4-4q5-5 6-5q1 0 1 5zm42-30q0 4-4 11q-4 7-11 15q-7 7-14 12q-7 6-11 6q-3 0-5-2q-1-1-1-5q0-4 3-11q3-8 7-13q-3 2-4 2q-1 0-2-2q0-1 0-2q0-1 0-1q11-12 15-12q2 0 3 1q1 1 1 3q0 1-3 9q-4 7-8 14q-3 8-3 10q0 0 0 0q1 0 8-6q6-5 10-10q4-5 6-10q3-5 3-6q0-2 0-3q-1-1-1-2q0-1 2-3q1-1 4-1q5 0 5 6zm33 1q0 4-3 6q-3 3-7 3q-1 0-1 0q-1-1-1-2q0-1 0-2q-1 1-4 2q-2 2-6 4q-3 3-3 4q0 1 1 1q1 0 4-1q3-1 4-1q1 0 1 0q1 0 2 2q0 1 0 2q0 1-1 2q-1 1-3 2q-2 0-3 1q-11 6-11 8q0 5 7 5q5 0 9-3q4-3 8-5q3-3 4-4q1 0 1 0q1 0 1 3q0 3 0 4q0 1-2 3q-12 9-22 9q-6 0-9-1q-6-3-6-9q0-7 10-11q-2-1-3-3q0-1 0-4q0-4 3-7q3-4 7-6q10-5 17-5q2 0 4 1q2 1 2 2z']
+  };
+  /* the small print is a 5x7 character generator, one base-32 digit per row */
+  var PIX = { A: 'ehhvhhh', C: 'ehggghe', D: 'uhhhhhu', E: 'vgguggv', F: 'vgguggg', G: 'ehgnhhf', H: 'hhhvhhh', I: 'e44444e', J: '72222ic',
+    L: 'ggggggv', M: 'hrllhhh', N: 'hpljhhh', O: 'ehhhhhe', P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', W: 'hhhllrh', Y: 'hha4444', '-': '000e000', 0: 'ehjlphe', 1: '4c4444e', 2: 'eh1248v' };
+  function pix(s) {
+    var d = '';
+    for (var i = 0; i < s.length; i++) {
+      var g = (PIX[s[i]] || '').replace(' ', '');
+      for (var y = 0; y < g.length; y++) for (var x = 0, b = parseInt(g[y], 32), n; x < 5; x += n + 1) {
+        for (n = 0; x + n < 5 && b >> 4 - x - n & 1; n++);
+        if (n) d += 'M' + (i * 6 + x) + ' ' + y + 'h' + n + 'v1.06h-' + n + 'z';
+      }
+    }
+    return d;
+  }
+  function P(d, x, y, k, fill, more) { return '<path transform="translate(' + x + ' ' + y + ')scale(' + k + ')" fill="' + fill + '" ' + (more || '') + ' d="' + d + '"/>'; }
+  function word(s, cx, y, k, fill) { return P(pix(s), cx - (s.length * 6 - 1) * k / 2, y, k, fill); }
+  function mark(name, cx, y, k, fill, more) { return P(TXT[name][1], cx - TXT[name][0] * k / 2, y, k, fill, more); }
+  function grad(id, stops, flat) {
+    return '<linearGradient id="' + id + '" x1="0" y1="0" ' + (flat ? 'x2="1" y2="0"' : 'x2="0" y2="1"') + '>' + stops.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"/>'; }).join('') + '</linearGradient>';
+  }
+  function svg(w, h, s) { return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' + s + '</svg>'; }
+
+  var LOOK = { /* A is the daylight pressing, B the night one */
+    A: { bar: [[0, '#ff00c8'], [.5, '#a020ff'], [1, '#00c8f0']], paper: '#f7f1ff', ink: '#25084a', big: '#d4009f', rule: 'rgba(60,20,120,.3)', tag: '#e00048', l1: 'DO NOT', l2: 'ERASE' },
+    B: { bar: [[0, '#ffd91f'], [.5, '#ff6a00'], [1, '#ff2d78']], paper: '#1a0740', ink: '#ffe9f8', big: '#ffcc00', rule: 'rgba(0,242,255,.35)', tag: '#00f2ff', l1: 'THE LONG', l2: 'WAY WEST' }
+  };
+  var HOLE = 'M250 180H750a14 14 0 0 1 14 14V442a14 14 0 0 1-14 14H250a14 14 0 0 1-14-14V194a14 14 0 0 1 14-14z';
+  function shell(k) {
+    var L = LOOK[k], i = 'fl' + k, s = '<defs>' + grad(i + 's', [[0, '#5a2aa6'], [.05, '#3b1670'], [.7, '#260b50'], [1, '#17062f']]) + grad(i + 'b', L.bar, 1) + grad(i + 'n', [[0, '#ff00ff'], [1, '#00f2ff']], 1) + '</defs>';
+    s += '<path fill-rule="evenodd" fill="url(#' + i + 's)" d="M30 0H970a30 30 0 0 1 30 30V606a30 30 0 0 1-30 30H30a30 30 0 0 1-30-30V30a30 30 0 0 1 30-30z' + HOLE + '"/>';
+    s += '<rect x="3" y="3" width="994" height="630" rx="28" fill="none" stroke="url(#' + i + 'n)" stroke-width="5" opacity=".8"/>';
+    /* paper */
+    s += '<path fill-rule="evenodd" fill="' + L.paper + '" d="M72 38H928a16 16 0 0 1 16 16V482a16 16 0 0 1-16 16H72a16 16 0 0 1-16-16V54a16 16 0 0 1 16-16z' + HOLE + '"/>';
+    s += '<path fill="url(#' + i + 'b)" d="M72 38H928a16 16 0 0 1 16 16V160H56V54a16 16 0 0 1 16-16zM56 468H944v8H56zM56 482H944a16 16 0 0 1-16 16H72a16 16 0 0 1-16-16z"/>';
+    s += '<path fill="none" stroke="' + L.rule + '" stroke-width="2" d="M78 292H216M784 262H922M784 420H922"/>';
+    s += mark('t' + k, 506, 137, 1, 'rgba(30,0,60,.55)') + mark('t' + k, 500, 131, 1, '#fff');
+    s += mark('side', 147, 262, 1.12, L.ink) + mark(k, 147, 430, 1.02, L.big);
+    s += mark('aci', 853, 238, 1.2, L.ink) + '<rect x="786" y="290" width="134" height="100" fill="none" stroke="' + L.tag + '" stroke-width="5"/>' + word(L.l1, 853, 312, 2.5, L.tag) + word(L.l2, 853, 350, 2.5, L.tag);
+    s += '<path fill="none" stroke="#07001a" stroke-width="12" d="' + HOLE + '"/><path fill="none" stroke="url(#' + i + 'n)" stroke-width="3" d="' + HOLE + '"/>';
+    /* the thick end where the heads go in, and what holds it all together */
+    s += '<path fill="#2c0f5c" stroke="#6a3cc0" stroke-width="3" d="M186 634L218 524H782L814 634z"/><path stroke="#8f62e6" stroke-width="3" opacity=".7" d="M220 526H780"/>';
+    s += [[300, 588, 17], [700, 588, 17], [400, 600, 11], [600, 600, 11]].map(function (c) { return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '" fill="#070014" stroke="#6a3cc0" stroke-width="2.5"/>'; }).join('');
+    s += [[26, 22], [974, 22], [26, 612], [974, 612], [500, 562]].map(function (c) { return '<g transform="translate(' + c + ')rotate(' + (c[0] + c[1]) % 90 + ')"><circle r="12" fill="#8a7bb8"/><path stroke="#160630" stroke-width="3.4" d="M-8 0H8M0-8V8"/></g>'; }).join('');
+    s += word('HI-FI STEREO', 116, 572, 1.7, 'rgba(215,200,255,.8)') + word('T-120', 884, 566, 2.7, 'rgba(215,200,255,.8)');
+    return svg(1000, 636, s);
+  }
+  /* What the window settles on: the side's own sky, so the live picture has
+     somewhere to go and the next one has somewhere to come from. */
+  function print(k) {
+    var i = 'fp' + k, A = k === 'A', s = '<defs>' + grad(i, A ? [[0, '#2a0a66'], [.45, '#a3129f'], [.66, '#ff4fa0'], [.67, '#3a0f5e'], [1, '#120230']] : [[0, '#0a0428'], [.4, '#3a0f5e'], [.66, '#c2257a'], [.67, '#1c0738'], [1, '#07001a']])
+      + grad(i + 'u', [[0, '#fff0a0'], [.45, '#ffb020'], [1, '#ff2d78']]) + '</defs>';
+    s += '<rect width="528" height="276" fill="url(#' + i + ')"/><circle cx="264" cy="' + (A ? 150 : 172) + '" r="' + (A ? 74 : 62) + '" fill="url(#' + i + 'u)"/>';
+    for (var y = 0; y < 5; y++) s += '<rect x="180" y="' + (138 + y * 11) + '" width="168" height="' + (2 + y) + '" fill="' + (A ? '#c81f9d' : '#8d1c78') + '"/>';
+    s += '<rect y="185" width="528" height="91" fill="' + (A ? '#2a0850' : '#12042a') + '"/>';
+    var g = 'M0 185H528M0 195H528M0 211H528M0 236H528'; for (var x = -9; x <= 9; x++) g += 'M' + (264 + x * 22) + ' 185L' + (264 + x * 92) + ' 276';
+    s += '<path fill="none" stroke="' + (A ? '#ff3df0' : '#6a3cc0') + '" stroke-width="1.6" opacity=".75" d="' + g + '"/>';
+    if (A) s += '<g fill="none" stroke="#0a0118" stroke-width="7" stroke-linecap="round">' + ['150 276', '392 276'].map(function (o, j) { return '<path transform="translate(' + o + ')scale(' + (j ? -.86 : 1) + ' ' + (j ? .86 : 1) + ')" d="M0 0Q4-80 18-136M18-136q-34-26-58 4M18-136q-20-36-52-26M18-136q8-38 40-32M18-136q36-20 56 8M18-136q26 2 34 34"/>'; }).join('') + '</g>';
+    else s += '<path fill="#07001a" d="M110 185v-34h14v-18h16v52h8v-30h18v-14h10v44zM352 185v-40h16v-20h12v28h12v-12h18v44z"/><path fill="#05000f" d="M234 185L294 185L430 276H98z"/><path stroke="#ffcc00" stroke-width="5" stroke-dasharray="6 8 12 12 24 40" d="M264 188V276"/>';
+    return svg(528, 276, s);
+  }
+  var PACKS = svg(528, 276, '<g stroke="#0d0322" stroke-width="2"><circle cx="52" cy="138" r="132" fill="#2a1038" opacity=".93"/><circle cx="476" cy="138" r="86" fill="#2a1038" opacity=".93"/></g><g fill="none" stroke="#6b3a7e" opacity=".5"><circle cx="52" cy="138" r="118"/><circle cx="52" cy="138" r="101"/><circle cx="52" cy="138" r="82"/><circle cx="476" cy="138" r="74"/><circle cx="476" cy="138" r="62"/></g>');
+  var HUB = svg(92, 92, '<circle cx="46" cy="46" r="44" fill="#efeaff"/><circle cx="46" cy="46" r="27" fill="#0b0220"/><g fill="#efeaff">' + [0, 60, 120, 180, 240, 300].map(function (a) { return '<rect x="42" y="16" width="8" height="14" transform="rotate(' + a + ' 46 46)"/>'; }).join('') + '</g><path stroke="#a99cd6" stroke-width="3" d="M46 4V14M46 78V88"/>');
+  function face(k, cls) {
+    return '<div class="fl-face ' + cls + '"><div class="fl-win"><div class="fl-print" style="inset:0">' + print(k) + '</div><div class="fl-reels" style="inset:0">' + PACKS + '<div class="fl-hub">' + HUB + '</div><div class="fl-hub r">' + HUB + '</div></div><div class="fl-gloss"></div></div>' + shell(k) + '<div class="fl-shade"></div><div class="fl-sheen"></div></div>';
+  }
+  /* the spine, which is all you see for a moment at the top of the turn */
+  var SPINE = svg(956, 110, '<defs>' + grad('fls', [[0, '#ff00c8'], [.34, '#a020ff'], [.66, '#ff6a00'], [1, '#ffd91f']], 1) + grad('flv', [[0, '#12042a'], [.16, '#4b2390'], [.5, '#5a2aa6'], [.84, '#4b2390'], [1, '#12042a']]) + '</defs><rect width="956" height="110" rx="6" fill="url(#flv)"/><rect x="60" y="24" width="836" height="62" rx="5" fill="#f7f1ff"/><rect x="60" y="24" width="836" height="13" fill="url(#fls)"/><rect x="60" y="76" width="836" height="10" fill="url(#fls)"/>' + word('ACI MASTER TAPE 001 - ONE TAPE - TWO SIDES', 478, 45, 3.2, '#25084a'));
+  /* where the deck stands: a horizon and a grid, same light as the site */
+  var FLOOR = (function () {
+    var d = '', i; for (i = -14; i <= 14; i++) d += 'M' + (500 + i * 26) + ' 0L' + (500 + i * 190) + ' 300';
+    for (i = 0; i < 9; i++) d += 'M-900 ' + (300 * Math.pow(i / 9, 2.2)).toFixed(1) + 'H1900';
+    return '<svg viewBox="0 0 1000 300" preserveAspectRatio="xMidYMin slice"><defs><linearGradient id="flf" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff00ff" stop-opacity=".1"/><stop offset="1" stop-color="#ff00ff" stop-opacity=".75"/></linearGradient></defs><rect x="-900" width="2800" height="300" fill="#0d0226"/><path d="' + d + '" fill="none" stroke="url(#flf)" stroke-width="1.6"/><path d="M-900 0H1900" stroke="#00f2ff" stroke-width="1.6" opacity=".7"/></svg>';
+  })();
+  function osd(s) { return svg(170, 34, word(s, 2 + (s.length * 6 - 1) * 1.9, 3, 3.8, '#ffcc00')); }
+
+  /* ---------- the movement, as curves of the shared clock ---------- */
+  var cl = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; }, sg = function (t, a, b) { return cl((t - a) / (b - a)); };
+  var ss5 = function (x) { return x * x * x * (x * (x * 6 - 15) + 10); };
+  var go = function (x) { return 1 - Math.pow(1 - Math.pow(x, 1.6), 3); }; /* leans in, lands soft */
+  var pull = function (t) { return go(sg(t, 0, COVER)); };
+  var lift = function (t) { return ss5(sg(t, 0.50, 0.98)) * (1 - ss5(sg(t, 1.10, 1.46))); };
+  /* a small lean the wrong way first, like a wrist */
+  var turn = function (t) { return 180 * ss5(sg(t, 0.68, 1.34)) - 9 * Math.sin(Math.PI * ss5(sg(t, 0.52, 0.92))); };
+  /* the clunk: everything gives by one percent and comes back */
+  var clunk = function (t) { return t < 1.42 ? 0 : Math.sin(Math.PI * sg(t, 1.42, REST)) * (1 - sg(t, 1.42, REST)); };
+  var swell = function (t) { return go(sg(t, REST + 0.05, REST + SWELL)); };
+
+  var fl = null, anims = [], busy = false, geo = null;
+  function A(el, fn, a, b, n) { /* sample a curve into keyframes and give them to the compositor */
+    var k = [], N = n || Math.ceil((b - a) * 45);
+    for (var i = 0; i <= N; i++) k.push(fn(a + (b - a) * i / N));
+    var an = el.animate(k, { duration: (b - a) * 1000, fill: 'both', easing: 'linear' });
+    an.pause(); an.base = a; anims.push(an); return an;
+  }
+  function at(t) { anims.forEach(function (a) { a.currentTime = a.loop ? t * 1000 : (t - a.base) * 1000; }); }
+  function run(t) { at(t); anims.forEach(function (a) { a.play(); }); }
+
+  function mount(from, to, ink) {
+    strike();
+    fl = document.createElement('div'); fl.className = 'fl' + (ink ? ' fl-ink' : ''); fl.setAttribute('aria-hidden', 'true');
+    if (!ink) fl.innerHTML = '<div class="fl-zoom"><div class="fl-c"><div class="fl-well"></div></div><div class="fl-plate"><div class="fl-floor">' + FLOOR + '</div><div class="fl-bay"></div></div><div class="fl-c"><div class="fl-lamp"></div><div class="fl-shadow"></div><div class="fl-stage"><div class="fl-tape">'
+      + '<div class="fl-end l"></div><div class="fl-end r"></div><div class="fl-edge t">' + SPINE + '</div><div class="fl-edge b">' + SPINE + '</div>' + face(from, 'fl-from') + face(to, 'fl-to') + '</div></div></div></div><div class="fl-osd">' + osd('EJECT') + osd('FLIP') + osd('PLAY') + '</div>';
+    /* the page under the tape stays put while it plays */
+    ['wheel', 'touchmove'].forEach(function (e) { fl.addEventListener(e, function (v) { v.preventDefault(); }, { passive: false }); });
+    root.appendChild(fl);
+    return fl;
+  }
+  var q = function (s) { return fl.querySelector(s); }, qa = function (s) { return [].slice.call(fl.querySelectorAll(s)); };
+
+  /* How far out the deck starts so that its window clears the whole screen,
+     and how small the page is when it exactly fills that window. */
+  function measure() {
+    var em = parseFloat(getComputedStyle(fl).fontSize), W = fl.clientWidth, H = fl.clientHeight, c = q('.fl-c').offsetLeft, d = q('.fl-c').offsetTop;
+    var hw = 2.64 * em, hh = 1.38 * em;
+    geo = { x: c, y: d, S: 1.05 * Math.max(Math.max(c, W - c) / hw, Math.max(d, H - d) / hh), e: Math.max(hw / Math.min(c, W - c), hh / Math.min(d, H - d)) };
+  }
+  /* The live page cannot be scaled as one piece: a transform on <body> would
+     re-anchor every fixed layer to the top of the document. Each top layer
+     gets its own scale about the same point instead. translate and scale are
+     used because they compose with whatever transform the layer already has. */
+  function layers() {
+    var out = [];
+    (function walk(p) {
+      [].forEach.call(p.children, function (el) {
+        if (/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName)) return;
+        /* Side B's scenes are fixed, inside static parents: go down to them */
+        if (el.querySelector('.scene')) { walk(el); return; }
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || (cs.opacity === '0' && !el.children.length) || !el.offsetWidth) return;
+        out.push([el, cs]);
+      });
+    })(document.body);
+    return out.map(function (o) {
+      var el = o[0], cs = o[1], w = el.offsetWidth, h = el.offsetHeight, r = el.getBoundingClientRect(), O = cs.transformOrigin.split(' ').map(parseFloat);
+      var tr = cs.translate === 'none' ? [] : cs.translate.split(' '), sc = cs.scale === 'none' ? [1] : cs.scale.split(' ').map(parseFloat);
+      var tx = parseFloat(tr[0]) || 0, ty = parseFloat(tr[1]) || 0, sx = sc[0], sy = sc.length > 1 ? sc[1] : sc[0];
+      if (/%/.test(tr[0] || '')) tx *= w / 100; if (/%/.test(tr[1] || '')) ty *= h / 100;
+      /* undo the layer's own transform to find where its box really sits */
+      var m = new DOMMatrix(cs.transform === 'none' ? '' : cs.transform), X = 1e9, Y = 1e9;
+      [[0, 0], [w, 0], [0, h], [w, h]].forEach(function (p) {
+        var a = p[0] - O[0], b = p[1] - O[1];
+        X = Math.min(X, O[0] + tx + sx * (m.a * a + m.c * b + m.e)); Y = Math.min(Y, O[1] + ty + sy * (m.b * a + m.d * b + m.f));
+      });
+      var dx = geo.x - (r.left - X) - O[0], dy = geo.y - (r.top - Y) - O[1];
+      return { el: el, f: function (s) { return { translate: (dx * (1 - s) + tx * s).toFixed(2) + 'px ' + (dy * (1 - s) + ty * s).toFixed(2) + 'px', scale: (sx * s).toFixed(5) + ' ' + (sy * s).toFixed(5) }; } };
+    });
+  }
+  /* Zoom is even to the eye when its logarithm is */
+  function camera(out, a, b) {
+    measure();
+    var S = Math.log(geo.S), e = geo.e * 1.07;
+    var zoom = function (t) { return Math.exp(S * (out ? 1 - pull(t) : swell(t))); };
+    /* The picture is hooked by the window frame as it comes in from the edges
+       and carried with it, never smaller than the glass. A soft minimum, so it
+       is picked up rather than jerked; divided by its own value at full size
+       so that the untouched page is exactly the untouched page. */
+    var hook = function (z) { return Math.pow(1 + Math.pow(e * z, -14), -1 / 14); }, full = hook(geo.S);
+    layers().forEach(function (l) { A(l.el, function (t) { return l.f(hook(zoom(t)) / full); }, a, b); });
+    A(q('.fl-zoom'), function (t) { return { transform: 'scale(' + zoom(t).toFixed(5) + ')' }; }, a, b);
+  }
+  function stage(from, to) { /* everything between the two pictures; same on both pages */
+    /* B to A turns it back the way it came */
+    var dir = to === 'B' ? 1 : -1;
+    A(q('.fl-tape'), function (t) {
+      var u = turn(t), l = lift(t), k = Math.sin(Math.PI * cl(u / 180));
+      return { transform: 'translate3d(0,' + (-0.55 * l + 0.05 * clunk(t)).toFixed(4) + 'em,' + (-0.55 + 3.9 * l - 0.5 * clunk(t)).toFixed(4) + 'em) rotateZ(' + (dir * -3.2 * k).toFixed(3) + 'deg) rotateY(' + (dir * 11 * k).toFixed(3) + 'deg) rotateX(' + (dir * u).toFixed(3) + 'deg)' };
+    }, 0, REST, 90);
+    qa('.fl-face').forEach(function (f, i) {
+      /* light sits above the deck, so a face darkens as it turns from us */
+      A(f.querySelector('.fl-shade'), function (t) { var c = Math.cos((turn(t) + (i ? 180 : 0)) * Math.PI / 180); return { opacity: (0.72 * (1 - Math.max(0, c))).toFixed(4) }; }, 0, REST);
+      A(f.querySelector('.fl-sheen'), function (t) {
+        var u = i ? sg(t, 1.06, REST) : sg(t, 0.44, 0.98);
+        return { transform: 'translateX(' + (-120 + 420 * u).toFixed(2) + '%)', opacity: (0.62 * Math.sin(Math.PI * u)).toFixed(4) };
+      }, 0, REST);
+    });
+    /* The sides of the box exist only while it is out of the deck. Zoomed in and
+       seen dead on they show nothing, but Chrome still sorts them against the
+       faces and drops half of a face that runs off a narrow screen. */
+    qa('.fl-edge, .fl-end').forEach(function (s) { A(s, function (t) { return { visibility: t > 0.52 && t < 1.45 ? 'visible' : 'hidden' }; }, 0, REST, 80); });
+    A(q('.fl-lamp'), function (t) { return { opacity: (0.95 * lift(t) + 0.8 * clunk(t)).toFixed(4) }; }, 0, REST);
+    A(q('.fl-shadow'), function (t) { var l = lift(t); return { opacity: (0.75 * Math.min(1, l * 5) * (1 - 0.35 * l)).toFixed(4), transform: 'translateY(' + (1.1 * l).toFixed(3) + 'em) scale(' + (0.88 + 0.16 * l).toFixed(4) + ')' }; }, 0, REST);
+    qa('.fl-osd svg').forEach(function (s, i) {
+      var w = [[0.30, 0.72], [0.80, 1.34], [1.42, 9]][i];
+      A(s, function (t) { return { opacity: cl(Math.min((t - w[0]) / 0.05, (w[1] - t) / 0.05)).toFixed(3) }; }, 0, REST, 80);
+    });
+    qa('.fl-hub').forEach(function (h) {
+      var an = h.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (dir * -360) + 'deg)' }], { duration: 2600, iterations: Infinity });
+      an.pause(); an.loop = 1; anims.push(an);
+    });
+  }
+  function glassOut(face) { /* leaving: the reels come up over the picture, then the picture prints */
+    var on = function (a, b) { return function (t) { return { opacity: ss5(sg(t, a, b)).toFixed(4) }; }; };
+    A(q(face + ' .fl-gloss'), on(0, 0.2), 0, REST); A(q(face + ' .fl-reels'), on(0.22, 0.48), 0, REST); A(q(face + ' .fl-print'), on(0.38, 0.62), 0, REST); A(q('.fl-well'), on(0.5, 0.63), 0, REST);
+  }
+
+  function strike() {
+    anims.forEach(function (a) { try { a.cancel(); } catch (e) {} }); anims = [];
+    if (fl && fl.parentNode) fl.parentNode.removeChild(fl);
+    fl = null; busy = false;
+    if (window.ACI && ACI.claim) ACI.claim('flip', false);
+  }
+  function tell(phase, to, snd) { /* true = nobody else is looking after the music */
+    try { return window.dispatchEvent(new CustomEvent('aci:flip', { cancelable: true, detail: { phase: phase, to: to, snd: !!snd } })); } catch (e) { return true; }
+  }
+
+  /* ---------- sound: only if the tape was already making some ---------- */
+  var deck = null;
+  function playing() {
+    var b = document.getElementById('audioBtn');
+    return !!(b && b.getAttribute('aria-pressed') === 'true');
+  }
+  /* Its own small context: both pages score the same events on the same clock,
+     and the page's own graph is free to shut down underneath. */
+  function score(t0, stop) {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    var c; try { c = deck = new AC(); } catch (e) { return; }
+    function lay() {
+      if (c !== deck || c.state !== 'running') return;
+      var z = c.currentTime + 0.01 - t0(), out = c.createGain(); out.gain.value = 0.16; out.connect(c.destination);
+      var len = c.sampleRate, buf = c.createBuffer(1, len, len), d = buf.getChannelData(0); for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var env = function (t, a, dur, v) { var g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a);
+        /* hits ring off, movements swell and leave */
+        if (a > 0.02) g.gain.linearRampToValueAtTime(0, t + dur); else g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(out); return g; };
+      function hiss(t, dur, v, type, f0, f1, Q, a) {
+        if (z + t < c.currentTime) return; t += z;
+        var s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = buf; s.loop = true; f.type = type; f.Q.value = Q || 0.8;
+        f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f); f.connect(env(t, a || 0.002, dur, v)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+      }
+      function tone(t, dur, v, type, f0, f1, lp, a) {
+        if (z + t < c.currentTime) return; t += z;
+        var o = c.createOscillator(), f = c.createBiquadFilter(); o.type = type; f.type = 'lowpass'; f.frequency.value = lp || 4000;
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(f); f.connect(env(t, a || 0.002, dur, v)); o.start(t); o.stop(t + dur + 0.02);
+      }
+      hiss(0, 0.03, 0.22, 'bandpass', 2400, 1500, 1.5); tone(0, 0.09, 0.22, 'sine', 170, 80);                     /* the key goes down */
+      if (stop) [220, 277.2, 329.6].forEach(function (f) { tone(0.03, 0.58, 0.07, 'sawtooth', f, f * 0.09, 900, 0.03); }); /* the capstan lets go */
+      hiss(0.50, 0.04, 0.26, 'highpass', 1800, 3000); tone(0.50, 0.12, 0.22, 'sine', 210, 95);                    /* latch */
+      [523, 1310, 2140].forEach(function (f, i) { tone(0.51, 0.34 - i * 0.08, 0.035 / (i + 1), 'triangle', f * 0.86, f, 6000); }); /* spring */
+      hiss(0.70, 0.60, 0.17, 'bandpass', 420, 1600, 0.9, 0.3);                                                      /* it goes round */
+      [0.93, 1.03, 1.16].forEach(function (t, i) { hiss(t, 0.025, 0.16 - i * 0.03, 'bandpass', 3400 - i * 500, 2600, 5); }); /* loose reels */
+      hiss(1.34, 0.09, 0.08, 'bandpass', 900, 2200, 1.4, 0.05);                                                       /* into the bay */
+      tone(1.42, 0.17, 0.5, 'sine', 105, 44); hiss(1.42, 0.05, 0.3, 'lowpass', 1100, 500); hiss(1.47, 0.02, 0.16, 'bandpass', 3000, 2200, 2); /* clunk */
+      tone(1.54, 0.6, 0.09, 'sawtooth', 34, 88, 320, 0.2); hiss(1.54, 0.7, 0.05, 'lowpass', 1500, 5200, 0.7, 0.3); /* motor, tape hiss */
+    }
+    if (c.state === 'running') lay(); else { var p = c.resume(); if (p && p.then) p.then(lay, function () {}); }
+    setTimeout(function () { if (c === deck) hush(); }, 3200);
+  }
+  function hush() { var c = deck; deck = null; if (c) { try { c.close(); } catch (e) {} } }
+  /* No tape-stop wired in the house script? Its own FM switch fades the record
+     in a tenth of a second; put the listener's stored choice back afterwards,
+     because turning the tape over is not turning the radio off. */
+  var cut = false;
+  function radio(on) {
+    var k = HERE === 'A' ? 'aci_audio' : 'acib_audio', was = ss.get(k), b = document.getElementById('audioBtn');
+    try { if (HERE === 'A' && window.ACI && ACI.radio) ACI.radio.set(on); else if (b && playing() !== on) b.click(); } catch (e) {}
+    if (was !== null) ss.set(k, was);
+  }
+
+  /* ---------- leaving ---------- */
+  var navT = 0, giveUp = 0;
+  function leave(href) {
+    if (busy) return;
+    var ink = !able || still(), to = THERE, snd = playing(), t0 = performance.now(), first;
+    /* storage off: nothing could tell the other side to pick the tape up */
+    if (!basic || !ss.set(KEY, '-')) { location.href = href; return; }
+    ss.del(KEY);
+    try { [].forEach.call(document.querySelectorAll('[popover]:popover-open'), function (p) { p.hidePopover(); }); } catch (e) {}
+    mount(HERE, to, ink); busy = true;
+    if (window.ACI && ACI.claim) ACI.claim('flip', true);
+    if (ink) A(fl, function (t) { return { opacity: cl(t / 0.2) }; }, 0, 0.2, 2);
+    else { glassOut('.fl-from'); stage(HERE, to); camera(true, 0, COVER); }
+    first = anims[0]; run(0);
+    var clock = function () { return (first.currentTime || 0) / 1000; };
+    if (tell('out', to, snd) && snd) { cut = true; radio(false); }
+    if (snd && !ink) score(clock, cut); /* the record winds itself down when the page can do it; otherwise hum it */
+    navT = setTimeout(function hop() {
+      /* a machine short of frames is not covered yet when this fires; give it
+         a little longer, then go anyway: a click must always go somewhere */
+      if (!ink && clock() < COVER && performance.now() - t0 < 2200 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
+      /* Covered, so the page can be itself again, and must: the browser files
+         the scroll position by a landmark element, and measuring that on a
+         shrunken page would make Back land a screen off. */
+      letGo(); document.body.getBoundingClientRect();
+      ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000, ink: ink ? 1 : 0, snd: snd ? 1 : 0 }));
+      location.href = href;
+      /* it never came: put the picture back rather than hold them hostage */
+      giveUp = setTimeout(back, 12000);
+    }, (ink ? 0.21 : COVER) * 1000);
+  }
+  function letGo() { var f = fl; anims = anims.filter(function (a) { return f.contains(a.effect.target) || a.cancel(); }); }
+  function back() {
+    clearTimeout(navT); clearTimeout(giveUp); ss.del(KEY);
+    try { window.stop(); } catch (e) {}
+    var f = fl; hush(); if (cut) { cut = false; radio(true); }
+    tell('back', HERE);
+    if (!f) return;
+    letGo();
+    var o = f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    o.onfinish = strike;
+  }
+
+  /* ---------- arriving ---------- */
+  function ready() {
+    if (document.readyState === 'loading') return false; /* the house scripts are inline: parsed means run */
+    var c = root.classList, GL = window.ACI && ACI.GL;
+    if (HERE === 'B') return c.contains('gl-drive') || !c.contains('gl-pending');
+    return c.contains('gl-world') || !GL || !GL.supported();
+  }
+  function ticket() {
+    var v = ss.get(KEY); if (!v) return null;
+    ss.del(KEY);
+    try { v = JSON.parse(v); } catch (e) { return null; }
+    var age = Date.now() - v.at;
+    return v.to === HERE && age >= -50 && age < TTL ? v : null;
+  }
+  function cover(ink, t) {
+    mount(THERE, HERE, ink); busy = true;
+    if (!ink) { stage(THERE, HERE); at(t); }
+  }
+  function arrive(late) {
+    var k = ticket();
+    if (!k) {
+      /* A page woken from prerender swaps its private copy of the storage for
+         the real one a moment after it is told to wake. Ask again, briefly. */
+      if (late > 0) setTimeout(function () { arrive(late - 1); }, 25); else strike();
+      return;
+    }
+    if (HERE === 'A') ss.set('aci_boot', '1'); /* they have seen this tape go in already */
+    var ink = !!k.ink || !able || still(), t = Math.min(REST, Math.max(0, (Date.now() - k.at) / 1000)), born = performance.now();
+    if (!fl || ink !== fl.classList.contains('fl-ink')) cover(ink, t); else busy = true;
+    if (!ink) run(t);
+    var clock = ink ? function () { return 9; } : function () { return (anims[0].currentTime || 0) / 1000; };
+    if (k.snd && !ink) score(clock, false);
+    (function wait() {
+      if (!fl) return;
+      var up = performance.now() - born;
+      /* 1.5 s is all the darkness a scene can ask for; a document that is
+         still downloading gets longer, there is nothing to show yet */
+      if (clock() < REST || !(ready() || up > (document.readyState === 'loading' ? 8000 : 1500))) { setTimeout(wait, 16); return; }
+      requestAnimationFrame(function () { requestAnimationFrame(open); });
+    })();
+    function open() {
+      if (!fl) return;
+      var end;
+      if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
+      else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
+      end.onfinish = function () { strike(); tell('in', HERE, k.snd); };
+      fl.style.pointerEvents = 'none'; /* the wheel is theirs again as soon as they can see */
+    }
+  }
+  function unfold() {
+    var off = function (a, b) { return function (t) { return { opacity: (1 - ss5(sg(t, REST + a, REST + b))).toFixed(4) }; }; }, E = REST + SWELL;
+    A(q('.fl-to .fl-print'), off(0, 0.2), REST, E); A(q('.fl-well'), off(0, 0.12), REST, E); A(q('.fl-to .fl-reels'), off(0.12, 0.34), REST, E);
+    A(q('.fl-to .fl-gloss'), off(0.3, 0.62), REST, E); A(q('.fl-osd'), off(0.36, 0.6), REST, E);
+    camera(false, REST, E);
+  }
+
+  /* ---------- wiring ---------- */
+  var other = null;
+  function side(a) { /* is this link the way to the other side of the tape? */
+    if (!a || a.target && a.target !== '_self' || a.hasAttribute('download') || a.origin !== location.origin) return false;
+    if (!other) other = new URL(HERE === 'A' ? 'drive/' : '../', document.baseURI).pathname;
+    return a.pathname.replace(/index\.html$/, '') === other;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !side(a)) return;
+    e.preventDefault(); leave(a.href);
+  });
+  addEventListener('keydown', function (e) { if (busy && giveUp && e.key === 'Escape') back(); });
+  /* Browsers without speculation rules still get the other side warmed up */
+  function warm(e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!side(a) || document.getElementById('flwarm') || window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) return;
+    var l = document.createElement('link'); l.id = 'flwarm'; l.rel = 'prefetch'; l.href = a.href; document.head.appendChild(l);
+  }
+  addEventListener('pointerover', warm, { passive: true }); addEventListener('focusin', warm);
+  /* Out of the back/forward cache the page returns exactly as it left, which
+     was behind a cassette. Clear it, and give them their music back. */
+  function clean() { clearTimeout(navT); clearTimeout(giveUp); giveUp = 0; ss.del(KEY); strike(); }
+  addEventListener('pagehide', function () { clearTimeout(giveUp); hush(); });
+  document.addEventListener('freeze', clean);
+  addEventListener('pageshow', function (e) { if (e.persisted) { clean(); if (cut) { cut = false; radio(true); } tell('back', HERE); } });
+
+  if (document.prerendering) {
+    /* Nobody is looking yet, and the ticket may not be written yet either. Lay
+       the tape over the page now so that activation cannot show a bare frame. */
+    if (HERE === 'A') ss.set('aci_boot', '1');
+    if (basic) cover(!able || still(), COVER);
+    document.addEventListener('prerenderingchange', function () { arrive(12); }, { once: true });
+  } else if (basic) arrive(0);
+
+  /* ?fl=1.2 holds the flip at that second: leaving up to the rest, arriving after */
+  var pin = /[?&]fl=([\d.]+)/.exec(location.search);
+  if (pin) addEventListener('load', function () {
+    window.ACI_FLIP = function (t) {
+      strike();
+      if (t <= REST) { mount(HERE, THERE); glassOut('.fl-from'); stage(HERE, THERE); camera(true, 0, COVER); at(t); }
+      else { cover(false, REST); unfold(); at(t); }
+    };
+    ACI_FLIP(+pin[1]);
+  });
+})();
+</script>
 <script type="speculationrules">{"prerender":[{"urls":["drive/"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -223,19 +754,28 @@ html.rm .page.hjitter { animation: none; }
   display: none; pointer-events: none;
   /* Luminance-capped: the noise itself is mid-gray band (see burst()) and the
      layer stays translucent so the full-field flash sits under the WCAG 2.3.1
-     general flash threshold. */
-  opacity: .5;
+     general flash threshold. burst() drives the opacity: a swell, never a cut. */
+  opacity: 0;
 }
 .fx-static.on { display: block; }
 .fx-chlabel {
   position: fixed; top: 14vh; left: 8vw; z-index: 9510;
-  display: none; pointer-events: none;
+  pointer-events: none;
+  /* arrives from one side and leaves by the other, like the tape */
+  opacity: 0; visibility: hidden; transform: translateX(30px);
+  transition: opacity .42s ease, transform .6s cubic-bezier(.3, 0, .6, 1), visibility 0s .6s;
   font-family: var(--font-osd);
   color: #fff;
   text-shadow: 3px 3px 0 rgba(0,0,0,.9);
   text-transform: uppercase;
 }
-.fx-chlabel.on { display: block; }
+.fx-chlabel.on {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .28s ease, transform .75s cubic-bezier(.16, .84, .3, 1), visibility 0s;
+  animation: chlabel-in .75s cubic-bezier(.16, .84, .3, 1) 1;
+}
+@keyframes chlabel-in { from { transform: translateX(-38px); } }
+html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none; transform: none; }
 .fx-chlabel .num { font-size: clamp(48px, 8vw, 96px); display: block; line-height: 1; }
 .fx-chlabel .name { font-size: clamp(20px, 3vw, 32px); letter-spacing: .2em; }
 
@@ -385,6 +925,7 @@ html.rm .hud .audio-btn.pulse { animation: none; }
 .hud .np.itc .np-inner { animation: none; padding-left: 0; }
 @keyframes npmarq { to { transform: translateX(-100%); } }
 html.rm .hud .np .np-inner { animation: none; padding-left: 0; }
+.hud #hudCh { transition: color .45s ease, text-shadow .45s ease; }
 .hud #hudCh.flash { color: var(--nav-acc, var(--osd-amber)); text-shadow: 0 0 10px currentColor; }
 .hud .autotrack {
   top: 54px; left: 50%; transform: translateX(-50%);
@@ -407,12 +948,23 @@ html.rm .hud .np .np-inner { animation: none; padding-left: 0; }
   text-transform: uppercase;
   text-shadow: 0 0 8px rgba(0,242,255,.35), 2px 2px 0 rgba(0,0,0,.85);
   padding: 2px 2px 0;
+  transition: color .3s ease, text-shadow .3s ease, background-color .3s ease;
 }
 .tapenav a:hover { color: var(--osd-amber); }
 .tapenav a.active { color: var(--nav-acc, var(--signal-cyan)); text-shadow: 0 0 8px currentColor, 2px 2px 0 rgba(0,0,0,.85); }
 /* Layout-neutral active marker: an underline bar instead of an injected glyph,
    so the centered bar never reflows when the section changes. */
 .tapenav a.active { box-shadow: 0 3px 0 -1px currentColor; }
+/* With script there is one bar and it slides to the next channel instead. It
+   lives in the bar's own scroll box, so on phones it scrolls with the links. */
+.tapenav.inked a.active { box-shadow: none; }
+.nav-ink {
+  position: absolute; left: 0; bottom: 3px; width: 100px; height: 2px;
+  transform-origin: 0 50%; transform: scaleX(0); pointer-events: none;
+  background: var(--nav-acc, var(--signal-cyan));
+  transition: transform .6s cubic-bezier(.3, .7, .15, 1), background-color .45s ease;
+}
+html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
 
 /* ============================================================
    CH 01 — HERO
@@ -503,34 +1055,6 @@ html.rm .hero-grid { animation: none; }
 .hero-palm.left { left: -34px; width: clamp(180px, 26vw, 330px); }
 .hero-palm.right { right: -30px; width: clamp(130px, 18vw, 230px); transform: scaleX(-1) translate(calc(var(--px, 0) * 10px), 0); }
 .hero-palm svg { width: 100%; height: auto; display: block; }
-
-/* ============================================================
-   EJECT SEQUENCE — cross-document View Transitions (Side A <-> B)
-   The flip link finally performs the physical act: this page drops
-   into the deck, the other side rises. Firefox ignores the at-rule
-   and gets today's plain navigation (true progressive enhancement).
-   Transform/opacity only.
-   ============================================================ */
-@view-transition { navigation: auto; }
-::view-transition-old(root) {
-  animation: vt-eject .3s cubic-bezier(.4, 0, .8, .6) both;
-}
-::view-transition-new(root) {
-  animation: vt-insert .38s cubic-bezier(.16, .84, .44, 1) both;
-}
-@keyframes vt-eject {
-  to { transform: translateY(9%) scale(.965); opacity: 0; }
-}
-@keyframes vt-insert {
-  from { transform: translateY(-7%) scale(.975); opacity: 0; }
-}
-/* Dual-path RM kill: OS setting disables the transition entirely… */
-@media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
-}
-/* …and the on-page FX toggle gets an instant cut. */
-html.rm::view-transition-old(root),
-html.rm::view-transition-new(root) { animation: none; }
 
 /* ---------- Hero content ---------- */
 .hero-content { position: relative; z-index: 2; max-width: 1080px; }
@@ -1705,7 +2229,11 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
   }
   /* Channel entrance choreography: each element rises as IT enters,
      so tall sections stage themselves naturally. from{}-only keyframes:
-     animation:none (RM) is the designed final state. */
+     animation:none (RM) is the designed final state.
+     The range is a slice of the SCREEN, not of the element: as a share of
+     its own height a one-line tab used to appear in 13px of scroll, a pop,
+     while the map beside it took half a screen. Now everything rises at
+     one pace, and is fully lit well before it reaches reading height. */
   .channel > .ch-tab,
   .channel > .section-title,
   .channel > .section-kicker,
@@ -1718,13 +2246,13 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
   .ethos-item, .monitor {
     animation: chrise 1s cubic-bezier(.2, .6, .25, 1) both;
     animation-timeline: view();
-    animation-range: entry 0% entry 42%;
+    animation-range: entry 0% entry 20vh;
   }
   @keyframes chrise { from { opacity: 0; translate: 0 30px; } }
   /* Diagonal cascade across the card grids */
-  .ethos-item:nth-child(2), .monitor:nth-child(3n+2) { animation-range: entry 8% entry 50%; }
-  .ethos-item:nth-child(3), .monitor:nth-child(3n) { animation-range: entry 16% entry 58%; }
-  .ethos-item:nth-child(4) { animation-range: entry 24% entry 66%; }
+  .ethos-item:nth-child(2), .monitor:nth-child(3n+2) { animation-range: entry 3vh entry 23vh; }
+  .ethos-item:nth-child(3), .monitor:nth-child(3n) { animation-range: entry 6vh entry 26vh; }
+  .ethos-item:nth-child(4) { animation-range: entry 6vh entry 26vh; }
   /* Entrance variety — the grammar must not repeat identically seven
      times. The operator two-shot converges from its two sides; the
      fleet map, the film's biggest prop, gets a focus-pull as the
@@ -1744,7 +2272,14 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
     animation-range: entry 0% entry 45%;
   }
   .footer .signoff { animation-name: signoff-settle; }
-  @keyframes signoff-settle { from { opacity: 0; letter-spacing: .7em; } }
+  /* scale, not letter-spacing: tracking re-lays the line on every scroll
+     frame, and on a phone it wrapped and moved the end of the page */
+  @keyframes signoff-settle { from { opacity: 0; scale: 1.16 1; } }
+  /* Whatever holds the keyboard is lit, wherever on the screen it sits */
+  .channel :is(.fleet-wrap, .fleet-log, .contact-wrap, .tt-set, .operator-grid > *):focus-within,
+  .ethos-item:focus-within, .monitor:focus-within, .footer a.flip:focus-visible {
+    opacity: 1 !important; translate: none !important; filter: none !important;
+  }
 }
 html.rm .fx-nightfall, html.rm .fx-nightstars, html.rm .fx-moon { animation: none; }
 html.rm .hero-sun, html.rm .hero-sky::after { animation: none; }
@@ -1939,6 +2474,8 @@ html.gl-world .dossier .readout, html.gl-world .dossier .freeze { background: rg
   .tapegauge .tg-tape, .tapegauge .tg-spin, .tapegauge .tg-rem::after { animation: none; }
   #remote { transition: none; }
   .desk-class span { transition: none; }
+  .nav-ink, .tapenav a, .hud #hudCh { transition: none; }
+  .fx-chlabel, .fx-chlabel.on { transition: none; animation: none; transform: none; }
   .fx-nightfall, .fx-nightstars, .fx-moon { animation: none; }
   .hero-sun, .hero-sky::after { animation: none; }
   .footer .cheat, .footer .cheat-sub, .footer a.flip,
@@ -2293,21 +2830,109 @@ html.rm .ar-banner.go { translate: none; animation-name: ar-fadeb; }
 @keyframes ar-fadeb { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ============================================================
-   THE COLD OPEN: canvas inside the boot curtain. Until html.gl-boot
-   lands (first finished frame) the original blue screen is the show.
+   THE COLD OPEN. The curtain (#boot) holds one stage-sized Play key and a
+   Skip chip. States arrive as classes from src/fx/boot.js:
+     bt-stand  waiting for Play      bt-roll  film running
+     bt-mute   running silent        bt-play  tape is playing
+     bt-hush   captions leaving      bt-end   arrived / bt-cut  skipped
+     bt-blue   no WebGL: the blue screen is the picture
+   html.gl-boot = a finished 3D frame is up; html.bt-on = the page behind
+   keeps its lettering back until the camera gets there (html.bt-land).
    ============================================================ */
+.boot { touch-action: none; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .bt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
 html.gl-boot .bt-gl { opacity: 1; }
 html.gl-boot .boot { background: transparent; }
-html.gl-boot .boot .label, html.gl-boot .boot .sub, html.gl-boot .boot .track { display: none; }
-html.gl-boot .boot .play { visibility: hidden; z-index: 1; text-shadow: 0 0 14px rgba(0,242,255,.8), 2px 2px 0 rgba(0,0,0,.85); }
-html.gl-boot .boot.bt-play .play { visibility: visible; }
-html.gl-boot .boot .hint, html.gl-boot .boot .skip { z-index: 1; text-shadow: 2px 2px 0 rgba(0,0,0,.9); }
-/* the invitation out must never blink fully away over a moving picture */
-html.gl-boot .boot .skip { animation: none; opacity: .92; }
-html.gl-boot .boot .hint { text-align: center; }
-html.gl-boot .boot .skip { bottom: 3.2vh; }
-html.gl-boot .boot .hint { bottom: calc(3.2vh + 2em); }
+
+.bt-stage {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  text-transform: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.bt-stage:focus { outline: none; }
+.bt-stage:focus-visible { outline: 2px solid var(--osd-amber); outline-offset: -10px; }
+
+/* the invitation, on the blue screen (in the room it is on the television) */
+.bt-press {
+  display: none; align-items: center; margin: 26px 0 10px;
+  font-size: clamp(46px, 9vw, 92px); line-height: 1; letter-spacing: .06em;
+  text-shadow: -3px 0 rgba(255,0,255,.75), 3px 0 rgba(0,242,255,.75), 0 0 34px rgba(255,255,255,.35);
+}
+.bt-press i {
+  width: 0; height: 0; margin-right: .34em;
+  border-left: .56em solid currentColor; border-top: .35em solid transparent; border-bottom: .35em solid transparent;
+}
+.bt-stand .bt-press { display: flex; animation: btbreath 2.4s ease-in-out infinite; }
+/* pressed: it leaves, its place does not, or the title would jump */
+.bt-roll .bt-press { display: flex; opacity: 0; transition: opacity .25s ease; }
+@keyframes btbreath { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+
+.bt-foot {
+  position: absolute; left: 6vw; right: 6vw; bottom: calc(3.4vh + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  transition: opacity .5s ease; text-shadow: 2px 2px 0 rgba(0,0,0,.9);
+}
+.bt-note { min-height: 1.2em; font-size: clamp(19px, 1.7vw, 23px); letter-spacing: .22em; color: #fff; }
+.bt-stand .bt-note { animation: btbreath 2.4s ease-in-out infinite; }
+.bt-roll .bt-note { opacity: .72; font-size: 18px; }
+/* running silent: the one thing worth reading is that it does not have to */
+.bt-mute .bt-note { opacity: 1; padding: 6px 16px 4px; color: var(--osd-amber); border: 1px solid rgba(255,204,0,.55); background: rgba(11,0,26,.6); }
+.boot .hint { position: static; max-width: none; text-align: center; }
+.bt-hush .bt-foot, .bt-hush .bt-skip, .bt-cut .bt-foot, .bt-cut .bt-skip { opacity: 0; }
+
+.bt-skip {
+  position: absolute; z-index: 2; right: max(20px, env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px));
+  min-width: 92px; min-height: 44px; padding: 8px 16px 6px;
+  font-family: var(--font-osd); font-size: 19px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--osd-amber); background: rgba(11,0,26,.62); border: 1px solid rgba(255,204,0,.5); cursor: pointer;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.85); transition: opacity .4s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.bt-skip b { font-weight: 400; font-size: .72em; letter-spacing: 0; margin-left: .3em; vertical-align: .1em; }
+.bt-skip:hover { border-color: var(--osd-amber); box-shadow: 0 0 18px rgba(255,204,0,.35); }
+.bt-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* PLAY, top left, exactly where the page's own readout will be */
+.boot .play { opacity: 0; animation: none; transition: opacity .25s ease; text-shadow: 0 0 14px rgba(0,242,255,.8), 2px 2px 0 rgba(0,0,0,.85); }
+.boot.bt-play .play { opacity: 1; }
+.boot.bt-hush .play { opacity: 0; transition-duration: .6s; }
+.boot .track { animation: none; }
+html.gl-boot .boot .label, html.gl-boot .boot .sub, html.gl-boot .boot .track, html.gl-boot .boot .bt-press { display: none; }
+
+/* ---------- the blue screen's film: driven by --tear, --glow, --kick ---------- */
+.bt-blue .bt-stage { transform: translateY(calc(var(--kick, 0) * 9px)); }
+.bt-blue .label { filter: brightness(calc(1 + var(--glow, 0) * .35)); transform: translateX(calc(var(--tear, 0) * 14px)) skewX(calc(var(--tear, 0) * -16deg)); }
+.bt-blue.bt-roll .track { opacity: calc(var(--tear, 0) * .85); bottom: calc(18vh + var(--tear, 0) * 30vh); animation: tracknoise .5s steps(5) infinite; }
+.bt-blue.bt-end { transition: opacity .6s cubic-bezier(.45,0,.25,1); }
+
+/* ---------- leaving ---------- */
+.boot.bt-cut { transition: opacity .24s ease-out; }
+
+/* ---------- the page takes its places ---------- */
+/* Individual transforms, so nothing here fights a rotate or a centring
+   translate the house styles already put on these elements. */
+html.bt-on .hud, html.bt-on .tapenav, html.bt-on .hero-content > *, html.bt-on .hero-cue { opacity: 0; }
+html.bt-on .hero-cue { animation: none; } /* its blink sets opacity too */
+html.bt-land .hud, html.bt-land .tapenav { animation: btfade .8s ease-out .35s both; }
+html.bt-land .hero-cue { animation: btfade .8s ease-out 1.1s backwards; }
+html.bt-land .hero-content > * { animation: btsettle 1.05s cubic-bezier(.16,.9,.24,1) both; }
+html.bt-land .hero-content > :nth-child(1) { animation-delay: .16s; }
+html.bt-land .hero-content > :nth-child(2) { animation-delay: 0s; }
+html.bt-land .hero-content > :nth-child(3) { animation-delay: .14s; }
+html.bt-land .hero-content > :nth-child(4) { animation-delay: .30s; }
+html.bt-land .hero-content > :nth-child(5) { animation-delay: .42s; }
+html.bt-land .hero-content > :nth-child(n+6) { animation-delay: .54s; }
+@keyframes btfade { from { opacity: 0; } }
+@keyframes btsettle { from { opacity: 0; translate: 0 18px; scale: 1.05; } }
+
+.footer .bt-again { margin-left: 14px; }
+@media (max-width: 700px) {
+  .boot .hint { font-size: 15px; letter-spacing: .06em; }
+  .bt-foot { bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); }
+  .footer .bt-again { margin-left: 0; }
+}
+html.rm .boot .bt-press, html.rm .boot .bt-note { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { html.rm .boot .bt-press, html.rm .boot .bt-note { animation: none; } }
 
 /* ============================================================
    CH 08 — THE SKYWAVE DECK
@@ -2920,15 +3545,20 @@ html.gl-world .footer .signoff { color: #ff8dff; }
 <a class="skip-link" href="#main">Skip to content</a>
 
 <!-- BOOT OVERLAY -->
-<button class="boot" id="boot" aria-label="Intro playing. Press to skip.">
-  <span class="play" aria-hidden="true">Play</span>
-  <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
-  <span class="sub">SP &middot; Stereo Hi-Fi</span>
-  <span class="sub" id="bootStatus">Tracking...</span>
-  <span class="track" aria-hidden="true"></span>
-  <span class="hint">Hint: operators who know the code get the car.</span>
-  <span class="skip">Press any key / tap to skip</span>
-</button>
+<div class="boot" id="boot" role="region" aria-label="Intro">
+  <!-- The whole stage is the Play key: any press on it is the gesture that
+       lets the browser make a sound. Skip sits on top as its own control. -->
+  <button type="button" class="bt-stage" id="bootPlay" aria-label="Press play. Rolls the intro, sound on.">
+    <span class="play" aria-hidden="true">Play</span>
+    <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
+    <span class="sub">SP &middot; Stereo Hi-Fi</span>
+    <span class="bt-press" aria-hidden="true"><i></i>Press Play</span>
+    <span class="sub" id="bootStatus">Tracking...</span>
+    <span class="track" aria-hidden="true"></span>
+    <span class="bt-foot"><span class="bt-note" id="bootNote"></span><span class="hint">Hint: operators who know the code get the car.</span></span>
+  </button>
+  <button type="button" class="bt-skip" id="bootSkip" aria-label="Skip the intro">Skip <b aria-hidden="true">&#9654;&#9654;</b></button>
+</div>
 <script>
 /* Same-session repeat visits skip the boot curtain immediately, before the
    ~380KB document (map data included) finishes parsing. style.display, not
@@ -3821,32 +4451,39 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   }
 
   /* ---------- Boot sequence ---------- */
+  /* The house owns the curtain: it always comes down by itself, whatever else
+     happens. The show on it (src/fx/boot.js: standby, film, score) is parsed
+     after this script, sets ACI.bootShow, and then takes over the keys and
+     presses. If it never arrives, any key or tap still lifts the curtain. */
   var boot = $('#boot');
   function dismissBoot() {
     if (!boot || boot.classList.contains('out')) return;
     boot.classList.add('out');
+    document.documentElement.classList.remove('bt-on'); /* the show may have died holding the page's lettering */
     store.set('aci_boot', '1');
     emit('boot');
-    setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); boot = null; }, 420);
-    document.removeEventListener('keydown', dismissBoot);
+    setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); boot = null; }, 620);
+    document.removeEventListener('keydown', plainExit);
   }
+  function plainExit() { if (!window.ACI || !window.ACI.bootShow) dismissBoot(); }
   if (boot) {
     if (store.get('aci_boot')) {
       boot.parentNode.removeChild(boot); boot = null;
     } else {
-      var bootStatus = $('#bootStatus');
-      setTimeout(function () { if (bootStatus) bootStatus.textContent = 'Play'; }, 1100);
-      boot.addEventListener('pointerdown', dismissBoot);
-      document.addEventListener('keydown', dismissBoot);
-      /* The cold open (src/fx/boot.js, parsed after this script) may ask for
-         more time via ACI_BOOT_MS, or end early via ACI.endBoot. If it never
-         loads, the plain curtain leaves on the original schedule. */
-      var bootT0 = performance.now();
+      boot.addEventListener('pointerdown', plainExit);
+      document.addEventListener('keydown', plainExit);
+      /* Deadline in seconds somebody could actually have been watching: a tab
+         opened in the background (or prerendered) keeps its opening night. */
+      var bootLeft = RM ? 1200 : 1800, bootLast = performance.now(), bootHid = document.hidden;
       (function due() {
-        var left = bootT0 + (window.ACI_BOOT_MS || (RM ? 1200 : 1800)) - performance.now();
-        if (left > 5) setTimeout(due, Math.min(left, 1800)); else dismissBoot();
+        var n = performance.now();
+        if (!bootHid && !document.hidden) bootLeft -= n - bootLast;
+        bootLast = n; bootHid = document.hidden;
+        if (bootLeft <= 0) dismissBoot();
+        if (boot && !boot.classList.contains('out')) setTimeout(due, Math.max(20, Math.min(bootLeft, 400)));
       })();
       (window.ACI = window.ACI || {}).endBoot = dismissBoot;
+      window.ACI.holdBoot = function (ms) { bootLeft = ms; bootLast = performance.now(); };
     }
   }
 
@@ -3904,21 +4541,35 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var sctx = staticC ? staticC.getContext('2d') : null;
   /* Each effect owns its own flag; the shared gate is derived, so one effect
      finishing can never unlock the other early. */
-  var burstBusy = false, carBusy = false;
-  function fxBusy() { return burstBusy || carBusy; }
-  function burst(ch, name, done) {
-    if (RM || !sctx || fxBusy()) { if (done) done(); return; }
-    burstBusy = true;
-    if (AE.on && AE.blip) AE.blip();
-    staticC.classList.add('on');
+  var burstBusy = false, carBusy = false, glide = null;
+  function fxBusy() { return burstBusy || carBusy || !!glide; }
+  function ease01(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+  /* A tune, not a cut: snow swells in, thins out, and is gone well before the
+     picture settles. One swell however many keys are hit, so it can never add
+     up to a strobe. `ride` (ms) is how long the channel number stays up. */
+  var SWELL = 200, SNOW = 980, burstEnd = 0;
+  function burst(ch, name, done, ride) {
+    if (RM || !sctx || carBusy) { if (done) done(); return; }
+    var now0 = performance.now(), hold = Math.max(SNOW, ride || 0);
     if (chlabel) {
       chlabel.querySelector('.num').textContent = ch;
       chlabel.querySelector('.name').textContent = name;
       chlabel.classList.add('on');
     }
-    var start = performance.now();
+    if (AE.on && AE.blip) AE.blip();
+    /* Already between channels: change the number, keep the snow we have */
+    if (burstBusy) { burstEnd = Math.max(burstEnd, now0 + hold); if (done) done(); return; }
+    burstBusy = true;
+    burstEnd = now0 + hold;
+    /* a tracking roll caught mid-shake would fight this: let go of the page */
+    var pg = $('#page'), at = $('#autotrack');
+    if (pg) pg.classList.remove('hjitter');
+    if (at && !spooling) at.classList.remove('on');
+    hush();
+    staticC.style.opacity = '0';
+    staticC.classList.add('on');
     var img = sctx.createImageData(160, 90);
-    var data = img.data;
+    var data = img.data, last = -99, snow = true;
     function endBurst() {
       staticC.classList.remove('on');
       if (chlabel) chlabel.classList.remove('on');
@@ -3927,69 +4578,199 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     }
     addTask(function (t) {
       try {
-        for (var i = 0; i < data.length; i += 4) {
-          /* Mid-gray band, not full black-to-white: with the layer's .5
-             opacity this keeps the full-field flash under the WCAG 2.3.1
-             general flash threshold while still reading as tape static. */
-          var v = 90 + ((Math.random() * 60) | 0);
-          data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
+        var el = Math.max(0, t - now0);
+        if (snow) {
+          /* Mid-gray band, not full black-to-white, under a capped layer
+             opacity: the swell stays below the WCAG 2.3.1 general flash
+             threshold while still reading as tape static. */
+          staticC.style.opacity = (0.46 * ease01(0, SWELL, el) * Math.pow(1 - ease01(SWELL * 0.8, SNOW, el), 1.5)).toFixed(3);
+          if (t - last > 38) { /* film rate: video-rate noise reads as a buzz */
+            last = t;
+            var bar = (el / SNOW * 1.5 - 0.2) * 90;
+            for (var y = 0, i = 0; y < 90; y++) {
+              var near = (y - bar) / 13, al = 165 + 90 * Math.exp(-near * near);
+              for (var x = 0; x < 160; x++, i += 4) {
+                var v = 90 + ((Math.random() * 60) | 0);
+                data[i] = v; data[i + 1] = v; data[i + 2] = v + 6; data[i + 3] = al;
+              }
+            }
+            sctx.putImageData(img, 0, 0);
+          }
+          if (el >= SNOW || RM) { snow = false; staticC.classList.remove('on'); }
         }
-        sctx.putImageData(img, 0, 0);
-        if (t - start > 300) { endBurst(); return false; }
+        if (t >= burstEnd || RM) { endBurst(); return false; }
       } catch (e) { endBurst(); return false; }
     });
+  }
+  /* The breath of hiss under the blip, shaped like the snow it belongs to */
+  function hush() {
+    if (!AE.on || !audioCtx || !noiseBuf || !sfxBus) return;
+    try {
+      var t = audioCtx.currentTime, n = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+      n.buffer = noiseBuf; n.loop = true;
+      f.type = 'bandpass'; f.Q.value = 0.8;
+      f.frequency.setValueAtTime(900, t);
+      f.frequency.exponentialRampToValueAtTime(4200, t + SWELL / 1000);
+      f.frequency.exponentialRampToValueAtTime(700, t + SNOW / 1000);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + SWELL / 1000);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + SNOW / 1000);
+      n.connect(f); f.connect(g); g.connect(sfxBus);
+      n.start(t); n.stop(t + SNOW / 1000 + 0.05);
+    } catch (e) {}
+  }
+
+  /* ---------- Travel: one eased scroll, and the visitor always outranks it ---------- */
+  /* The browser's own smooth scroll takes about as long for one channel as for
+     nine, which is why far jumps used to strobe. This one is timed to the
+     distance (square root: far is longer, never slow), pulls away gently and
+     spends most of its time landing. The world behind it flies on the same
+     curve. Returns the duration, 0 for a plain cut. */
+  var lastWheel = -999, lastScroll = -9999;
+  window.addEventListener('wheel', function () { lastWheel = performance.now(); }, { passive: true });
+  window.addEventListener('scroll', function () { lastScroll = performance.now(); }, { passive: true });
+  function travelling() { return performance.now() - lastScroll < 900; }
+  function glideTo(target, done) {
+    var de = document.documentElement;
+    var margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    function aim() {
+      return Math.max(0, Math.min(de.scrollHeight - de.clientHeight, target.getBoundingClientRect().top + window.scrollY - margin));
+    }
+    var v0 = glide ? glide.v : 0;
+    if (glide) glide.stop(false);
+    var from = window.scrollY, to = aim(), far = Math.abs(to - from) / Math.max(1, de.clientHeight);
+    if (RM || far < 0.004) {
+      window.scrollTo({ top: to, behavior: 'instant' });
+      if (done) done(true);
+      return 0;
+    }
+    var ms = Math.min(2600, 480 + 540 * Math.sqrt(far));
+    var t00 = performance.now(), put = from, prevT = t00;
+    /* a trackpad fling still coasting when the link was hit is not a new
+       input: wait for the coast to pause or be pushed again */
+    var coasting = t00 - lastWheel < 160, wAt = t00, wMag = Infinity;
+    var me = glide = { v: v0, stop: stop };
+    var evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    function input(e) {
+      if (e.type === 'keydown' && (e.repeat || /^(Shift|Control|Alt|Meta)$/.test(e.key))) return;
+      if (e.type === 'wheel' && coasting) {
+        var n = performance.now(), m = Math.abs(e.deltaY), fresh = n - wAt > 140 || m > wMag * 1.6 + 4;
+        wAt = n; wMag = m;
+        if (!fresh) return;
+      }
+      stop(false);
+    }
+    function stop(arrived) {
+      if (glide !== me) return;
+      glide = null;
+      evs.forEach(function (n) { window.removeEventListener(n, input, true); });
+      if (window.ACI) window.ACI.gliding = false;
+      if (done) done(arrived);
+    }
+    evs.forEach(function (n) { window.addEventListener(n, input, { capture: true, passive: true }); });
+    if (window.ACI) window.ACI.gliding = true;
+    addTask(function (t) {
+      if (glide !== me) return false;
+      var here = window.scrollY, next = aim(), moved = here - put;
+      if (Math.abs(moved) > 3) {
+        /* the page grew above us and the browser held our place: go along.
+           Anything else moving the page (the scrollbar, find) wins. */
+        if (Math.abs(next - to - moved) < 4) from += moved; else { stop(false); return false; }
+      }
+      to = next;
+      var k = RM ? 1 : Math.max(0, Math.min(1, (t - t00) / ms)), q = 1 - k;
+      /* v0 term: a new channel picked mid-flight bends the path, never stops it */
+      var y = from + (to - from) * k * k * (6 - 8 * k + 3 * k * k) + v0 * ms * k * q * q * q;
+      me.v = t > prevT ? (y - here) / (t - prevT) : me.v; prevT = t;
+      window.scrollTo({ top: y, behavior: 'instant' });
+      put = window.scrollY;
+      if (k >= 1) { stop(true); return false; }
+    });
+    return ms;
   }
 
   /* ---------- Nav: channel-change on click, label swap on scroll ---------- */
   var hudCh = $('#hudCh');
+  var navEl = $('.tapenav');
   var navLinks = $$('.tapenav a');
+  var chFlashT = null, litEl = null, hereEl = null, ink = null;
+  /* One underline that travels. Without this script the active link keeps its
+     own, see .tapenav a.active. */
+  if (navEl) {
+    ink = document.createElement('span');
+    ink.className = 'nav-ink'; ink.setAttribute('aria-hidden', 'true');
+    navEl.appendChild(ink);
+  }
+  function placeInk(jump) {
+    var l = null;
+    navLinks.forEach(function (a) { if (a.classList.contains('active')) l = a; });
+    if (!ink || !l || !l.offsetWidth) return;
+    if (jump) ink.style.transition = 'none';
+    ink.style.transform = 'translateX(' + l.offsetLeft + 'px) scaleX(' + (l.offsetWidth / 100) + ')';
+    navEl.classList.add('inked');
+    if (jump) { void ink.offsetWidth; ink.style.transition = ''; }
+  }
+  /* Everything that says which channel is on changes here, together, once */
+  function light(sec) {
+    if (!sec || sec === litEl) return;
+    litEl = sec;
+    var ch = sec.dataset.ch, acc = sec.dataset.accent;
+    if (navEl && acc) navEl.style.setProperty('--nav-acc', acc);
+    if (hudCh && ch && hudCh.textContent !== ch) {
+      hudCh.textContent = ch;
+      if (acc) hudCh.style.setProperty('--nav-acc', acc);
+      hudCh.classList.add('flash');
+      clearTimeout(chFlashT);
+      chFlashT = setTimeout(function () { hudCh.classList.remove('flash'); }, 700);
+    }
+    navLinks.forEach(function (l) {
+      var on = l.dataset.ch === ch;
+      l.classList.toggle('active', on);
+      if (on) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current');
+      /* Where the bar scrolls (phones, tablets) the lit channel follows
+         you; scrollLeft only, so the page itself never moves. */
+      if (on && navEl && navEl.scrollWidth > navEl.clientWidth + 2) {
+        navEl.scrollTo({ left: l.offsetLeft - (navEl.clientWidth - l.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });
+      }
+    });
+    placeInk(false);
+  }
+  /* The dial goes straight to the destination and stays there: the channels
+     we fly over on the way do not get to flash past on it. */
+  function tuneTo(target) {
+    var ms = glideTo(target, function (arrived) {
+      if (arrived) hereEl = target;
+      light(hereEl || target);
+    });
+    if (ms) light(target);
+    return ms;
+  }
   $$('a[href^="#"][data-ch]').forEach(function (a) {
     a.addEventListener('click', function (ev) {
       var target = $(a.getAttribute('href'));
       if (!target || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; /* new tab means new tab */
       ev.preventDefault();
-      var go = function () {
-        target.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
-        try { history.replaceState(null, '', a.getAttribute('href')); } catch (e) {}
-        /* Focus follows the scroll so keyboard users continue from the
-           section they navigated to, not from the nav bar. */
-        target.setAttribute('tabindex', '-1');
-        try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
-      };
-      burst(a.dataset.ch, a.dataset.name, null);
-      go();
+      try { history.replaceState(null, '', a.getAttribute('href')); } catch (e) {}
+      /* Focus goes with the scroll so keyboard users continue from the
+         section they navigated to, not from the nav bar. */
+      target.setAttribute('tabindex', '-1');
+      try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+      var ms = tuneTo(target);
+      burst(a.dataset.ch, a.dataset.name, null, ms * 0.86);
     });
   });
   try {
-    var navEl = $('.tapenav');
-    var chFlashT = null;
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        var ch = en.target.dataset.ch, name = en.target.dataset.name;
-        var acc = en.target.dataset.accent;
-        if (navEl && acc) navEl.style.setProperty('--nav-acc', acc);
-        if (hudCh && ch && hudCh.textContent !== ch) {
-          hudCh.textContent = ch;
-          if (acc) hudCh.style.setProperty('--nav-acc', acc);
-          hudCh.classList.add('flash');
-          clearTimeout(chFlashT);
-          chFlashT = setTimeout(function () { hudCh.classList.remove('flash'); }, 800);
-        }
-        navLinks.forEach(function (l) {
-          l.classList.toggle('active', l.dataset.ch === ch);
-          /* Where the bar scrolls (phones, tablets) the lit channel follows
-             you; scrollLeft only, so the page itself never moves. */
-          if (l.dataset.ch === ch && navEl && navEl.scrollWidth > navEl.clientWidth + 2) {
-            navEl.scrollTo({ left: l.offsetLeft - (navEl.clientWidth - l.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });
-          }
-        });
-      });
+      entries.forEach(function (en) { if (en.isIntersecting) hereEl = en.target; });
+      if (!glide) light(hereEl);
     /* One line across the viewport decides, not a visible fraction: sections
        taller than the screen can never reach 35% and used to stay unlit. */
     }, { rootMargin: '-42% 0px -57% 0px', threshold: 0 });
     $$('[data-ch][id]').forEach(function (s) { io.observe(s); });
   } catch (e) {}
+  placeInk(true);
+  try { new ResizeObserver(function () { placeInk(true); }).observe(navEl); } catch (e) {}
+  try { document.fonts.ready.then(function () { placeInk(true); }); } catch (e) {}
 
   /* ---------- Card title scramble ---------- */
   var GLYPHS = '#$%&@/\\<>=+*';
@@ -4040,7 +4821,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   function scheduleRoll() {
     if (!band) return;
     setTimeout(function () {
-      if (!RM && !document.hidden && !fxBusy()) {
+      if (!RM && !document.hidden && !fxBusy() && !travelling()) {
         band.classList.remove('hm', 'hc', 'hy');
         band.classList.add(['hm', 'hc', 'hy'][(Math.random() * 3) | 0]);
         band.classList.add('heavy');
@@ -4407,7 +5188,10 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
        notes all fire at once as a flam. Covers both tab-sleep gaps and
        main-thread stalls shorter than the old 0.2s snap threshold. */
     if (radioNextT < now) radioNextT = now + 0.03;
-    while (radioNextT < now + 0.12) {
+    /* The first seconds after a cued start are when the page itself is waking
+       up (shaders, textures); a long lookahead keeps those stalls silent. */
+    var ahead = now < radioFarT ? 2 : 0.12;
+    while (radioNextT < now + ahead) {
       /* Track rotation lands on the loop boundary so the record always
          changes cleanly at the top, under the ident sting. */
       if (radioStep === 0 && pendingTrack >= 0) {
@@ -4426,11 +5210,19 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     if (intercepting) return; /* the numbers station owns the ticker */
     if (npText) npText.textContent = 'NOW PLAYING: ' + TRACK_DEFS[trackIdx].title + ' · ACI SKYWAVE 99.9';
   }
+  var radioCueT = 0; /* a downbeat someone else is counting in to (ACI.radio.cue) */
+  var radioFarT = 0; /* until then, book notes well ahead: see schedule() */
   function radioOn() {
     if (radioTimer) return;
     radioStep = 0;
     setTrack(trackIdx);
     radioNextT = audioCtx.currentTime + 0.06;
+    if (radioCueT) {
+      /* asked late: join the record in progress, on its grid, never off the beat */
+      while (radioCueT < radioNextT) { radioCueT += SPB; radioStep = (radioStep + 1) % 128; }
+      radioNextT = radioCueT; radioCueT = 0;
+      radioFarT = radioNextT + 4;
+    }
     musicBus.gain.setTargetAtTime(intercepting ? 0.07 : 0.5, audioCtx.currentTime, 0.12);
     radioTimer = setInterval(schedule, 25);
     npUpdate();
@@ -4534,6 +5326,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   }
   function onAudioPrime(e) {
     if (!audioWanted) { teardownPrimers(); return; }
+    if (boot) return; /* behind the curtain: the intro has its own Play key */
     var t = e.type;
     /* Gestures on the radio chip itself belong to its click handler. */
     if (audioBtn && e.target && audioBtn.contains && audioBtn.contains(e.target)) return;
@@ -4544,9 +5337,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       if (window.scrollY > primeStartY + 4) scrolledDown = true;
     }
     else if (t === 'keydown') {
-      /* Space while the boot curtain is up (skip) or while activating a
-         button/link is not scroll intent. */
-      if (boot || (e.target && e.target.closest && e.target.closest('button, a, input, textarea, select, [role="button"], [tabindex]'))) return;
+      /* Space while activating a button/link is not scroll intent. */
+      if ((e.target && e.target.closest && e.target.closest('button, a, input, textarea, select, [role="button"], [tabindex]'))) return;
       if (SCROLL_KEYS[e.key]) scrolledDown = true;
     }
     else if (t === 'touchmove') {
@@ -4575,6 +5367,28 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       audioCtx.resume();
       radioNextT = Math.max(radioNextT, audioCtx.currentTime + 0.05);
     }
+  });
+
+  /* ---------- The tape flip (src/flip) ---------- */
+  /* Tape stop: a delay that lengthens faster and faster plays the record
+     slower and slower, so what winds down is the song itself. The radio stays
+     nominally on, so a page brought back finds its music where it left it. */
+  var reelStop = null;
+  window.addEventListener('aci:flip', function (e) {
+    var d = e.detail;
+    if (d.phase === 'out' && AE.on && !reelStop && audioCtx.state === 'running') {
+      e.preventDefault();
+      var t = audioCtx.currentTime + 0.005, D = 0.62, c = new Float32Array(33), g = audioCtx.createGain();
+      for (var i = 0; i < 33; i++) c[i] = D / 2 * (i / 32) * (i / 32);
+      reelStop = audioCtx.createDelay(1);
+      reelStop.delayTime.setValueCurveAtTime(c, t, D);
+      g.gain.setValueAtTime(1, t + D * 0.45); g.gain.linearRampToValueAtTime(0, t + D);
+      musicBus.disconnect(); musicBus.connect(reelStop); reelStop.connect(g); g.connect(comp);
+      hissGain.gain.setTargetAtTime(0.0001, t, 0.15);
+    } else if (d.phase === 'back' && reelStop) {
+      musicBus.disconnect(); musicBus.connect(comp); reelStop = null;
+      if (AE.on) hissGain.gain.setTargetAtTime(0.01, audioCtx.currentTime, 0.1);
+    } else if (d.phase === 'in' && d.snd && audioWanted && !AE.on) setAudio(true, true); /* it was playing: so is this side, where the browser allows */
   });
 
   /* ---------- SFX (only audible when the radio toggle is on) ---------- */
@@ -4680,19 +5494,17 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var rew = $('#rewBtn');
   if (rew) rew.addEventListener('click', function () {
     rew.classList.remove('blink');
-    burst('CH 01', 'SIGNAL', null);
-    if (RM) {
-      t0 = Date.now();
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      return;
-    }
+    /* the counter spools for exactly as long as the tape travels */
+    var spoolMs = tuneTo($('#top')) || 1100;
+    burst('CH 01', 'SIGNAL', null, spoolMs * 0.86);
+    if (RM) { t0 = Date.now(); return; }
     if (autotrack) { autotrack.textContent = '◀◀ REW'; autotrack.classList.add('on'); }
     var el0 = Date.now() - t0;
     var startT = null;
     spooling = true;
     addTask(function (t) {
       if (startT === null) startT = t;
-      var k = Math.min((t - startT) / 1100, 1);
+      var k = Math.min((t - startT) / spoolMs, 1);
       if (hudCounter) hudCounter.textContent = fmtCounter(Math.floor(el0 * (1 - k) / 1000));
       if (k >= 1) {
         t0 = Date.now();
@@ -4701,7 +5513,6 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         return false;
       }
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   /* ---------- Cheat code: degauss + the car ---------- */
@@ -4711,6 +5522,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var kbuf = [];
   var degauss = $('#degauss');
   function cheat() {
+    dismissBoot(); /* the intro prints the hint: keyed in there, the code opens the door too */
     if (degauss && !RM) {
       degauss.classList.add('on');
       setTimeout(function () { degauss.classList.remove('on'); }, 950);
@@ -6048,6 +6860,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   ACI.radio = {
     on: function () { return AE.on; },
     set: function (v) { audioWanted = v; setAudio(v); },
+    /* on, with the first beat landing at `when` on the shared audio clock
+       (the cold open hands over to the first record this way) */
+    cue: function (when) { if (AE.on) return; radioCueT = when; audioWanted = true; setAudio(true, true); },
     tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
     index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
     /* immediate cut to record i; safe while off (cues it for next play) */
@@ -8116,56 +8931,306 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
 })();
 
 /* ============================================================
-   THE DOORMAN. A press that skips the intro must do only that. The house
-   drops the curtain on pointerdown, so the click that follows lands on
-   whatever was behind it, and the film cuts a real hole in the curtain that
-   presses fall straight through. Works for the plain blue screen too.
+   THE SCORE (ACI.score). One cue sheet for the cold open: the picture reads
+   its times from the same table the sound does, so a clunk can not drift off
+   its slam. Everything is counted in beats at 102 bpm, because beat zero of
+   the station's first record ("Chrome Horizon", Am7) lands on `arr`, the
+   moment we go through the glass.
+
+   build() writes the cues into any BaseAudioContext. The show renders it once
+   into an OfflineAudioContext while the visitor is still looking at standby,
+   and plays the finished tape: that costs a phone one buffer source instead
+   of two hundred nodes, and it can be dropped in at any second of the film.
    ============================================================ */
 (function () {
   'use strict';
-  var boot = document.getElementById('boot'), ours = false;
-  if (!boot) return;
-  function up() { return boot.isConnected && !boot.classList.contains('out'); }
-  addEventListener('pointerdown', function (e) {
-    ours = up();
-    if (!ours || boot.contains(e.target)) return;
-    e.preventDefault(); e.stopPropagation();
-    if (window.ACI && ACI.endBoot) ACI.endBoot();
-  }, true);
-  /* detail 0 is a keyboard or scripted click: never part of this press */
-  addEventListener('click', function (e) {
-    if (!ours || !e.detail) return;
-    ours = false; e.preventDefault(); e.stopPropagation();
-  }, true);
-  /* "Press any key" is mostly Space, which also pages the document down */
-  addEventListener('keydown', function (e) {
-    if (up() && /^( |Spacebar|Enter|Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(e.key)) e.preventDefault();
-  }, true);
+  var ACI = window.ACI = window.ACI || {}, BEAT = 60 / 102;
+  function sheet(m0, n, o) {
+    var b = function (k) { return m0 + k * BEAT; };
+    var T = { m0: m0, n: n, beat: BEAT, power: b(0), arr: b(n), at: b };
+    for (var k in o) T[k] = o[k](b);
+    /* How badly the picture is tearing at t, 0..1. The tracking noise is the
+       same curve, heard. */
+    T.tear = function (t) {
+      var v = 0;
+      T.bursts.forEach(function (r) { var u = (t - r[0]) / r[2]; if (u > 0 && u < 1) v = Math.max(v, r[1] * Math.min(1, u * 9) * Math.pow(1 - u, 1.4)); });
+      return v;
+    };
+    /* What the light does to the music: the arpeggio's plucks over the swell
+       of the pad. A glow, never a strobe: it moves a lamp by a few percent. */
+    T.glow = function (t) {
+      if (t <= m0) return 0;
+      var u = Math.min(1, (t - m0) / (n * BEAT)), p = ((t - m0) / BEAT * 2) % 1;
+      return (0.25 + 0.75 * u) * (0.45 + 0.55 * Math.exp(-p * 2.6) * Math.min(1, p * 9));
+    };
+    return T;
+  }
+  var FULL = sheet(0.30, 12, {
+    whoosh: function () { return 1.42; }, tip: function () { return 3.02; },
+    slam: function (b) { return b(6); }, pull: function () { return 4.02; }, seat: function (b) { return b(7); },
+    play: function (b) { return b(8); },
+    bursts: function (b) { return [[b(6) + 0.015, 0.40, 0.26], [b(7), 0.30, 0.22], [b(8), 1, 0.62], [b(9), 0.42, 0.34], [b(9.5), 0.20, 0.22]]; }
+  });
+  /* The blue screen's cut: the same picture language in half the time */
+  var BLUE = sheet(0.10, 6, {
+    whoosh: function () { return 0.80; }, tip: function (b) { return b(2) - 0.42; },
+    slam: function (b) { return b(2); }, pull: function (b) { return b(2.4); }, seat: function (b) { return b(3); },
+    play: function (b) { return b(4); },
+    bursts: function (b) { return [[b(2) + 0.015, 0.7, 0.30], [b(3), 0.4, 0.24], [b(4), 1, 0.55], [b(5), 0.3, 0.25]]; }
+  });
+
+  function build(c, out, T, t0, only) {
+    var rnd = ACI.GL && ACI.GL.mulberry ? ACI.GL.mulberry(1986) : Math.random, sr = c.sampleRate, u = T.n / 12, B = BEAT;
+    var hz = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
+    /* one house noise reel, long enough that nobody hears it loop */
+    var nb = c.createBuffer(1, sr * 3, sr), nd = nb.getChannelData(0), i;
+    for (i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
+
+    /* ---- the desk: dry + plate -> glue -> ceiling ---- */
+    var mix = c.createGain(), plate = c.createConvolver(), send = c.createGain(), sum = c.createGain();
+    var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 28; hp.Q.value = 0.5;
+    var lim = c.createDynamicsCompressor(), trim = c.createGain(), clip = c.createWaveShaper(), i2;
+    lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
+    trim.gain.value = 0.95; sum.gain.value = 0.36; /* into the limiter with room: it catches the slam, it does not flatten the swell */
+    /* straight wire to 0.6, then a shoulder that can not pass 0.86 (-1.3 dBFS) */
+    var cv = new Float32Array(2049);
+    for (i = 0; i < 2049; i++) { var x = (i / 1024 - 1) * 1.6, a = Math.abs(x); cv[i] = (x < 0 ? -1 : 1) * (a < 0.6 ? a : 0.6 + 0.26 * Math.tanh((a - 0.6) / 0.26)); }
+    clip.curve = cv; var pre = c.createGain(); pre.gain.value = 1 / 1.6;
+    /* the plate: 2.8 s, two decorrelated sides, darker as it dies */
+    var n = Math.floor(sr * 2.8), ir = c.createBuffer(2, n, sr);
+    for (i2 = 0; i2 < 2; i2++) {
+      var d = ir.getChannelData(i2), lp = 0;
+      for (i = 0; i < n; i++) { var q = i / n, k = 0.55 * Math.pow(1 - q, 1.5) + 0.05; lp += ((rnd() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - q, 3.2) * Math.min(1, i / (sr * 0.012)); }
+    }
+    plate.buffer = ir; send.gain.value = 0.62;
+    mix.connect(sum); send.connect(plate); plate.connect(sum); sum.connect(hp); hp.connect(lim); lim.connect(trim); trim.connect(pre); pre.connect(clip); clip.connect(out);
+
+    /* ---- patch leads ---- */
+    function pan(p) {
+      if (!c.createStereoPanner) return null;
+      var s = c.createStereoPanner(); if (typeof p === 'number') s.pan.value = p; else p.forEach(function (v, j) { if (j) s.pan.linearRampToValueAtTime(v[1], v[0]); else s.pan.setValueAtTime(v[1], v[0]); });
+      return s;
+    }
+    /* env: [[time, level], ...]; ramps are exponential unless they touch zero */
+    function env(e) {
+      var g = c.createGain(); g.gain.value = 0;
+      e.forEach(function (v, j) {
+        if (!j) { g.gain.setValueAtTime(v[1], v[0]); return; }
+        if (v[1] > 0 && e[j - 1][1] > 0) g.gain.exponentialRampToValueAtTime(v[1], v[0]); else g.gain.linearRampToValueAtTime(v[1], v[0]);
+      });
+      return g;
+    }
+    function lead(g, wet, p) {
+      var o = g, s = p === undefined ? null : pan(p); if (s) { g.connect(s); o = s; }
+      o.connect(mix); if (wet) { var w = c.createGain(); w.gain.value = wet; o.connect(w); w.connect(send); }
+    }
+    function filt(type, f, qv) { var b = c.createBiquadFilter(); b.type = type; b.Q.value = qv || 0.7; if (typeof f === 'number') b.frequency.value = f; else f.forEach(function (v, j) { if (j) b.frequency.exponentialRampToValueAtTime(v[1], v[0]); else b.frequency.setValueAtTime(v[1], v[0]); }); return b; }
+    function osc(type, f, a, b, dest, cents) {
+      var o = c.createOscillator(); o.type = type; if (cents) o.detune.value = cents;
+      if (typeof f === 'number') o.frequency.value = f; else f.forEach(function (v, j) { if (j) o.frequency.exponentialRampToValueAtTime(v[1], v[0]); else o.frequency.setValueAtTime(v[1], v[0]); });
+      o.connect(dest); o.start(a); o.stop(b); return o;
+    }
+    function hiss(a, b, dest) { var s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.connect(dest); s.start(a, rnd() * 2.5); s.stop(b); }
+    /* filtered noise with an envelope: most of the foley is one of these */
+    function puff(e, type, f, qv, wet, p) { var g = env(e), b = filt(type, f, qv); hiss(e[0][0], e[e.length - 1][0] + 0.02, b); b.connect(g); lead(g, wet, p); }
+    function tone(type, f, e, wet, p, cents) { var g = env(e); osc(type, f, e[0][0], e[e.length - 1][0] + 0.02, g, cents); lead(g, wet, p); }
+    /* a small hard plastic thing touching another one */
+    function tick(t, amp, f, p) { puff([[t, 0], [t + 0.0012, amp], [t + 0.022, amp * 0.03], [t + 0.03, 0]], 'bandpass', f, 2.2, 0.10, p); }
+
+    /* VI - VII - i: F, G, and the station's own Am7 waiting on the far side */
+    var CH = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 67], [43, 55, 59, 62, 69]], AM = [45, 55, 60, 64];
+    var end = T.arr, h = T.at, L = T.n / 3;
+
+    var cue = {
+      /* ---------------- FOLEY ---------------- */
+      press: [0, function (t) { tick(t, 0.8, 1900, 0); tick(t + 0.055, 0.4, 2700, 0); tone('sine', [[t, 190], [t + 0.05, 90]], [[t, 0], [t + 0.003, 0.20], [t + 0.07, 0.004], [t + 0.09, 0]]); }],
+      power: [T.power, function (t) {
+        /* relay, then the yoke: a tube coming up is a thud and a hum that sags */
+        tick(t, 0.42, 1500, 0);
+        tone('sine', [[t, 112], [t + 0.10, 48], [t + 0.5, 40]], [[t, 0], [t + 0.004, 0.62], [t + 0.12, 0.22], [t + 0.52, 0.004], [t + 0.56, 0]], 0.10);
+        var g = env([[t, 0], [t + 0.02, 0.17], [t + 0.20, 0.10], [t + 0.75, 0.002], [t + 0.8, 0]]), f = filt('lowpass', [[t, 900], [t + 0.7, 160]], 1.5);
+        osc('sawtooth', [[t, 104], [t + 0.7, 99]], t, t + 0.82, f); osc('sawtooth', [[t, 101], [t + 0.7, 100]], t, t + 0.82, f); f.connect(g); lead(g, 0.15);
+        puff([[t + 0.05, 0], [t + 0.12, 0.035], [t + 0.55, 0.002], [t + 0.6, 0]], 'highpass', 5200, 0.7, 0.05);
+        /* flyback: present if you listen for it, gone before it can annoy */
+        tone('sine', 15625, [[t + 0.05, 0], [t + 0.5, 0.0045], [t + 1.6 * u, 0.0030], [t + 3.0 * u, 0]]);
+      }],
+      whoosh: [T.whoosh, function (t) {
+        /* t is where the tape is moving fastest: the breath peaks there */
+        var w = 0.85 * (0.4 + 0.6 * u);
+        [[0.62, [[t - w, 260], [t, 1150], [t + w, 320]], 0.9], [0.17, [[t - w, 900], [t, 4200], [t + w, 1200]], 0.7]].forEach(function (r) {
+          puff([[t - w, 0], [t - w * 0.45, r[0] * 0.22], [t, r[0]], [t + w * 0.5, r[0] * 0.18], [t + w, 0]], 'bandpass', r[1], r[2], 0.35, [[t - w, 0.75], [t, 0.1], [t + w, -0.35]]);
+        });
+      }],
+      rattle: [T.tip, function (t) {
+        /* reels loose in their wells as the shell tips over */
+        [0, 0.045, 0.075, 0.16, 0.19, 0.31, 0.335, 0.47].forEach(function (d, j) { tick(t + d, 2.6 * [0.20, 0.12, 0.15, 0.11, 0.13, 0.08, 0.10, 0.07][j], 1700 + rnd() * 2300, 0.2 - j * 0.07); });
+        puff([[t, 0], [t + 0.10, 0.030], [t + 0.5, 0.006], [t + 0.6, 0]], 'bandpass', 2600, 1.4, 0.1, -0.1);
+      }],
+      thrust: [T.slam - 0.17, function (t) { puff([[t, 0.001], [T.slam - 0.012, 0.42], [T.slam, 0]], 'bandpass', [[t, 420], [T.slam, 2100]], 0.8, 0.1, -0.2); }],
+      slam: [T.slam, function (t) {
+        /* five parts: chest, cabinet, contact, chassis ring, then the latch */
+        tone('sine', [[t, 128], [t + 0.05, 58], [t + 0.30, 38]], [[t, 0], [t + 0.002, 1.15], [t + 0.10, 0.46], [t + 0.42, 0.004], [t + 0.46, 0]], 0.18, -0.08);
+        puff([[t, 0], [t + 0.0015, 1.5], [t + 0.045, 0.30], [t + 0.16, 0.003], [t + 0.18, 0]], 'bandpass', 330, 0.9, 0.30, -0.12);
+        puff([[t, 0], [t + 0.0008, 1.0], [t + 0.012, 0.09], [t + 0.05, 0.002], [t + 0.06, 0]], 'highpass', 2300, 0.7, 0.25, -0.12);
+        [[417, 0.13, 0.42], [1183, 0.085, 0.38], [1846, 0.055, 0.50], [2957, 0.030, 0.30], [4210, 0.014, 0.2]].forEach(function (r, j) { tone('sine', r[0], [[t, 0], [t + 0.0015, r[1]], [t + r[2], r[1] * 0.004], [t + r[2] + 0.03, 0]], 0.5, j % 2 ? 0.25 : -0.3); });
+        tick(t + 0.048, 0.36, 1250, 0.05); tone('sine', [[t + 0.048, 150], [t + 0.09, 80]], [[t + 0.048, 0], [t + 0.051, 0.24], [t + 0.12, 0.004], [t + 0.14, 0]]);
+        [0.13, 0.17, 0.235].forEach(function (d, j) { tick(t + d, 0.12 - j * 0.03, 2300 + j * 500, -0.2); });
+      }],
+      sparks: [T.slam, function (t) {
+        /* crackle thins out as the sparks do */
+        for (var j = 0; j < 40; j++) { var q = Math.pow(j / 40, 1.7) * 1.05 + (j ? rnd() * 0.02 : 0.004); tick(t + q, (0.14 + 0.34 * rnd()) * Math.exp(-q * 2.6), 3200 + rnd() * 4200, rnd() * 1.4 - 0.9); }
+        puff([[t, 0], [t + 0.02, 0.12], [t + 0.8, 0.003], [t + 0.9, 0]], 'highpass', 6000, 0.7, 0.2, -0.2);
+      }],
+      motor: [T.pull, function (t) {
+        /* the carriage takes it: a small geared motor under load, then home */
+        var e = T.seat, f = filt('bandpass', 620, 1.1), g = env([[t, 0], [t + 0.05, 0.24], [e - 0.05, 0.24], [e + 0.02, 0.001], [e + 0.05, 0]]);
+        osc('sawtooth', [[t, 62], [t + 0.12, 118], [e, 104]], t, e + 0.06, f); osc('square', [[t, 124], [t + 0.12, 237], [e, 209]], t, e + 0.06, f); f.connect(g); lead(g, 0.12, -0.12);
+        for (var q = t + 0.03; q < e - 0.03; q += 0.041) tick(q, 0.20, 2500 + rnd() * 500, -0.12);
+      }],
+      seat: [T.seat, function (t) {
+        tick(t, 0.36, 1050, -0.05); tone('sine', [[t, 104], [t + 0.12, 52]], [[t, 0], [t + 0.003, 0.52], [t + 0.20, 0.004], [t + 0.22, 0]], 0.15); tick(t + 0.07, 0.18, 2100, 0.1);
+      }],
+      thread: [T.seat + 0.10, function (t) {
+        var e = T.play - 0.02, f = filt('bandpass', [[t, 380], [e, 950]], 1.4), g = env([[t, 0], [t + 0.06, 0.17], [e - 0.06, 0.20], [e, 0]]);
+        osc('sawtooth', [[t, 74], [e, 172]], t, e + 0.02, f); f.connect(g); lead(g, 0.12, 0.05);
+        for (var q = t + 0.05, s = 0.070; q < e; q += s, s *= 0.94) tick(q, 0.17, 3100, 0.05);
+      }],
+      capstan: [T.play - 0.24, function (t) {
+        /* the head drum coming up to speed, and the wow that comes with it */
+        var g = env([[t, 0], [t + 0.24, 0.13], [t + 0.62, 0.05], [t + 1.1, 0]]), f = filt('lowpass', 900, 3), lfo = c.createOscillator(), lg = c.createGain();
+        var o = osc('triangle', [[t, 38], [t + 0.42, 220], [t + 0.6, 208], [t + 1.1, 210]], t, t + 1.12, f); osc('sawtooth', [[t, 19], [t + 0.42, 110], [t + 1.1, 105]], t, t + 1.12, f);
+        lfo.frequency.value = 7; lg.gain.setValueAtTime(60, t); lg.gain.linearRampToValueAtTime(0, t + 1); lfo.connect(lg); lg.connect(o.detune); lfo.start(t); lfo.stop(t + 1.12);
+        f.connect(g); lead(g, 0.2, 0.05);
+      }],
+      play: [T.play, function (t) { tick(t, 0.40, 1350, 0.12); tone('sine', [[t, 160], [t + 0.06, 72]], [[t, 0], [t + 0.003, 0.34], [t + 0.11, 0.004], [t + 0.13, 0]], 0.1, 0.1); }],
+      tracking: [T.bursts[0][0], function (t) {
+        /* sampled off the same curve that tears the picture */
+        var g = c.createGain(), f = filt('bandpass', 2700, 0.5), a = c.createGain(), last = T.bursts[T.bursts.length - 1], N = 160, D = last[0] + last[2] - T.bursts[0][0], cu = new Float32Array(N);
+        for (var j = 0; j < N; j++) cu[j] = T.tear(T.bursts[0][0] + D * j / (N - 1)) * 0.62;
+        cu[0] = cu[N - 1] = 0; g.gain.value = 0; g.gain.setValueCurveAtTime(cu, t, D);
+        /* 30 Hz head-switching flutter keeps it a video fault, not surf */
+        a.gain.value = 0.7; var lf = c.createOscillator(), lg = c.createGain(); lf.type = 'square'; lf.frequency.value = 29.97; lg.gain.value = 0.3; lf.connect(lg); lg.connect(a.gain); lf.start(t); lf.stop(t + D);
+        hiss(t, t + D, f); f.connect(a); a.connect(g); lead(g, 0.10, 0);
+      }],
+      glass: [end, function (t) {
+        /* through the glass: air splits either side of the head */
+        var w = 1.15 * (0.5 + 0.5 * u);
+        [-1, 1].forEach(function (s) { puff([[t - w, 0.0006], [t - 0.02, 0.50], [t + 0.10, 0.34], [t + 0.75, 0.002], [t + 0.9, 0]], 'bandpass', [[t - w, 240], [t, 1700 + s * 260], [t + 0.9, 420]], 0.6, 0.35, [[t - w, s * 0.1], [t, s * 0.9], [t + 0.9, s]]); });
+        [84, 88, 91, 96].forEach(function (m, j) { tone('sine', hz(m), [[t + j * 0.035, 0], [t + j * 0.035 + 0.006, 0.055], [t + j * 0.035 + 1.2, 0.0005], [t + j * 0.035 + 1.25, 0]], 0.9, j % 2 ? 0.6 : -0.6); });
+      }],
+
+      /* ---------------- MUSIC ---------------- */
+      drone: [T.m0, function (t) {
+        [33, 29, 31].forEach(function (m, j) {
+          var a = h(j * L), b = h((j + 1) * L), f = filt('lowpass', [[a, 170], [b, 260 + j * 90]], 0.7);
+          var g = env([[a, 0], [a + (j ? 0.05 : 0.9 * u), 0.085 + j * 0.01], [b - 0.05, 0.085 + j * 0.01], [b + 0.05, 0]]);
+          osc('sine', hz(m), a, b + 0.07, g); osc('sawtooth', hz(m), a, b + 0.07, f, 5); osc('sawtooth', hz(m), a, b + 0.07, f, -6); f.connect(g); lead(g, 0.04);
+        });
+      }],
+      brass: [T.m0, function (t) {
+        /* the big polysynth: three saws a note, filter swelling per chord. At
+           PLAY it dips flat and pulls up to pitch, like everything on a tape. */
+        CH.forEach(function (ch, j) {
+          var a = h(j * L), b = h((j + 1) * L), top = [1000, 1700, 3000][j], v = [0.42, 0.54, 0.74][j];
+          var f = filt('lowpass', [[a, 240 + j * 160], [a + (b - a) * 0.75, top], [b, top * (j === 2 ? 1.15 : 0.75)]], 1.1);
+          var g = env([[a, 0], [a + (j ? 0.10 : 1.3 * u), v], [b - 0.04, v * 0.92], [b + (j === 2 ? 0.12 : 0.30), 0]]);
+          ch.forEach(function (m, q) {
+            var s = pan(q % 2 ? 0.45 : -0.45), ng = c.createGain(); ng.gain.value = 0.15; if (s) { ng.connect(s); s.connect(f); } else ng.connect(f);
+            [-9, 0, 8].forEach(function (ct) {
+              var o = osc('sawtooth', hz(m), a, b + 0.32, ng, ct);
+              if (j === 2) { o.detune.setValueAtTime(ct - 85, a); o.detune.linearRampToValueAtTime(ct + 6, a + 0.34); o.detune.linearRampToValueAtTime(ct, a + 0.55); }
+            });
+          });
+          f.connect(g); lead(g, 0.34);
+        });
+      }],
+      theme: [h(2 * u), function () {
+        /* E A | C | D - B: a climb that wants the A it gets on arrival */
+        [[2, 2, 64, 0.8], [4, 2, 69, 0.9], [6, 2, 72, 1], [8, 2.6, 74, 1], [10.6, 1.4, 71, 0.95]].forEach(function (r) {
+          var a = h(r[0] * u), b = h((r[0] + r[1]) * u), f = filt('lowpass', [[a, 700], [a + 0.16, 2600], [b, 1500]], 1.3), g = env([[a, 0], [a + 0.05, 0.20 * r[3]], [b - 0.05, 0.155 * r[3]], [b + 0.16, 0]]);
+          var lf = c.createOscillator(), lg = c.createGain(); lf.frequency.value = 5.2; lg.gain.setValueAtTime(0, a); lg.gain.linearRampToValueAtTime(9, b); lf.connect(lg); lf.start(a); lf.stop(b + 0.2);
+          [-6, 6].forEach(function (ct) { lg.connect(osc('sawtooth', hz(r[2]), a, b + 0.2, f, ct).detune); }); osc('square', hz(r[2] - 12), a, b + 0.2, f);
+          f.connect(g); lead(g, 0.55, 0.08);
+        });
+      }],
+      arp: [h(2 * u), function () {
+        /* sixteenths, the filter opening all the way to the glass */
+        var ech = c.createDelay(1), fb = c.createGain(), eg = c.createGain(), ef = filt('highpass', 500); ech.delayTime.value = B * 0.75; fb.gain.value = 0.36; eg.gain.value = 0.34;
+        ech.connect(ef); ef.connect(fb); fb.connect(ech); ef.connect(eg); lead(eg, 0.35, 0.3);
+        for (var s = Math.round(2 * u * 4); s < T.n * 4; s++) {
+          var a = h(s / 4), q = s / (T.n * 4), ch = CH[Math.min(2, Math.floor(s / 4 / L))], m = ch[1 + [0, 1, 2, 3, 2, 3, 1, 2][s % 8]] + (s % 8 > 3 ? 12 : 0) + 12;
+          var g = env([[a, 0], [a + 0.003, (0.10 + 0.14 * q) * (s % 4 ? 0.82 : 1)], [a + 0.13, 0.002], [a + 0.15, 0]]), f = filt('lowpass', 380 * Math.pow(9.5, q), 3.5);
+          osc('sawtooth', hz(m), a, a + 0.16, f); osc('square', hz(m - 12), a, a + 0.16, f); f.connect(g); lead(g, 0.12, s % 2 ? 0.4 : -0.4); g.connect(ech);
+        }
+      }],
+      heart: [h(8 * u), function () {
+        /* four on the floor, felt before it is heard: the record's own pulse, early */
+        for (var k = Math.ceil(8 * u); k < T.n; k++) { var a = h(k), v = 0.20 + 0.34 * (k - 8 * u) / (4 * u); tone('sine', [[a, 105], [a + 0.09, 46]], [[a, 0], [a + 0.004, v], [a + 0.17, 0.004], [a + 0.2, 0]]); }
+      }],
+      toms: [h(T.n - 2), function () {
+        /* the fill, in a gated room, because it is 1986 */
+        [[0, 200, 0.5], [0.75, 200, 0.42], [1, 158, 0.55], [1.25, 158, 0.44], [1.5, 122, 0.6], [1.75, 96, 0.66]].forEach(function (r, j) {
+          var a = h(T.n - 2 + r[0]), p = 0.55 - j * 0.22;
+          tone('sine', [[a, r[1] * 1.6], [a + 0.05, r[1]], [a + 0.24, r[1] * 0.82]], [[a, 0], [a + 0.002, r[2]], [a + 0.20, r[2] * 0.12], [a + 0.26, 0]], 0.12, p);
+          puff([[a, 0], [a + 0.002, r[2] * 0.42], [a + 0.13, r[2] * 0.16], [a + 0.15, 0]], 'bandpass', r[1] * 7, 0.6, 0.15, p);
+        });
+      }],
+      riser: [h(T.n - 4 * u), function (t) {
+        /* a cymbal played backwards into the glass */
+        [-0.6, 0.6].forEach(function (p) { puff([[t, 0.0008], [end - 0.25, 0.085], [end - 0.008, 0.20], [end + 0.004, 0]], 'highpass', [[t, 5200], [end, 2400]], 0.6, 0.18, p); });
+      }],
+      arrive: [end, function (t) {
+        /* The downbeat is the RECORD's: its kick lands on this exact sample. So
+           no drum here, only what goes round one: sub, wash, and the Am7
+           letting go slowly while the station's own pad fades up under it. */
+        tone('sine', [[t, 82], [t + 0.35, 44], [t + 1.4, 41]], [[t, 0], [t + 0.012, 0.42], [t + 0.40, 0.20], [t + 1.5, 0.003], [t + 1.6, 0]], 0.06);
+        [-0.5, 0.5].forEach(function (p) { puff([[t, 0], [t + 0.004, 0.15], [t + 0.35, 0.050], [t + 1.9, 0.001], [t + 2.0, 0]], 'highpass', [[t, 3600], [t + 1.8, 6000]], 0.5, 0.35, p); });
+        var f = filt('lowpass', [[t, 3200], [t + 2.4, 420]], 0.9), g = env([[t, 0], [t + 0.012, 0.95], [t + 0.9, 0.50], [t + 2.7, 0.002], [t + 2.8, 0]]);
+        AM.concat([69, 76]).forEach(function (m, q) { var s = pan(q % 2 ? 0.5 : -0.5), ng = c.createGain(); ng.gain.value = q > 3 ? 0.10 : 0.15; if (s) { ng.connect(s); s.connect(f); } else ng.connect(f); [-8, 7].forEach(function (ct) { osc('sawtooth', hz(m), t, t + 2.82, ng, ct); }); });
+        f.connect(g); lead(g, 0.5);
+      }]
+    };
+    var list = {};
+    for (var name in cue) { if (only && only.indexOf(name) < 0) continue; cue[name][1](t0 + cue[name][0]); list[name] = cue[name][0]; }
+    return list;
+  }
+
+  ACI.score = {
+    FULL: FULL, BLUE: BLUE, build: build,
+    /* the finished tape as an AudioBuffer (null if this browser can't) */
+    render: function (T, cb) {
+      try {
+        var O = window.OfflineAudioContext || window.webkitOfflineAudioContext, SR = 44100, c = new O(2, Math.ceil((T.arr + 3.6) * SR), SR);
+        build(c, c.destination, T, 0);
+        c.oncomplete = function (e) { cb(e.renderedBuffer); };
+        var p = c.startRendering(); if (p && p.catch) p.catch(function () { cb(null); });
+      } catch (e) { cb(null); }
+    }
+  };
 })();
 
 /* ============================================================
-   THE COLD OPEN. A dark room, a television, one tape.
-   The house script owns the curtain (#boot): it decides when the page
-   is dismissed and how skipping works. This only paints on it, and the
-   plain blue screen stays up until there is a finished frame to show.
+   THE PICTURE (ACI.reelOne). A dark room, a television, one tape.
+   Only draws: given a second of the film and a second of standby, it paints
+   that frame, and nothing in it remembers the one before. When to start,
+   what is heard and who may leave are the show's business, further down.
+
+   The move, in one breath: the blue boot screen is the television's own
+   (the camera starts on the glass and backs away), and it ends by going back
+   in through the same glass, onto the real page.
    ============================================================ */
 (function () {
   'use strict';
-  var ACI = window.ACI, boot = document.getElementById('boot');
-  if (!ACI || !ACI.GL || !ACI.kit || !boot || boot.classList.contains('out')) return;
-  if (ACI.rm() || !ACI.GL.supported()) return;
-  var GL = ACI.GL, K = ACI.kit, M = GL.m4, root = document.documentElement;
-  var END = 3.85, SLAM = 1.88, OPEN = 2.62;
-  /* ?bt=2.1 holds the film on one frame (capture rig only) */
-  var fz = GL.force && /[?&]bt=([0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
-  var born = performance.now();
-  /* the house's hard stop: the plain curtain's own length until there is a
-     film to show, then roll() extends it by one showing */
-  window.ACI_BOOT_MS = fz !== null ? 1e9 : GL.force ? 9000 : 1800;
+  var ACI = window.ACI;
+  if (!ACI || !ACI.GL || !ACI.kit || !ACI.score) return;
+  var GL = ACI.GL, K = ACI.kit, M = GL.m4, root = document.documentElement, T = ACI.score.FULL;
 
   var clamp = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; };
   var seg = function (t, a, b) { return clamp((t - a) / (b - a)); };
   var io = function (x) { return x * x * (3 - 2 * x); };
+  /* same shape, but the acceleration starts and ends at nothing too: every
+     move that has to look heavy uses this one */
+  var io5 = function (x) { return x * x * x * (x * (x * 6 - 15) + 10); };
   var out3 = function (x) { return 1 - Math.pow(1 - x, 3); };
   var mix = function (a, b, t) { return a + (b - a) * t; };
   var mix3 = function (a, b, t) { return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]; };
@@ -8194,25 +9259,46 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var FS_TUBE = [
     'in vec2 v;out vec4 o;uniform vec4 uP;uniform float uTime,uAsp;uniform sampler2D uTex;uniform vec4 uQ;',
     'float rr(vec2 p,vec2 h,float r){vec2 d=abs(p)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
-    /* uP: x line width, y raster height, z tracking, w picture */
-    'vec3 pic(vec2 q){float hz=.40;vec3 c=mix(vec3(.90,.05,.62),vec3(.20,.02,.42),smoothstep(hz,1.,q.y));vec2 s=(q-vec2(.5,.56))*vec2(uAsp,1.);float r=length(s)/.27;',
-    ' float t=s.y/.54+.5;vec3 sc=mix(vec3(1.,.1,.6),vec3(1.,.82,.25),smoothstep(.15,.95,t));float cut=step(mix(0.,.55,smoothstep(.65,.0,t)),fract(t*8.));',
-    ' c+=vec3(1.,.15,.55)*exp(-max(r-1.,0.)*3.)*.4;c=mix(c,sc,smoothstep(1.02,.98,r)*cut);',
-    ' if(q.y<hz){float z=.06/(hz-q.y+.004);vec2 g=vec2((q.x-.5)*z*uAsp*5.,z*4.+uTime*1.6);vec2 f=fwidth(g);vec2 l=smoothstep(f*1.5+.04,f*.3,abs(fract(g-.5)-.5));c=mix(vec3(.05,.0,.13),vec3(.55,.02,.5),smoothstep(.1,.0,hz-q.y));c+=vec3(1.,.15,.95)*max(l.x,l.y)*.75;}return c;}',
+    /* uP: x line width, y raster height, z tracking, w picture
+       uS: x which caption page, y caption level, z how live the picture is, w raster level
+       uF: the picture is drawn in PAGE space, so that when the live page
+           fades up behind the glass its sun is already standing in this one:
+           x horizon, y sun height, z sun radius, w page heights per tube height */
+    'uniform vec4 uS,uF;',
+    'vec3 pic(vec2 q){vec2 p=vec2((q.x-.5)*uAsp,q.y-.5)*uF.w+vec2(0.,.5);float hz=uF.x,h=clamp((p.y-hz)/(1.-hz),0.,1.);',
+    ' vec3 c=mix(vec3(.98,.16,.50),vec3(.66,.03,.60),smoothstep(0.,.42,h));c=mix(c,vec3(.24,.02,.42),smoothstep(.36,.86,h));',
+    ' float cl=smoothstep(.42,.80,fbm(vec2(p.x*1.7+uTime*.02,p.y*4.6)));c=mix(c,mix(vec3(.86,.16,.52),vec3(.70,.13,.50),h),cl*.62*smoothstep(.12,.7,h));',
+    ' vec2 s=p-vec2(0.,uF.y);float r=length(s)/uF.z,t=clamp(s.y/uF.z*.5+.5,0.,1.);c+=vec3(1.,.18,.42)*exp(-max(r-1.,0.)*3.2)*.26;',
+    ' vec3 sc=mix(vec3(1.,.22,.42),vec3(1.,.62,.13),smoothstep(.10,.80,t));c=mix(c,sc,smoothstep(1.015,.985,r)*step(hz,p.y));',
+    ' float col=floor(p.x*46.),bh=hz+.05+.12*hash2(vec2(col,4.))*smoothstep(.05,.55,abs(p.x))*(.6+hash2(vec2(floor(p.x*13.),9.)));c=mix(c,mix(vec3(.62,.05,.42),vec3(.30,.02,.36),smoothstep(hz,bh,p.y)),step(p.y,bh)*.62);',
+    ' if(p.y<hz){float d=hz-p.y,z=.06/(d+.006);vec2 g=vec2(p.x*z*4.2,z*4.+uTime*1.1),f=fwidth(g),l=smoothstep(f*1.5+.03,f*.3,abs(fract(g-.5)-.5));',
+    '  float w=smoothstep(.10+d*2.6,.06+d*2.0,abs(p.x)-d*.35),wv=vnoise(vec2(p.x*22.,z*30.+uTime));vec3 road=mix(vec3(.98,.28,.42),vec3(1.,.46,.34),wv);',
+    '  c=mix(vec3(.17,.01,.17),road*(.78+.3*wv),w)*mix(1.,.72,smoothstep(0.,.28,d));c+=vec3(1.,.18,.72)*max(l.x,l.y)*.5*mix(.35,1.,w);}',
+    ' return c;}',
     'void main(){vec2 p=(v-.5)*uQ.xy;float d=rr(p,uQ.xy*.5,uQ.z);if(d>0.)discard;',
-    ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16);',
+    ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16*(1.-uS.z));',
     ' float row=floor(q.y*96.),bq=(fract(q.y*.8+uTime*.95)-.5)*5.,band=exp(-bq*bq);float tr=uP.z;',
     ' q.x+=(hash2(vec2(row,floor(uTime*30.)))-.5)*.16*tr*band+sin(q.y*30.+uTime*22.)*.006*tr;',
-    ' vec3 blue=vec3(.085,.010,.80);vec4 tx=texture(uTex,q);blue=mix(blue,vec3(.96,.95,1.),tx.a);',
+    ' vec3 blue=vec3(.085,.010,.80);vec2 tq=vec2(q.x,(clamp(q.y,.01,.99)+2.-uS.x)/3.);blue=mix(blue,vec3(.96,.95,1.)*mix(1.75,1.,uS.w),texture(uTex,tq).a*uS.y);',
     ' float wipe=smoothstep(uP.w*1.25-.2,uP.w*1.25,1.-q.y+(hash2(vec2(row,3.))-.5)*.16);vec3 c=mix(pic(q),blue,uP.w<=0.?1.:wipe);',
     ' float sn=hash2(floor(q*vec2(170.,96.))+floor(uTime*28.)*7.);c=mix(c,vec3(.52,.48,.60)*sn+.05,tr*(.18+.68*band)*step(.28,hash2(vec2(row*.5,floor(uTime*18.)))));',
     ' float y=abs(v.y-.5)*2.,x=abs(v.x-.5)*2.;float open=smoothstep(uP.y+.015,uP.y-.015,y);',
-    ' c*=open;float wide=smoothstep(uP.x+.02,uP.x-.12,x);',
+    ' c*=open*uS.w;float wide=smoothstep(uP.x+.02,uP.x-.12,x);',
     ' float ln=exp(-abs(y-uP.y)*mix(150.,30.,uP.y))*wide*(1.-smoothstep(.35,1.,uP.y));c+=vec3(.86,.90,1.)*ln*1.7;',
-    ' c*=.86+.14*sin(v.y*uQ.y*92.);c*=1.-dot(c0,c0)*.9;',
+    ' c*=1.-(1.-uS.z)*(.14-.14*sin(v.y*uQ.y*92.));c*=1.-dot(c0,c0)*.9*(1.-uS.z);',
     /* glass even when the tube is cold */
-    ' c+=vec3(.55,.40,.95)*.035*smoothstep(.1,1.,v.y+v.x*.35)+vec3(.02,.008,.04);c*=smoothstep(0.,-.05,d);',
+    ' c+=vec3(.55,.40,.95)*.035*smoothstep(.1,1.,v.y+v.x*.35)*(1.-uS.z)+vec3(.02,.008,.04)*(1.-uS.z);c*=smoothstep(0.,-.05,d);',
     ' o=vec4(c,1.);}'
+  ].join('\n');
+  /* The way out. Drawn last, multiplying what is already on the canvas: inside
+     the tube the film turns to nothing, and the page is simply there. An iris
+     with a wide soft edge, held inside whatever the page can cover (uL). */
+  var FS_IRIS = [
+    'in vec2 v;out vec4 o;uniform vec4 uQ,uL;uniform float uK;',
+    'float rr(vec2 p,vec2 h,float r){vec2 d=abs(p)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
+    'void main(){vec2 p=(v-.5)*uQ.xy;float m=smoothstep(0.,-.16,rr(p,uQ.xy*.5,uQ.z));',
+    ' vec2 e=uL.xy-abs(p);m*=smoothstep(0.,1.,min(e.x/uL.z,e.y/uL.w));',
+    ' float r=length(p/uQ.xy)*1.42;m*=smoothstep(0.,1.,uK*1.9-r*.9);o=vec4(0.,0.,0.,1.-m);}'
   ].join('\n');
   var VS_RECT = 'out vec2 v;uniform mat4 uVP;uniform vec4 uR;uniform float uZ,uMir;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1);vec3 p=vec3(uR.xy+(v-.5)*uR.zw,uZ);if(uMir>0.)p.y=-p.y;gl_Position=uVP*vec4(p,1.);}';
   var FS_LCD = 'in vec2 v;out vec4 o;uniform sampler2D uTex;uniform float uRow,uOn;void main(){float a=texture(uTex,vec2(v.x,(v.y+uRow)/3.)).a;vec3 c=vec3(.0,.030,.045)+mix(vec3(0.,.9,1.),vec3(.45,1.,1.),a)*a*1.5*uOn;c*=.8+.2*sin(v.y*70.);o=vec4(c,1.);}';
@@ -8233,78 +9319,48 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var VS_DOT = [
     'in vec4 s;out vec2 v;out vec3 vC;uniform mat4 uVP;uniform vec3 uX,uY;uniform float uTime,uAge,uOn;',
     'void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 p,c;float z;',
-    /* the first 90 are sparks off the slot, the rest is dust in the light */
-    ' if(gl_InstanceID<90){float a=(s.x-.5)*2.9,sp=1.8+6.4*s.y*s.y;vec3 vel=vec3(sin(a)*sp,1.0+s.z*5.6,.9+s.w*5.6);float t=max(uAge,0.),k=(1.-exp(-t*2.2))/2.2;',
-    '  p=vec3(-.85+(s.x-.5)*2.1,.55,1.25)+vel*k+vec3(0.,-4.6*t*t,0.);p.y=abs(p.y);float life=1.-t/(.35+.6*s.w);z=.038*step(0.,uAge)*max(life,0.);c=mix(vec3(1.,.2,.75),vec3(1.,.86,.62),max(life,0.))*3.*max(life,0.);',
+    /* the first 130 are sparks off the slot, the rest is dust in the light */
+    ' if(gl_InstanceID<130){float a=(s.x-.5)*2.9,sp=1.8+6.4*s.y*s.y;vec3 vel=vec3(sin(a)*sp,1.0+s.z*5.6,.9+s.w*5.6);float t=max(uAge,0.),k=(1.-exp(-t*2.2))/2.2;',
+    '  p=vec3(-.85+(s.x-.5)*2.1,.55,1.25)+vel*k+vec3(0.,-4.6*t*t,0.);p.y=abs(p.y);float life=1.-t/(.35+.6*s.w);z=.038*step(0.,uAge)*max(life,0.);c=mix(vec3(1.,.2,.75),vec3(1.,.86,.62),max(life,0.))*3.*max(life,0.)*uOn;',
     '  vec3 dir=normalize(vel+vec3(0.,-9.2*t,0.));p+=dir*(v.y*.10*max(life,0.)*(1.-t));p+=uX*v.x*z+uY*v.y*z;',
     ' }else{p=vec3((s.x-.5)*11.,fract(s.y+uTime*.02*(s.w-.4))*6.,mix(-3.,8.5,s.z));p.x+=sin(uTime*.5+s.w*30.)*.25;z=mix(.010,.034,s.w*s.w);c=mix(vec3(1.,.3,.85),vec3(.35,.75,1.),s.x)*.42*uOn;p+=(uX*v.x+uY*v.y)*z;}',
     ' vC=c;gl_Position=uVP*vec4(p,1.);}'
   ].join('\n');
   var FS_DOT = 'in vec2 v;in vec3 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC*exp(-r*2.6)*step(r,1.),0.);}';
 
-  var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT]];
-  K.fonts(function () {
-    if (!boot.isConnected || boot.classList.contains('out')) return;
-    var cv = document.createElement('canvas'), film = null;
-    cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
-    boot.insertBefore(cv, boot.firstChild);
-    var gl = GL.create(cv, { onLost: function () { film = null; quit(); } });
-    if (!gl) { quit(); return; }
-    /* A slow compiler has already used up the visitor's patience: the blue
-       screen was the intro, so do not start a film on top of it. */
-    var late = function () { return performance.now() - born > 1800 && !GL.force; };
-    GL.warm(gl, GL.POST.concat(LIST), function () {
-      /* skipped, lost or timed out while the shaders were cooking */
-      if (!boot.isConnected || boot.classList.contains('out') || gl.isContextLost() || late()) { quit(); return; }
-      try { film = shoot(gl, cv); } catch (e) { if (GL.force) console.error('boot', e); film = null; }
-      if (film && !late()) roll(); else quit();
-    });
-    function roll() {
-      var t = 0, last = 0, n = 0, slow = 0, asked = false;
-      ACI.addTask(function (now) {
-        if (!film) return false;
-        /* gone, or fading because someone pressed a key: strike the set */
-        if (!boot.isConnected) { strike(); return false; }
-        var dt = last ? (now - last) / 1000 : 0; last = now;
-        t = fz !== null ? fz : t + Math.min(dt, 0.1);
-        n++; if (n > 3 && dt > 0.11) slow++;
-        film(t, dt);
-        if (n === 1) {
-          root.classList.add('gl-boot');
-          /* the picture gets its full length however long the shaders took */
-          if (fz === null) window.ACI_BOOT_MS = performance.now() - born + 4400;
-        }
+  var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT], [VS_RECT, FS_IRIS]];
+  ACI.reelOne = function (boot, ready, bad) {
+    K.fonts(function () {
+      var cv = document.createElement('canvas'), gl = null, dead = false;
+      function strike() {
+        if (dead) return; dead = true;
+        ACI.claim('boot', false);
+        if (cv.parentNode) cv.parentNode.removeChild(cv);
+        var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+        cv.width = cv.height = 1;
+      }
+      function fail(e) { if (dead) return; if (e && GL.force) console.error('boot', e); strike(); bad(); }
+      if (!boot.isConnected || boot.classList.contains('out')) return;
+      cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
+      boot.insertBefore(cv, boot.firstChild);
+      /* alpha: the glass becomes a real hole at the end, not a picture of one */
+      gl = GL.create(cv, { alpha: true, onLost: function () { fail(); } });
+      if (!gl) { fail(); return; }
+      GL.warm(gl, GL.POST.concat(LIST), function () {
+        if (dead) return;
+        if (!boot.isConnected || boot.classList.contains('out')) { strike(); return; }
+        var film; try { film = shoot(gl, cv); film.draw(0, 0, 0); } catch (e) { fail(e); return; }
+        film.strike = strike;
+        root.classList.add('gl-boot');
         /* nobody can see the world until the glass opens: let it rest until then */
-        if (n === 1) ACI.claim('boot', true); else if (t > OPEN - 0.3) ACI.claim('boot', false);
-        if (t > SLAM + 0.06) boot.classList.add('bt-play');
-        /* a slideshow is not a cold open; let them in */
-        if (!asked && fz === null && (t >= END || ACI.rm() || (slow > 6 && !GL.force))) { asked = true; dismiss(); }
+        ACI.claim('boot', true);
+        ready(film);
       });
-    }
-    function dismiss() {
-      if (ACI.endBoot) ACI.endBoot();
-      else boot.dispatchEvent(new Event('pointerdown'));
-    }
-    /* never got a picture: hand the curtain back to the blue screen */
-    function quit() {
-      ACI.claim('boot', false);
-      root.classList.remove('gl-boot'); boot.style.clipPath = '';
-      if (cv.parentNode) cv.parentNode.removeChild(cv);
-      film = null;
-      var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
-      window.ACI_BOOT_MS = Math.max(1800, performance.now() - born);
-      if (performance.now() - born > 1800) dismiss();
-    }
-    function strike() {
-      ACI.claim('boot', false);
-      film = null; root.classList.remove('gl-boot');
-      var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
-      cv.width = cv.height = 1;
-    }
-  });
+    });
+  };
 
   function shoot(gl, cv) {
-    var made = LIST.map(function (d) { return GL.prog(gl, d[0], d[1]); }), pLit = made[0], pTube = made[1], pLcd = made[2], pRoom = made[3], pDot = made[4];
+    var made = LIST.map(function (d) { return GL.prog(gl, d[0], d[1]); }), pLit = made[0], pTube = made[1], pLcd = made[2], pRoom = made[3], pDot = made[4], pIris = made[5];
     var post = GL.post(gl), va = gl.createVertexArray(), I4 = M.ident();
     var PLA = { c: [0.15, 0.125, 0.23], m: 0.12, r: 0.30 }, CHR = { c: [0.92, 0.92, 0.98], m: 1, r: 0.10 }, GUN = { c: [0.30, 0.28, 0.40], m: 0.85, r: 0.30 };
     var SHL = { c: [0.045, 0.036, 0.075], m: 0.1, r: 0.24, k: 1 }, DRK = { c: [0.012, 0.008, 0.022], m: 0, r: 0.9 };
@@ -8343,7 +9399,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       return h.mesh(gl, pLit);
     }
     var mReel = [reel(0.46), reel(0.33)];
-    var rnd = GL.mulberry(1986), d = new Float32Array(170 * 4);
+    var rnd = GL.mulberry(1986), d = new Float32Array(230 * 4);
     for (i = 0; i < d.length; i++) d[i] = rnd();
     var mDot = GL.mesh(gl, pDot, { s: { data: d, size: 4, div: 1 } });
 
@@ -8363,10 +9419,19 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       g.fillStyle = 'rgba(190,180,230,.75)'; g.font = '30px VT323'; g.textAlign = 'left'; g.fillText('VHS  T-120', 50, 590);
       g.textAlign = 'right'; g.fillText('SP  HI-FI', 1150, 590);
     }));
-    var tOsd = K.tex(gl, K.paper(1024, 768, function (g) {
-      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '92px VT323'; g.fillText('CH 01', 96, 160);
-      g.textAlign = 'center'; g.font = '104px VT323'; g.fillText('INSERT TAPE', 512, 420);
-      g.textAlign = 'right'; g.font = '64px VT323'; g.fillText('ACI VIDEO', 928, 676);
+    /* three captions, one above the other: standby, waiting, swallowing */
+    var tOsd = K.tex(gl, K.paper(1024, 2304, function (g) {
+      function page(i, fn) { g.save(); g.translate(0, i * 768); fn(); g.restore(); }
+      function corners() { g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.font = '84px VT323'; g.fillText('CH 01', 96, 150); g.textAlign = 'right'; g.font = '64px VT323'; g.fillText('ACI VIDEO', 928, 676); }
+      g.fillStyle = '#fff';
+      page(0, function () {
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        g.beginPath(); g.moveTo(452, 176); g.lineTo(600, 262); g.lineTo(452, 348); g.closePath(); g.fill();
+        g.font = '176px VT323'; g.fillText('PRESS PLAY', 512, 520);
+        g.font = '68px VT323'; g.fillText('SOUND ON', 512, 616);
+      });
+      page(1, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('INSERT TAPE', 512, 424); });
+      page(2, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('LOADING', 512, 424); });
     }));
     var tLcd = K.tex(gl, K.paper(512, 420, function (g) {
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '118px VT323';
@@ -8375,60 +9440,107 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
 
     var hSet = new Float32Array([SLOT[0], SLOT[1], SLOT[2] / 2 + 0.01, SLOT[3] / 2 + 0.01, LCD[0], LCD[1], LCD[2] / 2 + 0.01, LCD[3] / 2 + 0.01]);
     var hTape = new Float32Array(WL.concat(WR));
-    /* outline of the tube, for cutting the real curtain with */
-    var edge = [];
-    for (var q = 0; q < 4; q++) for (i = 0; i <= 5; i++) {
-      var a = (q + i / 5) * Math.PI / 2, rx = TUBE[2] / 2 - TUBE[5], ry = TUBE[3] / 2 - TUBE[5];
-      edge.push([(q === 0 || q === 3 ? rx : -rx) + Math.cos(a) * TUBE[5], (q < 2 ? ry : -ry) + Math.sin(a) * TUBE[5]]);
-    }
 
-    /* Where the tape is at time t. Four moves: out of the dark spinning,
-       square to camera for a read, tip flat, straight down the throat. */
-    function pose(t, wide) {
-      var hold = wide ? [0.55, 2.45, 6.9] : [1.5, 2.55, 11.2], z0 = SLOT[0], p, rx, ry, rz;
-      var a = out3(seg(t, 0.28, 1.10)), b = io(seg(t, 1.42, 1.78)), c = Math.pow(seg(t, 1.76, SLAM), 2);
-      p = mix3(wide ? [4.6, 5.4, 9.5] : [5.4, 7.5, 13.5], hold, a);
-      p[1] += Math.sin(t * 2.6) * 0.03;
-      p = mix3(p, [z0, SLOT[1], 2.55], b); p[1] += Math.sin(b * Math.PI) * 0.5;
-      p = mix3(p, [z0, SLOT[1], 0.60], c);
-      rx = (1 - a) * 5.6 - b * Math.PI / 2; ry = (1 - a) * -7.2 + (1 - b) * Math.sin(t * 2.1) * 0.10; rz = (1 - a) * 3.2;
+    /* Where the tape is at t. It never stops for a corner: hover, one lazy
+       turn into the light, square up and be read, tip, hang back for half a
+       beat, and then it goes in. Each leg starts and ends at rest (io5), and
+       the legs overlap a little so it never quite parks. */
+    var MOUTH = 2.36, BITE = 0.93, HOME = 0.55;
+    function pose(t, s, wide, half, yaw) {
+      var hov = wide ? [Math.min(2.65, half - 1.35), 2.80, 4.0] : [0.15, 6.15, 3.2], hold = wide ? [0.45, 2.45, 6.9] : [0, 2.55, 11.2];
+      var a = io5(seg(t, 0.42, 2.42)), b = io5(seg(t, 2.70, 3.60)), wait = io5(seg(t, 3.50, 3.72)), c = Math.pow(seg(t, 3.70, T.slam), 2.2), e = io(seg(t, T.pull, T.seat - 0.03));
+      var live = 1 - b, p = mix3(hov, hold, a);
+      /* it hangs on the camera's line, not the set's, or the slow orbit would
+         carry it out of a narrow frame */
+      p[0] += Math.sin(yaw) * (p[2] - 0.9);
+      /* standby's drift is under everything until the tape has a job to do */
+      p[0] += Math.sin(s * 0.47) * 0.09 * live; p[1] += (Math.sin(s * 0.93) * 0.10 * mix(1, 0.35, a) + Math.sin(a * Math.PI) * 0.35) * live;
+      p[2] += io(seg(t, 2.2, 3.0)) * 0.22;
+      p = mix3(p, [SLOT[0], SLOT[1], MOUTH], b); p[1] += Math.sin(b * Math.PI) * 0.42;
+      p[2] += wait * 0.24;
+      p[2] = mix(p[2], BITE, c); p[2] = mix(p[2], HOME, e); p[1] -= 0.035 * io(seg(t, T.seat - 0.03, T.seat + 0.03));
+      /* knocked, not stopped: a small rattle in the slot after the hit */
+      var k = t > T.slam ? Math.exp(-(t - T.slam) * 13) : 0; p[2] += Math.sin((t - T.slam) * 62) * 0.045 * k;
+      var rx = (0.16 + Math.sin(s * 0.41) * 0.10) * (1 - a) + Math.sin(s * 0.8) * 0.02 * live - b * Math.PI / 2;
+      var ry = mix(-0.38 + Math.sin(s * 0.52) * 0.72, -Math.PI * 2, a) + Math.sin(s * 0.7) * 0.05 * a * live, rz = -0.13 * (1 - a) + Math.sin((t - T.slam) * 47) * 0.02 * k;
       return M.chain(M.trans(p[0], p[1], p[2]), M.rotX(rx), M.rotY(ry), M.rotZ(rz), M.scale(0.72, 0.72, 0.72));
     }
 
-    return function (t) {
+    /* ---- the camera, as numbers, so its curves can be checked without it ---- */
+    var F = 0.62, TN = Math.tan(F / 2), PUSH = 4.62;
+    function shot(t, s, asp) {
+      var fit = Math.max(7.0, 6.1 / asp) / 2 / TN, wide = asp > 1;
+      /* out of the glass at the top of standby */
+      var back = io5(seg(s, 0.10, 2.3)), near = Math.min(TUBE[3], TUBE[2] / asp) * 0.80 / 2 / TN;
+      var set = io5(seg(t, 0.2, PUSH)), far = fit * mix(1.04 + 0.012 * Math.sin(s * 0.31), 0.965, set);
+      /* and back in. The dolly works in log space, so what grows on screen is
+         the exponent: from rest, gathering all the way through the glass. The
+         stop happens a beat later, behind the page, where nobody can see it */
+      var u = seg(t, PUSH, T.arr + 0.7), v = Math.pow(u, 2.5), k = Math.pow((T.arr - PUSH) / (T.arr + 0.7 - PUSH), 2.5);
+      var dist = Math.exp(mix(Math.log(near), Math.log(far), back) + (Math.log(3.25) - Math.log(fit * 0.965)) * v / k);
+      return { wide: wide, dist: dist, back: back, yaw: (0.17 + Math.sin(s * 0.29) * 0.10) * back * (1 - io5(seg(t, 0.1, PUSH + 0.7))), aim: Math.max(1 - back, io5(seg(t, T.slam + 0.2, PUSH + 1.0))), v: u * u };
+    }
+
+    /* The page behind the glass is shrunk to the size of the glass and grows
+       with it, so it reads as what is ON the television. It lets go of the
+       tube as it nears full size and settles there: the soft landing. */
+    var layer = null, stuck = false;
+    function live(s, off) {
+      if (!layer && !off) layer = root.classList.contains('gl-world') ? document.getElementById('wdCanvas') : scrollY < 40 ? document.getElementById('top') : null;
+      if (!layer) return;
+      if (off || s >= 0.9995) { if (stuck) { layer.style.transform = layer.style.transformOrigin = layer.style.willChange = ''; stuck = false; } return; }
+      if (!stuck) { stuck = true; layer.style.willChange = 'transform'; layer.style.transformOrigin = '50% ' + innerHeight / 2 + 'px'; }
+      layer.style.transform = 'scale(' + s.toFixed(4) + ')';
+    }
+
+    var film = { live: live, shot: shot, pose: pose };
+    function fitD(asp) { return Math.max(7.0, 6.1 / asp) / 2 / TN; }
+    film.draw = function (t, s, dt) {
       var W = innerWidth, H = innerHeight, k = Math.min(GL.coarse ? 1.25 : 1.5, devicePixelRatio || 1, Math.sqrt((GL.coarse ? 1.0e6 : 1.9e6) / (W * H)));
       var w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k)), asp = w / h, wide = asp > 1;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       /* ---- the timeline ---- */
-      var line = out3(seg(t, 0.06, 0.24)), rast = io(seg(t, 0.24, 0.46)), track = seg(t, SLAM + 0.02, SLAM + 0.14) * (1 - 0.72 * seg(t, 2.3, 2.6)), pict = seg(t, 2.02, 2.42);
-      var push = seg(t, 2.42, END - 0.04); push = push * push * (0.55 + 0.45 * push);
-      var hit = t > SLAM ? Math.exp(-(t - SLAM) * 9) : 0, lamp = io(seg(t, 0.16, 0.62));
-      var crt = mix3(mix3([0.04 * line, 0.04 * line, 0.06 * line], [0.20, 0.10, 1.25], rast), [1.05, 0.12, 0.62], pict);
+      /* pressing Play is a power key too: the standby raster folds to a line,
+         and the tube comes up properly on the first downbeat */
+      var on = t > 0 ? 1 : 0, fold = io(seg(t, 0, 0.13)), open = io(seg(t, T.power, T.power + 0.34));
+      var line = 1 - 0.55 * fold + 0.55 * out3(seg(t, 0.13, T.power)), rast = on ? Math.max(1 - fold, open) : 1;
+      var gl_ = T.glow(t), breath = 0.5 + 0.5 * Math.sin(s * 1.9);
+      var track = T.tear(t), pict = seg(t, T.play + 0.03, T.play + 0.72);
+      var hit = t > T.slam ? Math.exp(-(t - T.slam) * 8) : 0, lamp = mix(0.84 + 0.05 * breath, 1, io(seg(t, T.power, 1.5)));
+      var level = mix(mix(0.74, 0.84, breath), 1, seg(t, 0.12, T.power)), intro = 1 - io(seg(s, 0.2, 1.6));
+      level = Math.max(level, intro);
+      var crt = mix3([0.20 * level * rast, 0.10 * level * rast, 1.25 * level * rast], [1.05, 0.12, 0.62], pict).map(function (x) { return x * (0.92 + 0.22 * gl_) * (1 - 0.35 * track); });
       /* ---- camera ---- */
-      var f = 0.62, tn = Math.tan(f / 2), fit = Math.max(7.0, 6.1 / asp) / 2 / tn, near = 0.30;
-      var ease = io(seg(t, 0, 2.4)), yaw = mix(0.26, 0.0, ease), look = mix3([0, 2.42, 0.9], [TUBE[0], TUBE[1], TUBE[4]], io(seg(t, 2.1, 2.7)));
-      /* the dolly accelerates in log space so the glass grows evenly, then arrives all at once */
-      var dist = Math.exp(mix(Math.log(fit * mix(1.10, 0.97, ease)), Math.log(near), push));
-      var sh = hit * 0.075, eye = [look[0] + Math.sin(yaw) * dist + Math.sin(t * 91) * sh, look[1] + mix(0.55, 0, io(seg(t, 1.9, 2.7))) + Math.sin(t * 77) * sh, look[2] + Math.cos(yaw) * dist];
+      var f = F, tn = TN, cam = shot(t, s, asp), dist = cam.dist, yaw = cam.yaw, push = cam.v;
+      var look = mix3([0, 2.42, 0.9], [TUBE[0], TUBE[1], TUBE[4]], cam.aim);
+      /* the hit is felt through the floor: down first, then a dying wobble */
+      var sh = t > T.slam ? 0.085 * Math.exp(-(t - T.slam) * 7) : 0;
+      var eye = [look[0] + Math.sin(yaw) * dist + Math.sin((t - T.slam) * 51) * sh * 0.5, look[1] + 0.55 * (1 - cam.aim) - Math.sin((t - T.slam) * 43) * sh, look[2] + Math.cos(yaw) * dist];
       var VW = M.look(eye, look), VP = M.mul(M.persp(f, asp, 0.08, 60), VW);
       var uX = [VW[0], VW[4], VW[8]], uY = [VW[1], VW[5], VW[9]], uZ = [VW[2], VW[6], VW[10]];
-      var rig = [0.14 + 0.72 * lamp, 0.10 + 1.15 * lamp, 0.10 + 1.1 * lamp, 0.7 * lamp];
-      var Tm = pose(t, wide), R = [M.mul(Tm, M.mul(M.trans(-1.02, 0.10, 0.02), M.rotZ(-t * 2.6))), M.mul(Tm, M.mul(M.trans(1.02, 0.10, 0.02), M.rotZ(-t * 3.7)))];
+      var beat = 0.9 + 0.2 * gl_ * on, rig = [0.14 + 0.72 * lamp, (0.10 + 1.15 * lamp) * beat, (0.10 + 1.1 * lamp) * beat, 0.7 * lamp];
+      var Tm = pose(t, s, wide, (fitD(asp) - 3.1) * tn * asp, yaw), spin = s * 0.5 + 5 * io5(seg(t, 0.42, 2.6)) + 9 * Math.pow(seg(t, T.seat, T.play + 1), 2);
+      var R = [M.mul(Tm, M.mul(M.trans(-1.02, 0.10, 0.02), M.rotZ(-spin))), M.mul(Tm, M.mul(M.trans(1.02, 0.10, 0.02), M.rotZ(-spin * 1.42)))];
+      /* ---- the page behind the glass ---- */
+      var ppu = H / (2 * tn * dist), cover = Math.max(TUBE[2] * ppu / W, TUBE[3] * ppu / H), pg = cover * mix(Math.pow(1 + Math.pow(cover, 8), -1 / 8), 1 / cover, io(seg(t, 6.75, T.arr - 0.1)));
+      var iris = io(seg(t, 5.92, 6.92)), calm = io(seg(t, 5.6, 6.7));
+      if (iris > 0) { if (!film.open) { film.open = true; ACI.claim('boot', false); } live(pg); }
 
+      var sunk = io(seg(asp, 0.5, 1.5));
       post.begin(w, h);
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      pTube.use().tex('uTex', 2, tOsd).set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uP: [line * 1.15, rast * 1.05, track, pict], uTime: t, uAsp: TUBE[2] / TUBE[3], uQ: [TUBE[2], TUBE[3], TUBE[5], 0] });
-      pLcd.use().tex('uTex', 3, tLcd).set({ uVP: VP, uR: LCD, uZ: 1.15, uRow: t > SLAM + 0.05 ? 0 : t > 1.76 ? 1 : 2, uOn: seg(t, 0.3, 0.5) });
-      pRoom.use().set({ uEye: eye, uX: uX, uY: uY, uZ: uZ, uTan: [tn * asp, tn], uCrt: crt, uOn: lamp, uTime: t });
+      pTube.use().tex('uTex', 2, tOsd).set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uP: [line * 1.15, rast * 1.05, track, pict], uTime: s, uS: [t < T.power - 0.02 ? 0 : t < T.slam + 0.05 ? 1 : 2, 1 - intro, calm, level * (0.94 + 0.10 * gl_)], uF: [mix(0.283, 0.272, sunk), mix(0.414, 0.369, sunk), mix(0.133, 0.214, sunk), TUBE[3] * ppu / (H * pg)], uAsp: TUBE[2] / TUBE[3], uQ: [TUBE[2], TUBE[3], TUBE[5], 0] });
+      pLcd.use().tex('uTex', 3, tLcd).set({ uVP: VP, uR: LCD, uZ: 1.15, uRow: t > T.play ? 0 : t > T.slam + 0.04 ? 1 : 2, uOn: t > T.slam && t < T.play ? 0.55 + 0.45 * Math.cos((t - T.slam) * 10.68) : 1 });
+      pRoom.use().set({ uEye: eye, uX: uX, uY: uY, uZ: uZ, uTan: [tn * asp, tn], uCrt: crt, uOn: lamp * beat, uTime: s });
       /* reflection first, wet floor glazed over it, then a clean depth buffer
          for the real set: the floor never has to know what is standing on it */
       for (var mir = 1; mir >= 0; mir--) {
         pTube.use().set({ uMir: mir }); gl.bindVertexArray(va); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         pLcd.use().set({ uMir: mir }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        pLit.use().tex('uTex', 0, tTape).set({ uVP: VP, uM: I4, uMir: mir, uTime: 0, uEye: mir ? [eye[0], -eye[1], eye[2]] : eye, uCrt: crt, uRig: rig, uHit: hit * 1.6, uGa: [lamp * 1.6, 0.25 + lamp * 0.9 + hit, 0, 0], uPan: [0, -50, 1, 1], uFz: 1.195 });
+        pLit.use().tex('uTex', 0, tTape).set({ uVP: VP, uM: I4, uMir: mir, uTime: 0, uEye: mir ? [eye[0], -eye[1], eye[2]] : eye, uCrt: crt, uRig: rig, uHit: hit * 1.6, uGa: [1.6, 0.25 + lamp * (0.55 + 0.75 * gl_) + hit, 0, 0], uPan: [0, -50, 1, 1], uFz: 1.195 });
         gl.uniform4fv(pLit.u('uH[0]'), hSet); mSet.draw();
-        if (t > 0.28 && t < 2.6) {
+        if (t < T.seat + 0.4) {
           gl.uniform4fv(pLit.u('uH[0]'), hTape);
           pLit.set({ uM: Tm, uPan: [0, 0, 3.0, 1.65], uFz: 0.2 }); mTape.draw();
           for (i = 0; i < 2; i++) { pLit.set({ uM: R[i] }); mReel[i].draw(); }
@@ -8443,23 +9555,310 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       gl.depthMask(false);
       pRoom.use().set({ uFloor: 0 }); gl.depthRange(1, 1); GL.quad(gl); gl.depthRange(0, 1);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      pDot.use().set({ uVP: VP, uX: uX, uY: uY, uTime: t, uAge: t - SLAM, uOn: lamp }); mDot.draw(gl.TRIANGLE_STRIP, 170, 4);
+      pDot.use().set({ uVP: VP, uX: uX, uY: uY, uTime: s, uAge: t - T.slam, uOn: lamp * (0.8 + 0.5 * gl_) }); mDot.draw(gl.TRIANGLE_STRIP, 230, 4);
       gl.disable(gl.BLEND); gl.depthMask(true);
       /* the fly-through leaves warp streaks at the rim and a hot tube edge */
-      post.end({ bloom: 0.50, thresh: 0.82, aberr: 0.005 + hit * 0.016 + push * 0.03, vig: 0.75, grain: 0.035, t: t });
+      post.end({ bloom: 0.50 - 0.2 * calm, thresh: 0.82, aberr: 0.005 + hit * 0.016 + track * 0.006 + push * 0.018, vig: mix(0.75, 0.30, calm) * mix(1, 0.4, intro), grain: 0.035, t: s });
 
-      /* ---- cut the curtain along the glass: the page behind IS the picture ---- */
-      var op = io(seg(t, OPEN, OPEN + 0.20));
-      if (op > 0) {
-        var path = 'M0 0H' + W + 'V' + H + 'H0Z';
-        for (i = 0; i < edge.length; i++) {
-          var c = M.pt(VP, [TUBE[0] + edge[i][0] * 0.985, TUBE[1] + edge[i][1] * 0.985 * op, TUBE[4]]);
-          path += (i ? 'L' : 'M') + ((c[0] / c[3] * 0.5 + 0.5) * W).toFixed(1) + ' ' + ((0.5 - c[1] / c[3] * 0.5) * H).toFixed(1);
-        }
-        boot.style.clipPath = 'path(evenodd,"' + path + 'Z")';
+      /* ---- the glass opens ---- */
+      if (iris > 0) {
+        var slack = (1 - pg) * 0.62 + 0.0001;
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+        pIris.use().set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uMir: 0, uQ: [TUBE[2], TUBE[3], TUBE[5], 0], uL: [W * pg / 2 / ppu, H * pg / 2 / ppu, W * slack / ppu, H * slack / ppu], uK: iris });
+        gl.bindVertexArray(va); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disable(gl.BLEND);
       }
     };
+    return film;
   }
+})();
+
+/* ============================================================
+   THE SHOW. Runs the curtain from first paint to the live page:
+
+     warm   blue screen while the film is being developed (or refused)
+     stand  standby: everything lit, waiting for somebody to press Play
+     roll   the film, on its clock, with or without its score
+     done   curtain down
+
+   Browsers will not make a sound before a real press, so the press is the
+   show: standby exists to earn it. Nobody has to: after WAIT seconds the film
+   rolls silent, and a tap at any point brings the score in at that second.
+   Skip and Escape leave at once from anywhere, and the house's own deadline
+   (ACI.holdBoot) lifts the curtain even if everything in here dies.
+
+   Two pictures share these controls: the 3D room below, and the plain blue
+   screen for browsers without WebGL. Reduced motion gets a still card.
+   ============================================================ */
+(function () {
+  'use strict';
+  var ACI = window.ACI = window.ACI || {}, boot = document.getElementById('boot'), root = document.documentElement;
+
+  /* The way back in: once per session is right for a door, not for a film. */
+  (function () {
+    var by = document.getElementById('rewBtn');
+    if (!by || !by.parentNode) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'rewind bt-again'; b.textContent = '\u25B6 Replay Intro';
+    b.addEventListener('click', function () {
+      try { sessionStorage.removeItem('aci_boot'); } catch (e) {}
+      /* top of the tape: no #channel left in the address, and no browser
+         putting the old scroll position back (handed back to it on arrival) */
+      try { history.replaceState(history.state, '', location.pathname + location.search); history.scrollRestoration = 'manual'; } catch (e) {}
+      root.style.scrollBehavior = 'auto'; window.scrollTo(0, 0);
+      location.reload();
+    });
+    by.parentNode.insertBefore(b, by.nextSibling);
+    addEventListener('load', function () { setTimeout(function () { try { history.scrollRestoration = 'auto'; } catch (e) {} }, 400); });
+  })();
+
+  if (!boot || !boot.isConnected || boot.classList.contains('out') || !ACI.endBoot) return;
+  ACI.bootShow = true;
+
+  var GL = ACI.GL, S = ACI.score, RM = !!(ACI.rm && ACI.rm());
+  var stage = document.getElementById('bootPlay'), skip = document.getElementById('bootSkip'), note = document.getElementById('bootNote'), stat = document.getElementById('bootStatus');
+  var TOUCH = !!(GL && GL.coarse), WAIT = 7, PATIENCE = GL && GL.force ? 60000 : 2600;
+  /* ?bt=2.1 holds the film on one second, ?bt=-3 holds standby (capture rig) */
+  var fz = GL && GL.force && /[?&]bt=(-?[0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
+
+  var T = S.FULL, state = 'warm', film = null, want = false, born = performance.now();
+  var idle = 0, t = 0, last = 0;             /* seconds of standby, seconds of film */
+  var A = null, reel = {}, src = null, vol = null, zero = 0, loud = 0, dry = 0, handed = false, stalled = 0;
+
+  function up() { return boot.isConnected && !boot.classList.contains('out'); }
+  function hold(ms) { if (ACI.holdBoot) ACI.holdBoot(ms); }
+  function say(text, label) { if (note) note.textContent = text; if (label) stage.setAttribute('aria-label', label); }
+  function radioWanted() { return ACI.store.get('aci_audio') !== '0'; }
+
+  /* ---------------- sound ---------------- */
+  /* Developed during standby, off the main thread; one take per cut. */
+  function develop(sheet, key) {
+    if (reel[key] !== undefined) return;
+    reel[key] = null;
+    S.render(sheet, function (b) { reel[key] = b || false; });
+  }
+  /* Only ever called from inside a press: this is what unlocks the audio. */
+  function arm() {
+    want = true;
+    try { A = A || ACI.wake(); if (A) A.ctx.resume(); } catch (e) { A = null; }
+  }
+  function lag() { var c = A.ctx, l = c.outputLatency || c.baseLatency || 0; return l > 0 && l < 0.4 ? l : 0; }
+  /* Put the needle down at the current second of the film. */
+  function drop() {
+    var c = A.ctx, buf = reel[T === S.FULL ? 'full' : 'blue'];
+    if (!buf || c.state !== 'running' || src) return;
+    var at = c.currentTime + 0.03, off = t + 0.03 + lag();
+    if (off > T.arr - 0.2) return;
+    vol = c.createGain(); vol.gain.setValueAtTime(0, at);
+    vol.gain.linearRampToValueAtTime(LEVEL, at + (off < 0.25 ? 0.004 : 0.18)); /* mid-film it swells in rather than bursting in */
+    src = c.createBufferSource(); src.buffer = buf; src.connect(vol); vol.connect(A.bus); src.start(at, off);
+    zero = at - off; loud = performance.now();
+    src.onended = function () { try { vol.disconnect(); } catch (e) {} };
+  }
+  /* Through the shared bus the score sits level with the records it leads into. */
+  var LEVEL = 0.85;
+  function hush() {
+    if (!src || handed) return;
+    var c = A.ctx, g = vol.gain, n = c.currentTime;
+    if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(n); else { g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); }
+    g.setTargetAtTime(0, n, 0.055);
+    try { src.stop(n + 0.4); } catch (e) {}
+    rest(700);
+  }
+  /* Radio off and nobody else playing: let the audio hardware sleep. */
+  function rest(ms) {
+    setTimeout(function () { if (A && !ACI.radio.on() && !ACI.claimed && !document.hidden) try { A.ctx.suspend(); } catch (e) {} }, ms);
+  }
+  /* The record's first beat is booked on the audio clock while the film is
+     still running, so no frame, however late, can move it. */
+  function hand() {
+    handed = true;
+    if (!want || !A) return;
+    if (!radioWanted()) { rest(5000); return; }
+    if (src) ACI.radio.cue(zero + T.arr); else ACI.radio.set(true);
+  }
+
+  /* ---------------- clock ---------------- */
+  /* With a score, the film IS the audio clock: a slow machine drops frames and
+     never drifts. currentTime moves in steps on some phones, so it steers a
+     smooth clock instead of being one. Without a score it is a stopwatch. */
+  function tick(dt) {
+    var nt = t + Math.min(dt, 0.5);
+    if (src && !handed || src && t < T.arr + 1) {
+      if (A.ctx.state === 'running') {
+        var heard = A.ctx.currentTime - lag() - zero, e = heard - nt; stalled = 0;
+        nt += Math.abs(e) > 0.04 || dt > 0.045 ? e : e * 0.2; /* nothing smooth to protect at a slow frame rate */
+      } else if ((stalled += dt) < 0.6) nt = t; /* interrupted: wait for it, briefly */
+    }
+    t = Math.max(t, nt);
+  }
+
+  /* ---------------- states ---------------- */
+  function standby() {
+    if (state !== 'warm' || !up()) return;
+    state = 'stand'; idle = 0; hold((WAIT + 14) * 1000);
+    if (want) { roll(); return; }
+    boot.classList.add('bt-stand');
+    if (stat) stat.textContent = RM ? 'Ready' : 'Standby';
+    say(RM ? 'Sound on' : (TOUCH ? 'Tap anywhere' : 'Click anywhere or hit Enter') + ' \u00B7 Sound on', RM ? 'Press play. Opens the site with sound.' : 'Press play. Rolls the intro, sound on.');
+  }
+  function roll() {
+    if (state !== 'stand' || !up()) return;
+    if (RM) { card(); return; }
+    state = 'roll'; t = 0; dry = 0; hold((T.arr + 5) * 1000);
+    boot.classList.remove('bt-stand'); boot.classList.add('bt-roll');
+    if (stat) stat.textContent = 'Loading';
+    caption();
+  }
+  function caption() {
+    if (want) say(TOUCH ? 'Tap to skip' : 'Any key to skip', 'Intro playing. Press to skip.');
+    else say(TOUCH ? 'Tap for sound' : 'Click for sound', 'Intro playing silent. Press for sound.');
+    boot.classList.toggle('bt-mute', !want);
+  }
+  /* Reduced motion: no film to score, so just the last bar of it under a still
+     card, and the record on its beat. */
+  function card() {
+    state = 'roll'; t = T.at(4); hold(6000); boot.classList.remove('bt-stand'); boot.classList.add('bt-play');
+    if (stat) stat.textContent = 'Play';
+    say('', 'Opening. Press to skip.');
+  }
+  function leave(skipped) {
+    if (state === 'done') return;
+    state = 'done';
+    if (skipped) hush();
+    if (film && film.live) film.live(1, true);
+    boot.classList.add(skipped ? 'bt-cut' : 'bt-end');
+    ACI.endBoot();
+    land(skipped);
+    setTimeout(strike, 700);
+  }
+  /* the hero takes its place: once, on the downbeat, or at once on a skip */
+  var landed = false;
+  function land() {
+    if (landed) return; landed = true;
+    root.classList.remove('bt-on');
+    if (RM) return;
+    root.classList.add('bt-land');
+    setTimeout(function () { root.classList.remove('bt-land'); }, 2200);
+  }
+  function strike() { if (film) { var f = film; film = null; f.strike(); } root.classList.remove('gl-boot'); }
+
+  /* ---------------- presses ---------------- */
+  /* One rule per state, and a moment's grace so a double click is not a skip */
+  function press() {
+    if (state === 'warm') { arm(); if (stat) stat.textContent = 'Loading'; boot.classList.add('bt-want'); return; }
+    if (state === 'stand') { arm(); roll(); return; }
+    if (state !== 'roll') return;
+    if (!want) { arm(); loud = performance.now(); caption(); if (handed) hand(); return; } /* too late for the score is not too late for the record */
+    if (performance.now() - Math.max(loud, pressed) > 700) leave(true);
+  }
+  var ours = false, keyT = -1e9, pressed = -1e9;
+  function act(isSkip) { if (isSkip) leave(true); else { var n = performance.now(); press(); if (state !== 'done' && n - pressed > 700) pressed = n; } }
+  /* Pointers act on click, the one event every browser counts as a gesture.
+     Capture on the window: nothing on the page behind may hear any of it. */
+  addEventListener('pointerdown', function (e) {
+    ours = up(); if (!ours) return;
+    e.stopPropagation(); if (!boot.contains(e.target)) e.preventDefault();
+  }, true);
+  addEventListener('click', function (e) {
+    var u = up(); if (!u && !(ours && e.detail)) return;
+    ours = false; e.preventDefault(); e.stopPropagation();
+    /* a key press on a focused button also arrives here as a click */
+    if (u && !(e.detail === 0 && performance.now() - keyT < 1200)) act(!!(e.target.closest && e.target.closest('#bootSkip')));
+  }, true);
+  addEventListener('keydown', function (e) {
+    if (!up() || e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, go = k === 'Enter' || k === ' ' || k === 'Spacebar', scroll = /^(Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(k);
+    if (go || scroll) e.preventDefault(); /* Space also pages the document */
+    /* nothing behind the curtain can be seen, so nothing there takes focus */
+    if (k === 'Tab') { e.preventDefault(); (document.activeElement === stage ? skip : stage).focus(); return; }
+    if (e.repeat || /^(Shift|CapsLock|F\d+)$/.test(k)) return;
+    if (k === 'Escape') { leave(true); return; }
+    if (go) { keyT = performance.now(); act(e.target === skip); return; }
+    /* "any key" is only an offer while there is something to interrupt */
+    if (state === 'roll' && want) act(false);
+  }, true);
+  /* The page behind must still be at the top when we get there */
+  ['wheel', 'touchmove'].forEach(function (n) { boot.addEventListener(n, function (e) { if (up() && e.cancelable) e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('visibilitychange', function () {
+    /* the house suspends the shared context with the tab, and only wakes it for the radio */
+    if (!document.hidden) { last = 0; if (src && state === 'roll') try { A.ctx.resume(); } catch (e) {} }
+  });
+  if (ACI.on) ACI.on('fx', function () { if (state !== 'done' && ACI.rm() && !RM) leave(true); });
+
+  /* ---------------- the loop ---------------- */
+  var pace = 0; /* smoothed frame time: a slideshow is not a cold open */
+  function frame(now) {
+    if (state === 'done') return false;
+    if (!up()) { state = 'done'; hush(); land(); setTimeout(strike, 700); return false; } /* the house's deadline got there first */
+    var dt = last ? (now - last) / 1000 : 0; last = now;
+    if (state === 'stand') {
+      idle += Math.min(dt, 0.25);
+      if (film) {
+        film.draw(0, idle, dt);
+        if (idle > 0.5) pace += (dt - pace) * 0.12;
+        if (pace > 0.11 && !GL.force) flat();
+      }
+      if (idle > WAIT) { if (RM) leave(false); else roll(); }
+    } else if (state === 'roll') {
+      if (want && A && !src) drop();
+      /* the opening key click is worth holding the first frame for, not long */
+      if (t === 0 && want && A && !src && dry < 0.3) { dry += dt; dt = 0; }
+      idle += Math.min(dt, 0.25);
+      tick(dt);
+      if (!handed && t > T.arr - 0.6) hand();
+      if (film) film.draw(t, idle, dt); else blue(t);
+      if (t > T.play) boot.classList.add('bt-play');
+      if (t > T.arr - 1.1) boot.classList.add('bt-hush');
+      if (film && t > T.arr - 0.14) land();
+      if (t >= T.arr + (film ? 0.08 : 0)) { leave(false); return false; }
+    }
+  }
+  /* The blue screen's film: the tape goes in, the picture tears, it plays. */
+  function blue(t) {
+    var hit = t > T.slam ? Math.exp(-(t - T.slam) * 8) : 0;
+    stage.style.setProperty('--tear', T.tear(t).toFixed(3));
+    stage.style.setProperty('--glow', T.glow(t).toFixed(3));
+    stage.style.setProperty('--kick', (hit * Math.cos((t - T.slam) * 60)).toFixed(3));
+    if (stat && t > T.slam) stat.textContent = t > T.play ? 'Play' : t > T.seat ? 'Tracking...' : 'Loading';
+  }
+  function flat() { /* back to the blue screen, mid-standby, without a cut in what is on offer */
+    strike(); T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue');
+  }
+
+  /* ---------------- opening the doors ---------------- */
+  if (fz !== null) hold(1e9); else hold(PATIENCE + 12000);
+  if (!RM) root.classList.add('bt-on');
+  var can = !RM && ACI.reelOne && GL && GL.supported();
+  if (!can) { T = S.BLUE; develop(S.BLUE, 'blue'); if (!RM) boot.classList.add('bt-blue'); standby(); }
+  else {
+    var settled = false, plain = function () { /* no picture in time: the blue screen was always a show of its own */
+      if (settled) return; settled = true;
+      T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue'); standby();
+    };
+    setTimeout(plain, PATIENCE);
+    ACI.reelOne(boot, function (f) {
+      if (settled || !up()) { f.strike(); return; }
+      settled = true; film = f; develop(S.FULL, 'full');
+      if (fz !== null) {
+        ACI.addTask(function () {
+          if (!film) return false;
+          var v = window.__bt === undefined ? fz : window.__bt, tt = Math.max(0, v);
+          film.draw(tt, v < 0 ? -v : 8 + v, 0.016);
+          boot.classList.toggle('bt-stand', v < 0); boot.classList.toggle('bt-play', v > T.play); boot.classList.toggle('bt-hush', v > T.arr - 1.1);
+          root.classList.toggle('bt-on', v < T.arr - 0.14); boot.style.opacity = v > T.arr + 0.08 ? 0 : '';
+        });
+        return;
+      }
+      standby();
+    }, function () { /* never developed, or the context was lost */
+      if (!settled) plain();
+      else if (state === 'stand') flat();
+      else if (state === 'roll') { film = null; root.classList.remove('gl-boot'); leave(true); }
+    });
+  }
+  if (fz === null) ACI.addTask(frame);
+  if (GL && GL.force) ACI.cold = { get t() { return t; }, get state() { return state; }, get src() { return src; }, get zero() { return zero; }, get want() { return want; }, get film() { return film; }, get A() { return A; }, lag: function () { return lag(); } };
 })();
 </script>
 <script>
@@ -11345,8 +12744,18 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       var j = jobs.shift();
       if (j) idle(function () { try { j(); } catch (e) {} next(); });
       else GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SPLIT_FS], [GL.QUAD_VS, BLUR_FS], [GL.QUAD_VS, PLANET], [RIB_VS, RIB_FS], [DIAL_VS, DIAL_FS], [BEAM_VS, BEAM_FS],
-        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(mount); });
+        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(function () { steady(mount); }); });
     })();
+  }
+  /* The globe stands taller than the map. Somebody already reading further down
+     (a #channel link, a restored page) must not have the page slide under them,
+     and the browser's own scroll anchoring does not catch this one. */
+  function steady(fn) {
+    var next = document.getElementById('ethos'), was = next ? next.getBoundingClientRect().top : 1e9;
+    fn();
+    if (was > innerHeight * 0.5) return;
+    var d = next.getBoundingClientRect().top - was;
+    if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: 'instant' });
   }
   function idle(fn) { if (window.requestIdleCallback) requestIdleCallback(function () { fn(); }, { timeout: 400 }); else setTimeout(fn, 60); }
   function afterCurtain(fn) {
@@ -11395,6 +12804,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
      FLIGHT PLAN. Each section gives an arrival (i) and a departure (o);
      whatever is not named inherits BASE. hz is where the horizon sits,
      in half-screens below centre, so framing survives any aspect ratio.
+     via = what the journey to the next place passes through: fraction of the
+     gap, then only the keys that should differ from a straight blend.
      ============================================================ */
   var KEYS = ['x', 'y', 'z', 'hz', 'yaw', 'roll', 'fov',
     'ar', 'ag', 'ab', 'br', 'bg', 'bb', 'cr', 'cg', 'cb', 'dr', 'dg', 'db',
@@ -11428,35 +12839,55 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var PLAN = [
     { sel: '#top',
       i: K(DUSKSKY, { sy: .085, si: 1, star: .5, cld: 1, sea: 1, fog: .00062, spd: 5, dc: .96, bloom: .36 }),
-      o: K(DUSKSKY, { y: 10, z: -40, sy: .05, si: 1, star: .55, cld: 1, sea: 1, fog: .00062, spd: 5, dc: .7, bloom: .36 }) },
+      o: K(DUSKSKY, { y: 10, z: -40, sy: .05, si: 1, star: .55, cld: 1, sea: 1, fog: .00062, spd: 5, dc: .82, bloom: .36 }),
+      /* a climbing turn into the cloud deck */
+      via: [[.30, { roll: .035, yaw: -.03 }], [.62, { roll: .075, yaw: -.05 }]] },
     { sel: '#fleet',
       i: K(ORBIT, { y: 430, z: -830, hz: -.20, sy: -.05, si: .4, star: 1, curve: .00026, lit: 1, fog: .0009, dc: .38, de: 1, spd: 5, bloom: .55 }),
-      o: K(ORBIT, { y: 390, z: -1130, hz: .16, sy: -.08, si: .3, star: 1, moon: .25, mx: .62, curve: .00026, lit: 1, fog: .0009, dc: .42, de: 1, spd: 7, bloom: .55 }) },
+      o: K(ORBIT, { y: 396, z: -1100, hz: .14, sy: -.08, si: .3, star: 1, moon: .12, mx: .62, curve: .00026, lit: 1, fog: .0009, dc: .42, de: 1, spd: 7, bloom: .55 }),
+      /* roll over the limb and dive; the moon only comes up once we are under the cloud */
+      via: [[.42, { roll: -.085, yaw: .05, moon: .3 }], [.74, { roll: -.05, yaw: .02 }]] },
     { sel: '#ethos',
-      i: K(NEONSKY, { y: 38, z: -1800, hz: .22, star: 1, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }),
-      o: K(NEONSKY, { y: 30, z: -2560, hz: .12, star: .9, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }) },
+      i: K(NEONSKY, { y: 40, z: -1880, hz: .22, star: 1, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }),
+      o: K(NEONSKY, { y: 32, z: -2370, hz: .13, star: .9, moon: 1, mx: .52, grd: 1, fog: .0019, dc: .42, de: 1.1, spd: 24 }),
+      /* the haze thins at the canyon mouth so the skyline is there to fly at */
+      via: [[.46, { y: 40, fog: .00155, spd: 19, roll: .03 }]] },
     { sel: '#channels',
-      i: K(CITYSKY, { y: 66, z: -3560, hz: .18, star: .5, moon: .8, mx: .4, str: 1, fog: .0024, dc: .42, de: 1.15, spd: 15 }),
-      o: K(CITYSKY, { y: 40, z: -4500, hz: .06, star: .3, moon: .4, mx: .4, str: 1, fog: .0026, dc: .42, de: 1.15, spd: 13 }) },
+      i: K(CITYSKY, { y: 68, z: -3440, hz: .18, star: .5, moon: .8, mx: .4, str: 1, fog: .0021, dc: .42, de: 1.15, spd: 15 }),
+      o: K(CITYSKY, { y: 54, z: -4080, hz: .09, star: .35, moon: .5, mx: .4, str: 1, fog: .0024, dc: .42, de: 1.15, spd: 14 }),
+      /* peel off the rooftops and down between the towers; rain finds us low */
+      via: [[.38, { y: 34, roll: -.07, yaw: .03, rain: .08 }], [.70, { roll: -.03, rain: .5 }]] },
     { sel: '#operator',
-      i: K(RAINSKY, { y: 8.5, z: -5000, hz: .10, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }),
-      o: K(RAINSKY, { y: 7.5, z: -5500, hz: .16, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }) },
+      i: K(RAINSKY, { y: 8.5, z: -4960, hz: .10, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }),
+      o: K(RAINSKY, { y: 7.8, z: -5290, hz: .15, star: .12, str: 1, fog: .0040, dc: .34, de: 1.2, rain: .9, spd: 4, bloom: .68 }),
+      /* the rain gives out before the buildings do: open sky at the end of the street */
+      via: [[.46, { y: 14, rain: .22, fog: .0026, star: .55, roll: .035 }], [.72, { y: 27, rain: 0, fog: .0019, star: .85 }]] },
     { sel: '#contact',
-      i: K(MASTSKY, { y: 44, z: -6240, hz: .46, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
-      o: K(MASTSKY, { y: 58, z: -6560, hz: .30, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }) },
+      i: K(MASTSKY, { y: 44, z: -6190, hz: .46, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
+      o: K(MASTSKY, { y: 57, z: -6480, hz: .32, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
+      /* moon out first, then the portal has the sky to itself */
+      via: [[.30, { moon: .45 }], [.55, { y: 40, moon: 0, roll: -.03, tt: .25 }]] },
     { sel: '#text',
-      i: K(DEEP, { y: 30, z: -7330, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }),
-      o: K(DEEP, { y: 30, z: -8000, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }) },
+      i: K(DEEP, { y: 30, z: -7350, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }),
+      o: K(DEEP, { y: 30, z: -7740, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }) },
     { sel: '#deck',
-      i: K(DEEP, { y: 30, z: -8250, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 30, td: 1 }),
-      o: K(DEEP, { y: 30, z: -8850, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 30, td: 1 }) },
+      i: K(DEEP, { y: 30, z: -8230, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 26, td: 1 }),
+      o: K(DEEP, { y: 30, z: -8560, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 26, td: 1 }) },
     { sel: '#arcade',
-      i: K(DEEP, { y: 30, z: -9050, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }),
-      o: K(DEEP, { y: 30, z: -9600, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }) },
+      i: K(DEEP, { y: 30, z: -9080, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }),
+      o: K(DEEP, { y: 30, z: -9330, hz: 0, fog: .004, dc: .44, de: 1, spd: 17, ta: 1 }),
+      /* first light is waiting outside long before the walls end */
+      via: [[.34, sunup({ y: 30, z: -9640, dc: .46, spd: 10, hz: .02, ta: 1 })], [.72, sunup({ y: 24, z: -9990, dc: .50, spd: 6, hz: .10, ta: 1 })]] },
     { sel: 'footer.footer',
-      i: K(DAWN, { y: 13, z: BAY2 + 5, hz: .18, sy: .03, si: 1, star: .25, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .5, de: .95, bloom: .38 }),
+      i: K(DAWN, { y: 13, z: BAY2 + 5, hz: .18, sy: .05, si: 1, star: .25, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .5, de: .95, bloom: .38 }),
       o: K(DAWN, { y: 8, z: BAY2 - 25, hz: -.02, sy: .19, si: 1.05, star: .15, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .40, de: 1, bloom: .38 }) }
   ];
+  function sunup(o) {
+    var d = { sy: -.02, si: 1, star: .3, cld: 1, sea: 1, fog: .0007, bloom: .42 }, k;
+    for (k in DAWN) d[k] = DAWN[k];
+    for (k in o) d[k] = o[k];
+    return d;
+  }
 
   /* ============================================================
      SHADERS
@@ -11550,7 +12981,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
      gate live in the vertex shader so the CPU never touches a building. */
   var CITY_VS = COM + [
     'in vec3 pos,nrm;in vec4 a,b;uniform mat4 uVP;uniform vec4 uW;uniform vec2 uGt;uniform float uMir,uSp;out vec3 P,Q,Nn;flat out vec4 I;out float H;',
-    'void main(){float z=a.y;if(uW.x>0.){z+=uDr;float top=uCam.z+70.;z=top-mod(top-z,uW.x);}z+=uW.y;float g=uW.x>0.?gate(z,uGt.x,uGt.y):1.;',
+    'void main(){float z=a.y,far=1.;if(uW.x>0.){z+=uDr;float top=uCam.z+70.;z=top-mod(top-z,uW.x);far=smoothstep(top-uW.x,top-uW.x+130.,z);}z+=uW.y;float g=uW.x>0.?gate(z,uGt.x,uGt.y)*far:1.;',
     ' vec3 s=vec3(a.z,b.x*g,a.w);vec3 w=vec3(a.x*mix(1.,uSp,step(uW.x,0.)),b.y*g,z);Q=vec3(pos.x*s.x,(pos.y+.5)*s.y,pos.z*s.z);P=w+Q;H=s.y;Nn=nrm;I=vec4(b.z,b.w,s.xz);',
     ' vec3 R=P;R.y*=uMir;P=R;gl_Position=uVP*vec4(R,1.);if(g<.01)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var CITY_FS = COF + [
@@ -11571,19 +13002,19 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     ' o=vec4(haze(col,P),1.);}'].join('\n');
 
   var TER_VS = COM + [
-    'in vec2 ij;uniform mat4 uVP;uniform float uZc,uUp;uniform vec4 uTg;out vec3 P;out vec2 G;out float Hh;',
+    'in vec2 ij;uniform mat4 uVP;uniform float uZc,uUp;uniform vec2 uGr;uniform vec4 uTg;out vec3 P;out vec2 G;out float Hh,Al;',
     'float path(float z){return sin(z*.0052)*30.+sin(z*.0131)*10.;}',
     'float ridge(vec2 p){float n=vnoise(p)*2.-1.;return 1.-abs(n);}',
     'void main(){float zc=uZc-ij.y*8.,x=(ij.x)*8.;float z=zc+uDr;float d=abs(x-path(zc));float m=smoothstep(20.,120.,d);',
     ' float r=ridge(vec2(x,zc)*.012);float h=m*(8.+r*r*86.+ridge(vec2(x,zc)*.034+5.)*26.)+smoothstep(140.,460.,d)*70.*ridge(vec2(x,zc)*.0042+3.);',
-    ' float g=gate(z,uTg.x,uTg.y)+gate(z,uTg.z,uTg.w)*.42;g*=uUp;P=vec3(x,h*g+.02,z);G=vec2(x,zc)/8.;Hh=h;gl_Position=uVP*vec4(P,1.);if(g<.004)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
+    ' float g=gate(z,uTg.x,uTg.y)+gate(z,uTg.z,uTg.w)*.42;g*=uUp;P=vec3(x,h*g+.02,z);G=vec2(x,zc)/8.;Hh=h;Al=uUp*smoothstep(uGr.y,uGr.y-14.,ij.y)*smoothstep(uGr.x,uGr.x-9.,abs(ij.x));gl_Position=uVP*vec4(P,1.);if(g<.004)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var TER_FS = COF + [
-    'in vec3 P;in vec2 G;in float Hh;out vec4 o;',
+    'in vec3 P;in vec2 G;in float Hh,Al;out vec4 o;',
     'void main(){vec3 n=normalize(cross(dFdx(P),dFdy(P)));if(n.y<0.)n=-n;float l=length(P-uCam);float t=clamp(Hh/110.,0.,1.);',
     ' vec3 c=vec3(.016,.004,.05)+vec3(.13,.008,.20)*max(dot(n,normalize(vec3(.3,.35,-1.))),0.)*(.4+t)+vec3(.02,.07,.13)*max(dot(n,normalize(vec3(-.8,.4,.4))),0.)*t;',
     ' float g=max(line(G.x,.022),line(G.y,.022));vec3 lc=mix(PINK,CYAN,smoothstep(.12,.72,t));',
     /* pulses run up the valley; bass opens them up */
-    ' float pu=pow(.5+.5*sin(G.y*.16+uT*2.2),18.);c+=lc*g*(.62+uAu.x*.8+pu*(1.1+uAu.y*1.4));c+=lc*exp(-Hh*.10)*.035;o=vec4(haze(c,P),1.);}'].join('\n');
+    ' float pu=pow(.5+.5*sin(G.y*.16+uT*2.2),18.);c+=lc*g*(.62+uAu.x*.8+pu*(1.1+uAu.y*1.4));c+=lc*exp(-Hh*.10)*.035;o=vec4(haze(c,P)*Al,Al);}'].join('\n');
 
   /* Palms: a real mesh, back-lit. Kept near black, because a silhouette
      is what makes the sky behind it look like light. */
@@ -11609,14 +13040,16 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     ' c+=PINK*step(abs(L.y+.02),.05)*step(.40,abs(L.x))*step(abs(L.x),.60)*.8;o=vec4(haze(c,P),1.);}'].join('');
 
   /* The wall pinches shut at the end of the mesh, so its far edge is never a
-     hole in the sky; past the real exit it is transparent and dawn gets in. */
+     hole in the sky; past the real exit it is transparent and dawn gets in.
+     Seen from far outside the end fades instead, so the portal materialises
+     over the hills rather than irising open. */
   var TUN_VS = COM + [
     'in vec2 aj;uniform mat4 uVP;uniform vec2 uGt;uniform vec3 uTs;uniform sampler2D uH;out vec3 P;out vec2 U;out float Sp,Al;',
     'vec2 bend(float w){return vec2(sin(w*.0105)*15.+sin(w*.0237)*4.,sin(w*.0083+1.)*9.);}',
     'void main(){float z=uCam.z+8.-aj.y*3.3;float w=z-uDr;float th=aj.x*6.28318;float b=abs(fract(aj.x+.25)*2.-1.);',
     ' Sp=textureLod(uH,vec2(b*.92+.02,aj.y/126.),0.).r;float R=23.-Sp*(4.*uTs.x+11.*uTs.y+1.2*uTs.z);R+=44.*exp(-(uGt.x-z)/26.)*step(z,uGt.x);R*=1.-smoothstep(118.,126.,aj.y);',
     ' float k=uTs.z;vec2 d=vec2(cos(th),sin(th));float sq=1./max(abs(d.x),abs(d.y));d*=mix(1.,sq*.88,k);', /* the arcade is square */
-    ' float g=smoothstep(uGt.x,uGt.x-14.,z)*gate(z,1e6,uGt.y+40.);vec2 c=bend(w)*smoothstep(uGt.x,uGt.x-300.,z)*smoothstep(uGt.y,uGt.y+300.,z);P=vec3(c.x+d.x*R,30.+c.y+d.y*R,z);U=vec2(aj.x,w);Al=g;gl_Position=uVP*vec4(P,1.);if(z>uGt.x)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
+    ' float g=smoothstep(uGt.x,uGt.x-14.,z)*gate(z,1e6,uGt.y+40.);vec2 c=bend(w)*smoothstep(uGt.x,uGt.x-300.,z)*smoothstep(uGt.y,uGt.y+300.,z);P=vec3(c.x+d.x*R,30.+c.y+d.y*R,z);U=vec2(aj.x,w);Al=g*mix(1.,smoothstep(126.,102.,aj.y),smoothstep(uGt.x+230.,uGt.x+330.,uCam.z));gl_Position=uVP*vec4(P,1.);if(z>uGt.x)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var TUN_FS = COF + [
     'in vec3 P;in vec2 U;in float Sp,Al;out vec4 o;uniform vec3 uTs;uniform vec2 uGt;',
     'const int INV[24]=int[24](24,60,126,219,255,36,90,165, 60,126,255,153,255,102,90,129, 24,60,126,255,255,126,60,24);',
@@ -11642,17 +13075,20 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     ' else{w.z+=uDr;float top=uCam.z+20.;w.z=top-mod(top-w.z,uW.x);float g=gate(w.z,uGt.x,uGt.y);w.xy+=q*a.w*g;w.y*=uMir;C.rgb*=g;}',
     ' P=w;gl_Position=uVP*vec4(w,1.);}'].join('\n');
   var ADD_FS = COF + [
-    'in vec2 U;flat in vec4 C;in vec3 P;out vec4 o;uniform float uMode,uMir;uniform sampler2D uAt,N;',
+    'in vec2 U;flat in vec4 C;in vec3 P;out vec4 o;uniform float uMode,uMir,uK;uniform sampler2D uAt,N;',
     'void main(){float l=length(P-uCam);if(uMode<.5){float d=length(U);float g=max(0.,1.-d);o=vec4(C.rgb*(g*g*g*.7+smoothstep(.16,.0,d)*1.6)*C.a,0.);}',
     ' else if(uMode<1.5){float d=length(U),f=fwidth(d);float r=smoothstep(.97+f,.97,d)*smoothstep(.90-f*2.,.97,d);r+=.18*smoothstep(1.,.5,d)*smoothstep(.2,1.,d);o=vec4(C.rgb*r*C.a*exp(-l*.0022),0.);}',
     ' else{float id=C.a;vec2 t=U*.5+.5;if(uMir<0.)t.x+=(texture(N,vec2(P.y*.12,(P.z-uDr)*.07+uT*.05)).r-.5)*.22;t=clamp(t,.01,.99);t.y=1.-t.y;vec2 k=(t+vec2(mod(id,4.),floor(id/4.)))/vec2(4.,2.);vec4 s=texture(uAt,k);',
-    '  float bz=.86+.14*sin(uT*31.*fract(C.r*7.3+id*.37)+id*9.);float n=smoothstep(16.,52.,l)*exp(-l*uFogK*.9);float m=uMir<0.?.62:1.25;o=vec4((C.rgb*(s.r*1.25+s.g*.8)+vec3(1.,.9,.95)*s.g*.55)*n*m*bz,0.);}}'].join('\n');
+    '  float bz=.86+.14*sin(uT*31.*fract(C.r*7.3+id*.37)+id*9.);float n=smoothstep(16.,52.,l)*exp(-l*uFogK*.9);float m=uMir<0.?.62*uK:1.25;o=vec4((C.rgb*(s.r*1.25+s.g*.8)+vec3(1.,.9,.95)*s.g*.55)*n*m*bz,0.);}}'].join('\n');
 
   /* Streaks: traffic on the avenue, air lanes above it, and rain */
   var STK_VS = COM + [
-    'in vec3 pos;in vec4 a,b;uniform mat4 uVP;uniform vec4 uW;uniform vec2 uGt;uniform float uMode,uMir;out vec4 C;out float V;out vec3 P;',
+    'in vec3 pos;in vec4 a,b;uniform mat4 uVP;uniform vec4 uW;uniform vec2 uGt;uniform float uMode,uMir,uRn,uPh;out vec4 C;out float V;out vec3 P;',
     'void main(){vec3 w;float g=1.;if(uMode<.5){float z=a.z+uDr+uT*a.w;float top=uCam.z+90.;z=top-mod(top-z,uW.x);g=gate(z,uGt.x,uGt.y);V=pos.z+.5;if(a.w<0.)V=1.-V;',
     '  w=vec3(a.x+pos.x*.42,a.y+pos.y*.26,z+pos.z*b.w);C=vec4(b.rgb*g,1.);}',
+    /* warp: threads hung on the lens, not on the world. World-fixed ones would
+       jump a random distance every frame at this speed, and that is a strobe. */
+    ' else if(uMode>1.5){vec3 s=mod(a.xyz+vec3(0.,0.,uPh*(.7+.6*fract(a.y))),vec3(90.,60.,86.))-vec3(45.,30.,85.);w=uCam+s+vec3(pos.x*.055,pos.y*.055,pos.z*(3.+26.*uRn));V=.5+pos.z;C=vec4(mix(vec3(1.,.12,.85),vec3(.15,.85,1.),step(.62,fract(a.x*7.3)))*(.5+.8*fract(a.z)),1.);}',
     ' else{vec3 s=a.xyz;s.y-=uT*a.w;s.z+=uDr;s.x+=uT*3.;vec3 o=uCam-vec3(45.,uCam.y+2.,85.);w=o+mod(s-o,vec3(90.,60.,86.));V=.55+pos.z;w+=vec3(pos.x*.045+pos.z*.09,-pos.z*b.w,0.);C=vec4(b.rgb,1.);}',
     ' w.y*=uMir;P=w;gl_Position=uVP*vec4(w,1.);if(g<.02)gl_Position=vec4(2.,2.,2.,1.);}'].join('\n');
   var STK_FS = COF + 'in vec4 C;in float V;in vec3 P;out vec4 o;uniform float uMode,uMir,uRn;void main(){float l=length(P-uCam);float n=smoothstep(5.,30.,l);if(uMode>.5)o=vec4(C.rgb*V*uRn*.46*smoothstep(3.,12.,l)*exp(-l*.02),0.);else o=vec4(C.rgb*pow(clamp(V,0.,1.),2.2)*n*exp(-l*uFogK*.8)*(uMir<0.?.35:1.25),0.);}';
@@ -11952,43 +13388,84 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
      FLIGHT COMPUTER: scroll -> state, monotone cubic so the camera
      never overshoots a waypoint however lopsided the sections are.
      ============================================================ */
-  var kx = [], kv = [], km = [], W = 0, H = 0, S = new Float32Array(NK), scr = 0, cur = -1, vel = 0;
+  var kx = [], kv = [], km = [], W = 0, H = 0, VH = 1, S = new Float32Array(NK), scr = 0, cur = -1, tv = 0, warp = 0, wph = 0;
+  var LUT = null, LN = 0, LH = 1; /* the finished path: B-spline control rows, LH px apart */
+  function knot(x, row) { kx.push(x); kv.push(row); }
+  /* the gap between two places, bent through whatever the plan hangs in it */
+  function through(a, b, t, over) {
+    var e = t * t * (3 - 2 * t);
+    return KEYS.map(function (k, i) { return over[k] !== undefined ? over[k] : a[i] + (b[i] - a[i]) * e; });
+  }
   function measure() {
     W = root.clientWidth; H = cv.clientHeight || innerHeight;
-    var y0 = window.scrollY, vh = root.clientHeight, max = Math.max(1, root.scrollHeight - vh), list = [];
+    var y0 = window.scrollY, vh = VH = Math.max(1, root.clientHeight), max = Math.max(1, root.scrollHeight - vh), list = [];
     PLAN.forEach(function (p) {
       var el = document.querySelector(p.sel); if (!el) return;
       var b = el.getBoundingClientRect(); if (b.height < 2) return;
       list.push({ p: p, t: b.top + y0, b: b.bottom + y0 });
     });
     kx = []; kv = [];
+    /* Leave early, arrive as the title does: the wider the gap, the less the
+       next place has to rush. A section too short for that keeps 30% of itself. */
     list.forEach(function (s, i) {
-      kx.push(i ? s.t - .15 * vh : 0); kv.push(s.p.i);
-      kx.push(i < list.length - 1 ? s.b - .85 * vh : max); kv.push(s.p.o);
+      var last = i === list.length - 1;
+      var arr = i ? s.t - .12 * vh : 0, dep = i ? Math.max(s.b - 1.15 * vh, arr + .3 * (s.b - arr)) : .1 * vh;
+      if (last && i) arr = max - .16 * vh;
+      if (i === list.length - 2) dep = Math.min(dep, max - 1.05 * vh);
+      s.a = arr; s.d = last ? max : Math.max(arr + .08 * vh, dep);
     });
-    var n = kx.length, i, k; if (!n) { kx = [0, 1]; kv = [PLAN[0].i, PLAN[0].i]; n = 2; }
     /* short sections and a short footer can cross waypoints over: re-space
        from the end back, so the sunrise always lands exactly at the bottom */
-    kx[n - 1] = Math.max(max, n);
-    for (i = n - 2; i > 0; i--) kx[i] = Math.min(kx[i], kx[i + 1] - (i === n - 2 ? .16 * vh : .06 * vh));
+    for (var j = list.length - 1; j > 0; j--) {
+      list[j].a = Math.min(list[j].a, list[j].d - .08 * vh);
+      list[j - 1].d = Math.min(list[j - 1].d, list[j].a - .3 * vh);
+    }
+    list.forEach(function (s, i) {
+      var nx = list[i + 1]; knot(s.a, s.p.i); knot(s.d, s.p.o);
+      if (nx) (s.p.via || []).forEach(function (v) { knot(s.d + (nx.a - s.d) * v[0], through(s.p.o, nx.p.i, v[0], v[1])); });
+    });
+    var n = kx.length, i, k; if (!n) { kx = [0, 1]; kv = [PLAN[0].i, PLAN[0].i]; n = 2; }
+    kx[0] = 0; kx[n - 1] = Math.max(kx[n - 1], n);
     for (i = 1; i < n; i++) kx[i] = Math.max(kx[i], kx[i - 1] + 1);
     km = kx.map(function () { return new Float32Array(NK); });
     for (k = 0; k < NK; k++) for (i = 1; i < n - 1; i++) {
       var h0 = kx[i] - kx[i - 1], h1 = kx[i + 1] - kx[i], d0 = (kv[i][k] - kv[i - 1][k]) / h0, d1 = (kv[i + 1][k] - kv[i][k]) / h1;
       if (d0 * d1 > 0) { var w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; km[i][k] = (w1 + w2) / (w1 / d0 + w2 / d1); }
     }
+    bake();
   }
-  function sample(x) {
+  function mono(x, out, at) {
     var n = kx.length, i = 0; x = Math.max(kx[0], Math.min(kx[n - 1], x));
     while (i < n - 2 && x > kx[i + 1]) i++;
     var h = kx[i + 1] - kx[i], t = (x - kx[i]) / h, t2 = t * t, t3 = t2 * t, a = kv[i], b = kv[i + 1], ma = km[i], mb = km[i + 1];
-    for (var k = 0; k < NK; k++) S[k] = (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * h * ma[k] + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * h * mb[k];
+    for (var k = 0; k < NK; k++) out[at + k] = (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * h * ma[k] + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * h * mb[k];
+  }
+  /* The cubic is smooth but its acceleration still steps at every waypoint,
+     and you feel that as a nudge. So it only lays down control points for a
+     uniform B-spline: continuous acceleration, no overshoot, and each place
+     starts bleeding into the next a little before the waypoint says so. */
+  function bake() {
+    var end = kx[kx.length - 1], m = Math.max(4, Math.round(end / (.13 * VH))), i, k;
+    LH = end / m; LN = m + 3; LUT = new Float32Array(LN * NK);
+    for (i = 0; i <= m; i++) mono(i * LH, LUT, (i + 1) * NK);
+    /* odd reflection pins the curve to the first and last frame exactly */
+    for (k = 0; k < NK; k++) { LUT[k] = 2 * LUT[NK + k] - LUT[2 * NK + k]; LUT[(m + 2) * NK + k] = 2 * LUT[(m + 1) * NK + k] - LUT[m * NK + k]; }
+  }
+  function sample(x) {
+    if (!LUT) return;
+    var u = Math.max(0, Math.min(LN - 3, x / LH)), i = Math.min(LN - 4, Math.floor(u)), t = u - i, q = 1 - t, o = i * NK;
+    var a = q * q * q / 6, b = (3 * t * t * t - 6 * t * t + 4) / 6, d = t * t * t / 6, c = 1 - a - b - d;
+    for (var k = 0; k < NK; k++) S[k] = a * LUT[o + k] + b * LUT[o + NK + k] + c * LUT[o + 2 * NK + k] + d * LUT[o + 3 * NK + k];
   }
   function G(k) { return S[KI[k]]; }
-  /* section-space coordinate: scroll distance in legs, so damping feels the
-     same on a phone (tall sections) as on a desktop */
-  function toLeg(y) { var i = 0, n = kx.length; y = Math.max(kx[0], Math.min(kx[n - 1], y)); while (i < n - 2 && y > kx[i + 1]) i++; return i + (y - kx[i]) / (kx[i + 1] - kx[i]); }
-  function fromLeg(l) { var i = Math.max(0, Math.min(kx.length - 2, Math.floor(l))); return kx[i] + (l - i) * (kx[i + 1] - kx[i]); }
+  /* place in the plan as a number, only for holding position across a re-layout */
+  function legOf(y) { var i = 0, n = kx.length; y = Math.max(kx[0], Math.min(kx[n - 1], y)); while (i < n - 2 && y > kx[i + 1]) i++; return i + (y - kx[i]) / (kx[i + 1] - kx[i]); }
+  function legAt(l) { var i = Math.max(0, Math.min(kx.length - 2, Math.floor(l))); return kx[i] + (l - i) * (kx[i + 1] - kx[i]); }
+
+  /* At warp every place melts toward one violet night, so a run past eight
+     skies is one long breath instead of eight flashes. */
+  var HAUL = K(NEONSKY, { fog: .0042, dc: .42, de: .95, si: 0, bloom: .5 });
+  var MELT = ['ar', 'ag', 'ab', 'br', 'bg', 'bb', 'cr', 'cg', 'cb', 'dr', 'dg', 'db', 'fog', 'dc', 'de', 'si', 'bloom'].map(function (k) { return KI[k]; });
 
   var T = 0, drift = 0, px = 0, py = 0, tpx = 0, tpy = 0, frameNo = 0;
   function ss(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
@@ -12004,12 +13481,14 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     gov.fit(cv, W, H);
     var w = cv.width, h = cv.height, asp = w / h, au = ACI.audio();
     var bass = still ? .15 : au.bass, beat = still ? 0 : au.beat, hi = still ? .1 : au.high, lvl = still ? .15 : au.level;
-    sample(fromLeg(cur));
+    sample(cur);
+    var wp = still ? 0 : warp;
+    if (wp > .001) MELT.forEach(function (k) { S[k] += (HAUL[k] - S[k]) * wp * .86; });
 
     /* narrow screens get a taller lens, or a phone sees a slit of the bay */
     var tf = G('fov') * Math.max(1, Math.min(1.62, Math.pow(1.6 / asp, .40)));
-    var spd = still ? 0 : Math.min(1, Math.abs(vel) / 5);
-    tf *= 1 + spd * .16;
+    var lean = still ? 0 : tv / (2.5 + Math.abs(tv)); /* -1..1, soft at both ends */
+    tf *= 1 + lean * lean * .05 + wp * .16;
     var cx = G('x'), cy = G('y'), cz = G('z'), curve = G('curve'), roll = G('roll'), yaw = G('yaw');
     var inCan = Math.min(ss(CAN0, CAN0 - 260, cz), ss(CAN1 - 60, CAN1 + 240, cz));
     var inTun = Math.min(ss(TUN0, TUN0 - 300, cz), ss(TUN1, TUN1 + 300, cz));
@@ -12027,7 +13506,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     cx += px * (inTun > 0 ? 3 : 1.5) + Math.sin(T * .21) * .5 * idle; cy += -py * .9 + Math.sin(T * .33) * .35 * idle * sway;
     cy = Math.max(2, cy); yaw += px * .035; roll += px * -.008;
     var dip = Math.asin(Math.min(.9, Math.sqrt(2 * curve * cy)));
-    var pitch = Math.atan(G('hz') * tf) - dip - py * .018 + (inTun ? (bendY(zc - 60) - bendY(zc)) / 60 * inTun * .8 : 0);
+    var pitch = Math.atan(G('hz') * tf) - lean * .014 - dip - py * .018 + (inTun ? (bendY(zc - 60) - bendY(zc)) / 60 * inTun * .8 : 0);
     var cp = Math.cos(pitch), f = [Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
     var V = M.look([cx, cy, cz], [cx + f[0], cy + f[1], cz + f[2]], [Math.sin(roll), Math.cos(roll), 0]);
     var VP = M.mul(M.persp(2 * Math.atan(tf), asp, .5, 3200), V);
@@ -12078,7 +13557,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
 
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     /* the city, and its double in the wet asphalt */
-    var wrap = [CITY_L, 0, 0, 0], gt = [CIT0, CIT1], cityOn = cz < CIT0 + 900 && cz > CIT1 - 20;
+    var wrap = [CITY_L, 0, 0, 0], gt = [CIT0, CIT1], cityOn = cz < CIT0 + 1250 && cz > CIT1 - 20;
     if (cityOn) {
       P(R.pCity).tex('N', 0, R.noise).set({ uW: wrap, uGt: gt, uSil: 0, uMir: -1 }); R.city.draw(undefined, A.city.n);
       R.pCity.set({ uMir: 1 }); R.city.draw(undefined, A.city.n);
@@ -12088,8 +13567,11 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       P(R.pCity).tex('N', 0, R.noise).set({ uW: [0, bay, 0, 0], uGt: [0, 0], uSil: 1, uMir: 1 }); R.skyline.draw(undefined, A.sky.n);
       if (cz > -320 || cz < BAY2 + 400) { P(R.pPalm); R.palms.draw(undefined, A.palms.n); }
     }
-    if (R.pTer && ((cz < CAN0 + 900 && cz > CAN1 - 30) || (cz < HIL0 + 700 && cz > HIL1 - 60))) {
-      P(R.pTer).set({ uZc: Math.floor((cz - drift) / 8) * 8 + 40, uTg: [CAN0, CAN1, HIL0, HIL1], uUp: ss(-1120, -1420, cz) }); R.ter.draw();
+    if (R.pTer && ((cz < CAN0 + 340 && cz > CAN1 - 30) || (cz < HIL0 + 700 && cz > HIL1 - 60))) {
+      P(R.pTer).set({ uZc: Math.floor((cz - drift) / 8) * 8 + 40, uTg: [CAN0, CAN1, HIL0, HIL1], uUp: ss(-1170, -1400, cz), uGr: [(LITE ? 96 : 124) / 2, LITE ? 96 : 122] });
+      /* the mesh is a rectangle and from altitude it looks like one: its rim is
+         glass, and the whole valley develops while the cloud is around us */
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); R.ter.draw(); gl.disable(gl.BLEND);
     }
     gn = 0;
     var mastOn = R.pStr && cz < HIL0 + 800 && cz > HIL1 + 60;
@@ -12102,13 +13584,13 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     }
     /* the jet: crosses the sunset now and then, then flies wing beside us up top */
     var hi2 = ss(230, 380, cy), jm = null, jp = null, js = 1;
-    if (cz > -330 && cy < 130) {
+    if (cz > -330 && cy < 230) {
       var jt = ((T + 13) % 34) / 17; /* half the cycle is empty sky */
       if (jt < 1) { js = 2.0; jp = [(-250 + 500 * jt) * Math.max(.6, spread), 92 + 26 * jt, -250 - 30 * jt]; jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(-1.45), M.rotX(.09), M.rotZ(-.16), M.scale(js, js, js)); }
     } else if (hi2 > .3 && cz > -1300) {
       var tr = (cz + 830) / -300; /* 0..1 through the fleet leg: it slowly pulls ahead */
       js = 1.9; var half = 74 * tf * asp;
-      jp = [cx + half * (.70 + .16 * Math.sin(T * .13)) + (1 - hi2) * 120, cy + 3 + 13 * tf - dip * 46 + Math.sin(T * .5) * 1.2, cz - 62 - tr * 34];
+      jp = [cx + half * (.70 + .16 * Math.sin(T * .13)) + (1 - hi2) * 120 + ss(-1080, -1290, cz) * 150, /* peels off before the dive */ cy + 3 + 13 * tf - dip * 46 + Math.sin(T * .5) * 1.2, cz - 62 - tr * 34];
       jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(.42), M.rotX(.05), M.rotZ(-.20 + Math.sin(T * .37) * .07), M.scale(js, js, js));
     }
     if (jm) {
@@ -12137,7 +13619,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     }
     gl.blendFunc(gl.ONE, gl.ONE);
     if (cityOn && R.pStk) {
-      P(R.pAdd).tex('uAt', 1, R.atlas).tex('N', 0, R.noise).set({ uMode: 2, uW: wrap, uGt: gt, uMir: -1 }); gl.disable(gl.DEPTH_TEST); if (cy < 34) R.signs.draw(undefined, A.signs.n);
+      P(R.pAdd).tex('uAt', 1, R.atlas).tex('N', 0, R.noise).set({ uMode: 2, uW: wrap, uGt: gt, uMir: -1 }); var wet = 1 - ss(16, 34, cy); if (wet > 0) { gl.disable(gl.DEPTH_TEST); R.pAdd.set({ uK: wet }); R.signs.draw(undefined, A.signs.n); }
       gl.enable(gl.DEPTH_TEST); R.pAdd.set({ uMir: 1 }); R.signs.draw(undefined, A.signs.n);
       P(R.pStk).set({ uMode: 0, uW: wrap, uGt: gt, uMir: 1, uRn: 0 }); R.cars.draw(undefined, A.cars.n);
       if (G('rain') > .02) { R.pStk.set({ uMode: 1, uRn: G('rain') }); R.rain.draw(undefined, A.rain.n); }
@@ -12147,12 +13629,17 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
 
     /* reading shade. Copy columns are 1180 wide; on phones that is everything. */
     gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
-    var veil = 1 - .55 * ss(.35, 1, spd), dc = G('dc'), de = G('de'), wide = ss(700, 1200, W);
+    var veil = 1 - .62 * wp, dc = G('dc'), de = G('de'), wide = ss(700, 1200, W);
     if (wide < 1) de = de + (Math.min(de, dc * 1.35) - de) * (1 - wide);
     R.shade.use().set({ uD: [dc * veil, de * veil, Math.min(1.1, 1120 / W), 0] }); GL.quad(gl);
+    /* after the shade: the threads are what you see while the places go by */
+    if (wp > .02 && R.pStk) {
+      gl.blendFunc(gl.ONE, gl.ONE);
+      P(R.pStk).set({ uMode: 2, uMir: 1, uRn: wp, uPh: wph, uW: wrap, uGt: gt }); R.rain.draw(undefined, A.rain.n);
+    }
     gl.depthMask(true);
 
-    R.post.end({ bloom: G('bloom') + bass * .22, thresh: .72, aberr: .003 + spd * .009 + beat * .002, vig: .42, grain: .025, t: still ? 1 : T });
+    R.post.end({ bloom: G('bloom') + bass * .22, thresh: .72, aberr: .003 + wp * .008 + beat * .002, vig: .42, grain: .025, t: still ? 1 : T });
     return true;
   }
 
@@ -12176,7 +13663,30 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     var h = cv.clientHeight; if (h && h !== H) { H = h; if (!running) render(true); }
   }
   function still() { if (dead) return; try { snapTo(); T = histT = 5.5; if (render(true)) show(); } catch (e) { bail(e); } }
-  function snapTo() { cur = toLeg(window.scrollY); vel = 0; }
+  function snapTo() { cur = scr = window.scrollY; tv = warp = 0; }
+  /* A critically damped spring with weight: speed is continuous, so a wheel
+     tick is a push and a stopped wheel is a coast, never a jerk. Solved
+     exactly, so it flies the same at 30 and at 120 fps. */
+  function fly(d) {
+    var gap = scr - cur, far = Math.abs(gap) / VH, gliding = !!ACI.gliding;
+    /* A tuned channel's scroll is already one eased gesture: stay close to it.
+       Anything else that lands far away (End, the scrollbar) arrives as a jump,
+       and becomes a flight here: speed limited by what is left to cover. */
+    var st = gliding ? .26 : .27 + .30 * ss(1.2, 5, far), om = 2 / st, e = Math.exp(-om * d);
+    var lim = gliding ? 1e9 : (2.8 + .85 * far) * st * VH;
+    var c = -Math.max(-lim, Math.min(lim, gap)), aim = cur - c, v = tv * VH, q = (v + om * c) * d;
+    var v1 = (v - om * q) * e, most = 24 * VH * d;
+    /* a jump still has to spool up; braking is the spring's own business */
+    if (!gliding && far > 1.2 && v1 * gap > 0 && Math.abs(v1) > Math.abs(v) + most) {
+      v1 = v + (gap > 0 ? most : -most); cur += (v + v1) / 2 * d;
+    } else cur = aim + (c + q) * e;
+    v = v1;
+    if (Math.abs(scr - cur) < .04 && Math.abs(v) < .5) { cur = scr; v = 0; }
+    tv = v / VH;
+    warp += (ss(3.6, 9, Math.abs(tv)) - warp) * (1 - Math.exp(-d * 6));
+    if (warp < .0005) warp = 0;
+    wph += d * 150 * (tv < 0 ? -1 : 1) * (.3 + warp);
+  }
   function frame(t) {
     if (!running || dead) { running = enrolled = false; return false; }
     if (document.hidden) { lastT = 0; return; }
@@ -12193,12 +13703,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         return false;
       }
     }
-    var tgt = toLeg(scr), prev = cur; if (cur < 0) cur = tgt;
-    /* critically soft, but speed-limited: End-key jumps become a warp run
-       through every place instead of a teleport or a strobe */
-    var step = (tgt - cur) * (1 - Math.exp(-d * 5.5)), lim = d * (3.2 + Math.abs(tgt - cur) * 1.1);
-    cur += Math.max(-lim, Math.min(lim, step));
-    vel += ((cur - (prev < 0 ? cur : prev)) / Math.max(d, .001) - vel) * (1 - Math.exp(-d * 7));
+    if (cur < 0) snapTo();
+    fly(d);
     px += (tpx - px) * (1 - Math.exp(-d * 3.5)); py += (tpy - py) * (1 - Math.exp(-d * 3.5));
     T += d; drift += d * G('spd') * (1 + ACI.audio().bass * .5);
     try { if (render(false)) show(); } catch (e) { bail(e); enrolled = false; return false; }
@@ -12253,7 +13759,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   function remeasure() { clearTimeout(mt); mt = setTimeout(function () {
     if (!R || dead) return;
     /* keep the camera where it is while the plan re-lays under it */
-    var y = cur >= 0 ? fromLeg(cur) : 0; measure(); scr = window.scrollY; if (cur >= 0) cur = toLeg(y); if (!running) sync();
+    var l = cur >= 0 && LUT ? legOf(cur) : -1; measure(); scr = window.scrollY; if (l >= 0) cur = legAt(l); if (!running) sync();
   }, 120); }
   window.addEventListener('resize', remeasure);
   try { new ResizeObserver(remeasure).observe(document.getElementById('page') || document.body); } catch (e) {}

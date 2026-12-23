@@ -1080,8 +1080,18 @@
       var j = jobs.shift();
       if (j) idle(function () { try { j(); } catch (e) {} next(); });
       else GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SPLIT_FS], [GL.QUAD_VS, BLUR_FS], [GL.QUAD_VS, PLANET], [RIB_VS, RIB_FS], [DIAL_VS, DIAL_FS], [BEAM_VS, BEAM_FS],
-        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(mount); });
+        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(function () { steady(mount); }); });
     })();
+  }
+  /* The globe stands taller than the map. Somebody already reading further down
+     (a #channel link, a restored page) must not have the page slide under them,
+     and the browser's own scroll anchoring does not catch this one. */
+  function steady(fn) {
+    var next = document.getElementById('ethos'), was = next ? next.getBoundingClientRect().top : 1e9;
+    fn();
+    if (was > innerHeight * 0.5) return;
+    var d = next.getBoundingClientRect().top - was;
+    if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: 'instant' });
   }
   function idle(fn) { if (window.requestIdleCallback) requestIdleCallback(function () { fn(); }, { timeout: 400 }); else setTimeout(fn, 60); }
   function afterCurtain(fn) {

@@ -17,7 +17,538 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
-<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+<style>
+/* THE FLIP: the cassette that carries you between Side A and Side B.
+   Lives in <head> on both pages, because the arriving page has to paint the
+   tape on its very first frame, before its own stylesheet has been parsed.
+   Everything is in em, and 1em is a tenth of the cassette, so both documents
+   draw the same tape in the same place without measuring anything. */
+.fl {
+  --cw: min(85vw, 820px, 104vh);
+  --cw: min(85vw, 820px, 104svh);
+  --cy: 50vh; --cy: 50svh; /* the small viewport: a sliding URL bar must not move the tape */
+  position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
+  font-size: calc(var(--cw) / 10); line-height: 0; cursor: progress;
+  touch-action: none; -webkit-user-select: none; user-select: none; contain: strict;
+}
+.fl *, .fl *::before { position: absolute; margin: 0; padding: 0; box-sizing: border-box; }
+.fl svg { inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.fl svg * { position: static; }
+.fl-zoom { left: 0; top: 0; width: 100vw; height: 100%; transform-origin: 50vw var(--cy); }
+.fl-c { left: 50vw; top: var(--cy); width: 0; height: 0; } /* everything hangs off the centre of the tape */
+
+/* the deck. Its hole is the cassette window, so the live page shows through */
+.fl-plate {
+  inset: 0; bottom: -20vh;
+  background:
+    radial-gradient(9em 6.4em at 50vw var(--cy), rgba(176,38,255,.42), rgba(106,0,168,.16) 58%, transparent 100%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #07001c 0%, #180636 38%, #3d0d5c 68%, #0a0120 100%);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    calc(50vw - 2.62em) calc(var(--cy) - 1.36em), calc(50vw + 2.62em) calc(var(--cy) - 1.36em),
+    calc(50vw + 2.62em) calc(var(--cy) + 1.36em), calc(50vw - 2.62em) calc(var(--cy) + 1.36em),
+    calc(50vw - 2.62em) calc(var(--cy) - 1.36em));
+}
+.fl-floor { left: 0; top: calc(var(--cy) + 4.3em); width: 100vw; height: 100vh; }
+.fl-bay {
+  left: calc(50vw - 5.22em); top: calc(var(--cy) - 3.4em); width: 10.44em; height: 6.8em; border-radius: .44em;
+  background: linear-gradient(180deg, #05000f, #14042e 70%, #1d0840);
+  box-shadow: inset 0 .16em .5em #000, inset 0 0 0 .02em rgba(0,0,0,.8),
+    0 0 0 .035em rgba(255,0,255,.55), 0 0 .5em rgba(255,0,255,.35), 0 .06em 0 .05em rgba(0,242,255,.4);
+}
+.fl-well { left: -2.7em; top: -1.44em; width: 5.4em; height: 2.88em; background: #0b0220; }
+.fl-lamp { left: -5.2em; top: -3.4em; width: 10.4em; height: 6.8em; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,0,200,.5), rgba(176,38,255,.26) 55%, transparent); }
+.fl-spin { left: -2.12em; top: 0; width: .5em; height: .5em; margin: -.25em; border-radius: 50%;
+  background: radial-gradient(circle, #0b0220 24%, #8d86b8 28%, #4a3f78 62%, #1a0d38 66%); }
+.fl-spin + .fl-spin { left: 2.12em; }
+.fl-shadow { left: -5.9em; top: -3.7em; width: 11.8em; height: 8em; opacity: 0;
+  background: radial-gradient(closest-side, rgba(3,0,12,.92) 42%, rgba(3,0,12,.6) 68%, transparent); }
+
+/* the tape */
+.fl-stage { left: -5em; top: -3.18em; width: 10em; height: 6.36em; -webkit-perspective: 26em; perspective: 26em; }
+.fl-tape { inset: 0; -webkit-transform-style: preserve-3d; transform-style: preserve-3d; }
+.fl-face { inset: 0; border-radius: .3em; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.fl-face.fl-from { transform: translateZ(.55em); }
+.fl-face.fl-to { transform: rotateX(180deg) translateZ(.55em); }
+.fl-edge { left: .22em; width: 9.56em; height: 1.1em; top: 2.63em; }
+.fl-edge.t { transform: rotateX(90deg) translateZ(3.18em); }
+.fl-edge.b { transform: rotateX(-90deg) translateZ(3.18em); }
+.fl-end { left: 4.45em; top: .2em; width: 1.1em; height: 5.96em; background: linear-gradient(90deg, #1a0838, #3d1a78 50%, #1a0838); }
+.fl-end.l { transform: rotateY(-90deg) translateZ(5em); }
+.fl-end.r { transform: rotateY(90deg) translateZ(5em); }
+
+/* the window: print and reels sit over the live picture until it is time */
+.fl-win { left: 2.36em; top: 1.8em; width: 5.28em; height: 2.76em; border-radius: .14em; overflow: hidden; }
+.fl-hub { width: .92em; height: .92em; margin: -.46em; top: 50%; left: .52em; }
+.fl-hub.r { left: 4.76em; }
+.fl-gloss { inset: 0; border-radius: .14em;
+  background: linear-gradient(112deg, rgba(255,255,255,.26) 0 13%, rgba(255,255,255,.05) 13.4% 30%, transparent 30.4% 62%, rgba(255,255,255,.07) 62.4% 69%, transparent 69.4%);
+  box-shadow: inset 0 0 0 .03em rgba(0,0,0,.75), inset 0 .08em .22em rgba(0,0,0,.75); }
+.fl-shade { inset: 0; background: #07001a; opacity: 0; }
+.fl-sheen { top: 0; bottom: 0; left: -20%; width: 46%; opacity: .5;
+  background: linear-gradient(100deg, transparent 8%, rgba(255,255,255,.04) 24%, rgba(255,255,255,.62) 48%, rgba(120,240,255,.3) 56%, transparent 84%); }
+.fl-osd { left: max(18px, 3.4vw); top: max(18px, 3.6vh); width: 170px; height: 34px; }
+.fl-osd svg { opacity: 0; filter: drop-shadow(0 0 6px rgba(255,204,0,.55)); }
+
+/* FX off / reduced motion: no tape, no camera. A short dissolve through ink. */
+.fl-ink { background: #120230; }
+</style>
+<script>
+/* ============================================================
+   THE FLIP. Side A and Side B are two documents and one tape. The leaving
+   page pulls its picture back into the window of a cassette, lifts it out of
+   the deck and turns it over; the arriving page paints the same cassette on
+   its first frame, seats it, and lets its own picture swell out of the window.
+
+   How two pages share one movement: the whole thing is a function of ONE
+   clock. The leaving page writes the time it started into sessionStorage; the
+   arriving page subtracts and joins in at that instant. The leaving page never
+   waits for the network either: if the other side is slow it simply finishes
+   the turn and rests in the deck, reels running, and that rest is exactly the
+   pose a late page joins at.
+
+   Not a cross-document View Transition: that freezes the old picture while the
+   new page loads (mid-turn, the worst moment), and one browser in three does
+   not have it. This is WAAPI on transform and opacity, so it runs on the
+   compositor and stays smooth while the new side parses and compiles shaders.
+   ============================================================ */
+(function () {
+  'use strict';
+  var KEY = 'aci_flip', TTL = 15000;
+  var COVER = 0.66;  /* page fully hidden: safe to change documents from here on */
+  var REST = 1.52;   /* seated in the deck, other side up: safe to wait here */
+  var SWELL = 0.68;  /* then the new picture opens */
+  var root = document.documentElement;
+  /* This runs before <body>, so which side we are comes from the canonical link */
+  var canon = document.querySelector('link[rel=canonical]');
+  var HERE = canon && /\/drive\/$/.test(canon.href) ? 'B' : 'A', THERE = HERE === 'A' ? 'B' : 'A';
+  var ss = { get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { sessionStorage.setItem(k, v); return sessionStorage.getItem(k) === v; } catch (e) { return false; } },
+    del: function (k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
+  function still() {
+    var p = ss.get('aci_fx');
+    if (p === '0' || p === '1') return p === '0';
+    try { return root.classList.contains('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  var able = false, basic = !!root.animate;
+  try { able = basic && CSS.supports('translate', '1px') && CSS.supports('clip-path', 'polygon(evenodd, 0 0, 1px 0, 1px 1px)'); } catch (e) {}
+
+  /* ---------- the print ---------- */
+  /* Lettering is outlines, not fonts: the page faces are inlined further down
+     the document, and a label that re-sets itself in another typeface on the
+     second frame gives the whole trick away. */
+  var TXT = {
+    aci: [103, 'M38 0l-6 0l0-9l-23 0l0 9l-6 0l0-18q0-3 1-7q2-3 4-5q2-2 6-4q3-1 7-1l14 0q0 0 1 0q1 0 1 1q1 0 1 1q0 1 0 1zm-29-15l23 0l0-14l-11 0q-1 0-2 0q-1 1-2 1q-1 0-2 1q-2 1-3 2q-1 1-2 3q-1 2-1 4zm73 15l-23 0q-1 0-2 0q-1 0-2-1q-1 0-2-1q-1-1-2-2q0-1-1-2q0-1 0-3l0-17q0-1 0-2q0-1 1-2q0-1 1-2q1-1 2-1q1-1 2-2q1 0 3 0l23 0l0 6l-23 0q-1 0-2 1q-1 1-1 2l0 17q0 1 1 2q1 1 2 1l23 0zm17 0l-6 0l0-35l6 0z'],
+    A: [125, 'M114 0l-19 0l0-26l-67 0l0 26l-19 0l0-53q0-11 4-21q4-9 11-16q7-7 17-11q9-4 21-4l43 0q1 0 3 1q2 0 3 2q2 1 2 3q1 2 1 4zm-86-45l67 0l0-41l-33 0q-1 0-4 0q-3 1-7 2q-3 1-7 3q-5 2-8 6q-3 3-6 9q-2 6-2 13z'],
+    B: [121, 'M116-23q0 3-1 7q-2 5-4 8q-3 3-7 6q-5 2-11 2l-72 0q-3 0-4-1q-2 0-3-2q-2-1-2-3q-1-2-1-4l0-85q0-2 1-4q0-2 2-3q1-2 3-2q1-1 4-1l63 0q4 0 8 1q4 1 7 4q4 3 6 7q2 5 2 11l0 4q0 5-1 11q-2 5-6 11q3 2 6 4q3 3 5 7q2 3 4 8q1 5 1 10zm-19-4q0-3-1-6q-2-3-4-6q-2-2-5-3q-3-1-7-1l-42 0l0-19l34 0q4 0 7-1q3-1 5-4q2-2 3-5q1-3 1-6l0-4q0-4-4-4l-54 0l0 67l63 0q0 0 1 0q1 0 1-1q1 0 1-1q1-1 1-2z'],
+    side: [102, 'M25-7q0 1 0 2q0 1-1 2q0 1-1 1q-1 1-2 1q0 1-1 1q-1 0-2 0l-16 0l0-4l16 0q2 0 2-1q1-1 1-2q0-1 0-1q0-1-1-1q0 0 0-1q-1 0-2 0l-9 0q-2 0-3 0q-1 0-2-1q-1-1-2-2q0-2 0-4q0-2 0-3q1-1 2-2q1-1 2-1q1-1 3-1l14 0l0 5l-14 0q-2 0-2 0q-1 1-1 2q0 1 1 2q0 1 2 1l9 0l0 0q1 0 2 0q1 0 2 1q0 0 1 1q1 0 1 1q1 1 1 2q0 1 0 2zm12 7l-4 0l0-24l4 0zm33-10q0 2-1 4q0 2-2 3q-1 2-3 2q-2 1-4 1l-11 0q-1 0-1 0q-1 0-1-1q0 0-1 0q0-1 0-1l0-20q0 0 0 0q1-1 1-1q0 0 1-1q0 0 1 0l11 0q2 0 4 1q2 1 3 2q2 1 2 3q1 2 1 4zm-4-4q0-1-1-2q0-1-1-2q-1-1-2-1q-1 0-2 0l-9 0l0 15l9 0q1 0 2-1q1 0 2-1q1-1 1-2q1-1 1-2zm32 4l-14 0l0-4l14 0zm2 10l-16 0q-1 0-2 0q-1-1-2-1q-1-1-1-2q-1-1-1-3l0-16q0 0 0 0q1-1 1-1q0 0 1-1q0 0 0 0l20 0l0 5l-17 0l0 13q0 1 0 1q0 1 1 1l16 0z'],
+    tA: [583, 'M81-19l0 2q0 1-1 3q-3 4-11 10q-7 6-11 6q-3 0-5-2q-2-2-2-5q0-3 6-14q10-16 26-37q-3 3-17 18q-32 32-37 37q-1 0-2 0q-2 0-4-1q-2-1-2-3l0 0q1-2 10-21q10-19 16-30q-9 11-19 24q-19 24-27 42q-1 1-2 1q-1 0-3 0q-5-2-5-5q0-1 8-13q7-11 17-24q10-14 20-26q15-17 19-17q1 0 1 0q1 1 1 1q0 0 0 0q1-1 3-1q2 0 4 1q2 0 2 1q0 1-5 10q-17 30-23 41q5-6 16-18q10-11 21-22q15-14 18-14q1 0 3 0q3 1 6 1q1 0 2 1q0 0 0 1q0 0 0 1q-17 22-28 39q-11 16-14 22q5-1 16-13q0 0 1 0q0-1 0-1q1-1 1 2q1 1 1 1q0 1 0 1q0 1 0 1zm41-20q4 0 4 3q0 1-1 2q0 1-2 5q-3 3-5 9q-3 6-4 10q0 1 0 1q0 3 2 3q1 0 3-1q3-2 4-3q2-2 3-4q2-1 2-2q0 0 1 0q1 0 1 2q0 1 0 3q0 1 0 2q-1 3-6 7q-5 4-9 4q-5 0-6-3q-2-2-2-5q0-3 1-6q-5 6-10 10q-5 4-9 4q-3 0-6-3q-2-2-2-7q0-4 2-9q2-5 5-8q3-4 7-7q9-7 16-7q3 0 4 1q2 1 3 2q1-2 2-2q1-1 2-1zm-7 6q-8 0-17 10q-4 3-7 8q-2 5-2 7q0 1 1 1q1 0 8-5q6-6 8-9q3-2 9-12zm16 23l0 1q0 1 1 2q1 1 2 1q6 0 11-2q5-2 5-4q0-1-2-1q-2-1-6-2q-4-1-6-1q-2-1-3-1q-1-1-2-2q-2-1-2-5q0-3 2-6q3-3 6-6q4-2 8-4q9-3 15-3q5 0 7 2q0 1 0 2l0 0q0 3-1 5q-1 1-4 2q-2 2-4 2q-1 0-2-1q0 0 0 0q0-1-1-1q0 0 0 0q0-1 0-2q1 0 1-1q-3 0-7 2q-4 1-6 3q-3 1-5 3q-1 2-1 2q0 1 2 1q11 3 14 4q3 2 4 3q2 2 2 4q0 3-3 6q-2 3-6 5q-8 4-15 4q-6 0-8-2q-2-2-2-4q0-3 1-5q1-2 3-2q2 0 2 1zm68-55l2 0q1 0 1 1q0 0 0 0q0 1-1 3q-1 1-2 4q-2 2-2 2q4 0 6 0q1 0 2 0q1 0 1 1q1 1 2 2q1 0 1 1q0 2-2 2q-1 1-3 1q-11 1-13 1q-4 7-11 20q-7 13-8 17q0 1 0 2q0 2 2 2q2 0 5-1q2-2 4-4q6-5 6-5q2 0 2 5q0 2-3 4q-5 4-8 7q-4 2-7 2q-1 0-2 0q-4-1-6-3q-2-2-2-6q1-4 3-9q2-6 5-12q6-10 11-18l-2 0q-6 1-7 1l0 0q-1 0-3-1q-1 0-1-1q0-1 1-2q0-1 0-1q1-1 3-3q2-1 4-1q1 0 2 0q1 0 2 0q2 0 2 0l5-1q4-6 6-8q1-2 2-2q0 0 1 0zm22 27q0 3-2 6q-3 2-7 2q-1 0-1 0q0-1 0-1q0-1 0-2q-2 0-4 2q-2 1-6 3q-3 3-3 4q0 1 1 1q1 0 4-1q2-1 3-1q1 0 2 0q0 0 1 2q1 1 1 1q0 1-1 2q-2 1-3 2q-2 1-3 1q-10 6-10 8q0 4 6 4q5 0 9-3q4-2 7-4q3-3 3-3q1-1 2-1q1 0 1 3q0 3 0 4q-1 1-2 2q-11 9-21 9q-5 0-8-1q-6-3-6-8q0-7 10-11q-2-1-3-2q0-2 0-5q0-2 3-6q2-3 6-5q9-5 16-5q2 0 4 1q1 1 1 2zm15 10q12-13 20-13q3 0 4 1q1 1 1 3q0 2-3 7q-2 4-5 8q-1 1-3 1q-1 0-2-1q-1-1-1-3q0-3 4-8l0 0q-2 1-9 7q-6 6-11 12q-5 5-10 12q-2 2-3 2q-1 0-3-1q-1 0-2-1q0 0 0-1q0 0 0-1q1-1 2-3q1-2 3-5q2-4 7-12q5-8 5-10q2-3 4-4q2-3 7-3q2 0 2 1q0 3-5 9zm65 12l0 1q0 0 0 0q1 1 1 1q0 0 1-1q7-10 12-17q5-8 7-12q3-3 4-5q4-6 7-10q-13 3-21 3q-8 0-11-1q-4-1-5-2q-1-1-1-3q0-1 0-2q0-3 3-4q3-2 5-2q2 0 2 1q0 0-1 1q-1 1-1 1q0 2 12 2q12 0 27-3q9-7 15-7q4 0 6 2q1 2 1 3q0 1-2 3q-2 1-4 2q-6 2-12 3q-3 4-9 12q-5 8-7 10q-2 3-6 10q-4 7-8 12q-3 5-6 10q-8 10-13 10q-3 0-4-1q-2-1-2-4q0-3 3-7q3-4 5-6q1-1 2-1q0 0 0 1zm74-23q4 0 4 3q0 1-1 2q0 1-3 5q-2 3-4 9q-3 6-4 10q0 1 0 1q0 3 2 3q1 0 3-1q2-2 4-3q2-2 3-4q2-1 2-2q0 0 1 0q1 0 1 2q0 1 0 3q0 1 0 2q-2 3-7 7q-5 4-9 4q-4 0-6-3q-2-2-2-5q0-3 1-6q-4 6-9 10q-6 4-9 4q-4 0-6-3q-3-2-3-7q0-4 2-9q3-5 6-8q3-4 7-7q9-7 16-7q3 0 4 1q2 1 2 2q2-2 3-2q0-1 2-1zm-7 6q-8 0-18 10q-3 3-6 8q-3 5-3 7q0 1 1 1q2 0 8-5q7-6 9-9q2-2 9-12zm39-21l1 0q1 0 1 1q1 2 1 2q0 0-2 2l-14 22q8-8 16-11q3-2 5-2q2 0 4 2q1 1 1 4q0 2-1 6q-1 3-3 7q-3 4-6 8q-3 4-7 7q-3 4-7 6q-5 2-8 2q-6 0-6-6q-6 9-14 21q-8 13-8 14q-1 0-1 0q0 0-1 0q-1-1-2-2q-1-1-1-3q0-2 1-4q7-11 27-43q19-31 21-32q1-1 2-1zm4 23q0-1-1-1q-2 0-11 9q-9 8-14 15q1 2 4 2q2 0 6-3q4-3 8-7q3-4 6-8q2-4 2-7zm43-7q0 3-2 6q-3 2-7 2q-1 0-1 0q0-1 0-1q0-1 0-2q-2 0-4 2q-3 1-6 3q-3 3-3 4q0 1 1 1q1 0 4-1q2-1 3-1q1 0 2 0q0 0 1 2q1 1 1 1q0 1-2 2q-1 1-3 2q-1 1-2 1q-11 6-11 8q0 4 7 4q5 0 9-3q4-2 7-4q3-3 3-3q1-1 2-1q1 0 1 3q0 3 0 4q-1 1-3 2q-10 9-20 9q-5 0-8-1q-6-3-6-8q0-7 10-11q-2-1-3-2q0-2 0-5q0-2 2-6q3-3 7-5q9-5 16-5q2 0 4 1q1 1 1 2zm73-17q0 1 0 5q-1 3-4 8q0 0 0 1q0 1 0 2q0 2-2 6q-2 3-5 8q-3 5-7 9q-4 5-9 9q-4 4-9 6q-5 2-8 2q-4 0-7-2q-2-2-2-7q0-4 2-10q2-6 6-12q4-6 9-12q5-6 10-11q6-4 11-7q5-3 8-3q4 0 5 3q2 2 2 5zm-44 43q0 5 3 5q3 0 7-4q8-6 18-19q-3 2-5 2q-1 0-2-1q-1-2-1-4q0-2 1-2q7-3 11-8q4-5 4-10q-1-2-3-2q-2 0-7 5q-5 4-10 11q-6 6-10 13q-4 7-6 13q0 0 0 1zm89-43q0 1-1 5q0 3-4 8q0 0 0 1q1 1 0 2q0 2-2 6q-2 3-5 8q-3 5-7 9q-4 5-8 9q-4 4-9 6q-5 2-9 2q-4 0-6-2q-3-2-3-7q0-4 2-10q3-6 6-12q4-6 9-12q6-6 11-11q5-4 10-7q5-3 9-3q3 0 5 3q2 2 2 5zm-45 43q1 5 3 5q3 0 8-4q7-6 17-19q-3 2-4 2q-2 0-3-1q-1-2-1-4q0-2 2-2q6-3 10-8q4-5 4-10q0-2-2-2q-3 0-8 5q-5 4-10 11q-5 6-10 13q-4 7-5 13q-1 0-1 1zm57-18q-16 26-17 30q0 0-2 1q-1 0-2 0q0 0 0 0q-2-2-2-3q-1-1-1-1q-1 0-1 0q0-2 11-19q10-18 16-26q-1 1-3 2q-1 1-2 1q0 0 0 0q0-1-1-1q0-1 0-1q0-1 0-1q0-1 0-2q0 0 4-4q3-3 7-6q4-3 6-3q1 0 3 2q1 2 1 3q0 1-7 11q-7 11-10 17z'],
+    tB: [459, 'M53-78l4-1q2 0 3 1q1 1 1 1q0 1 0 2q-1 1-5 21q-4 21-6 30q9-12 22-31q12-18 14-24q1-2 2-3q1-1 2-1q1-1 2-1q2 0 4 1q3 1 3 3q0 3-10 18q-9 16-22 33q-12 17-20 27q-2 2-4 2q-2 0-4-1q-3 0-3-2q0-6 11-58q-9 12-22 32q-13 22-15 27q-1 3-2 4q-1 0-2 0l-5 1q-1 0-2-1q-1-1-1-1q0-3 6-14q6-10 14-23q8-13 17-25q9-12 14-16q1-1 2-1zm58 18q0 3-2 6q-3 3-6 3q-4 0-4-3q0-3 3-6q3-3 6-3q2 0 3 1q0 0 0 2zm-8 48q0 1-1 2q-2 6-8 9q-6 3-10 3q-5 0-8-3q-3-3-3-6q0-3 3-8q3-6 6-11q3-5 3-5q0-1-1-2q-1-1-1-2q0 0 2-3q2-2 6-4q3-3 5-3q1 0 3 2q1 1 1 3q0 1-13 23q0 1-1 2q-1 1-1 2q0 0-1 1q-1 2-1 4q0 2 2 2q3 0 6-2q2-2 4-4q5-5 6-5q2 0 2 5zm37-30q2-2 5-2q1 0 2 0q1 0 2 0q0 0 0 1q1 1 1 1q0 0 0 1q0 0 0 0q-1 1-1 1q0 0-1 0q-12 18-24 40q13-12 23-17q1 0 1 0q1 0 1 1q1 1 1 3q0 2-1 3q0 0-2 2q-2 1-6 4q-4 2-8 5q-10 7-16 14q-8 10-12 16q-1 3-4 3q-6 0-6-6q0-6 6-12q4-5 8-8q3-3 4-3q4-6 11-18q-6 7-12 10q-5 4-8 4q-9 0-9-7q0-6 3-12q3-6 8-10q4-5 10-8q5-4 10-6q5-2 9-2q3 0 5 2zm-4 4q-6 2-12 5q-5 3-9 7q-3 3-6 7q-5 7-5 11q0 1 1 1q0 0 2-1q1-1 4-4q3-2 7-5q8-8 18-21zm58 22q0 2 0 4q0 1-1 2q0 1-2 3q-2 2-4 4q-6 5-12 5q-9 0-9-8q0-7 12-28q0 0 0-1q-4 3-16 16q-12 14-16 19q0 0-1 1q-2 1-2 1q-1 0-2-1q-1 0-1 0q-1 0-1-1q0 0 2-5q2-4 5-11q9-19 26-49q6-10 10-15q2-3 8-3q1 0 1 1q0 1 0 2q0 0 0 1l-6 9q-17 27-26 45q8-10 16-16q5-3 8-3q2 0 4 0q2 1 2 4q0 1-3 8q-11 21-11 24q0 2 2 2q3 0 9-5q4-5 5-6q1 0 1 0q1 0 2 1zm33-54l2 0q1 0 1 1q1 0 1 1q0 0-2 2q-1 2-2 4q-2 3-2 3q4 0 6 0q2 0 3 0q0 0 1 1q1 1 2 2q0 0 0 2q0 1-1 2q-2 0-3 0q-13 2-14 2q-5 7-12 21q-8 14-9 18q0 2 0 3q0 2 2 2q2 0 5-2q3-2 5-4q6-5 7-5q1 0 1 5q0 2-2 5q-6 4-10 7q-3 2-7 2q-1 0-2 0q-4-1-6-3q-2-3-2-7q0-4 2-10q3-5 6-12q6-10 12-20l-2 1q-6 0-7 0l-1 0q-2 0-3 0q-1-1-1-2q0-1 0-2q1-1 1-1q1-1 3-3q3-1 4-1q1 0 2 0q1-1 3-1q1 0 2 0l5 0q5-7 6-9q2-2 2-2q1 0 1 0zm33 16l-1 0l-1 0q-1 0-3-1q-1-1-1-4q0-3 3-6q3-4 8-7q5-3 13-5q8-1 17-1q17 0 27 6q10 7 10 18q0 7-3 14q-3 7-8 13q-6 6-13 11q-6 5-14 8q-16 8-31 8q-8 0-10-1q0-1-1-1q-1-1-1-1q-1-1-1-3q0-2 0-4q2-6 15-26q13-19 22-31q0-1 6-1q2 0 3 0q1 0 1 1q0 1-3 5q-3 4-18 28q-15 24-15 24q0 1 4 1q5 0 12-2q7-2 14-6q6-3 12-7q5-5 9-9q9-10 9-18q0-8-7-14q-7-5-20-5q-8 0-15 3q-8 3-11 5q-2 2-2 3q0 0 0 0l3 0q0 0 0 0q0 0-1 1q-1 0-1 1q-1 1-3 2q-2 1-4 1zm83 24q12-14 21-14q3 0 4 1q2 1 2 3q0 2-3 7q-3 5-6 9q-1 2-3 2q-2 0-3-2q-1-1-1-3q0-3 4-8l0 0q-2 0-9 7q-7 7-12 12q-5 6-11 14q-1 2-3 2q-1 0-3-1q-2 0-2-1q0 0 0-1q0-1 0-2q0-1 2-2q1-2 3-6q3-5 8-13q5-8 6-10q2-4 3-5q2-4 8-4q2 0 2 2q0 3-5 10zm56-30q0 3-3 6q-2 3-6 3q-3 0-3-3q0-3 3-6q3-3 6-3q2 0 2 1q1 0 1 2zm-9 48q0 1 0 2q-3 6-8 9q-6 3-11 3q-4 0-7-3q-3-3-3-6q0-3 3-8q3-6 6-11q3-5 3-5q0-1-1-2q-1-1-1-2q0 0 2-3q2-2 5-4q4-3 5-3q2 0 4 2q1 1 1 3q0 1-13 23q0 1-1 2q-1 1-1 2q-1 0-1 1q-1 2-1 4q0 2 2 2q3 0 6-2q2-2 4-4q5-5 6-5q1 0 1 5zm42-30q0 4-4 11q-4 7-11 15q-7 7-14 12q-7 6-11 6q-3 0-5-2q-1-1-1-5q0-4 3-11q3-8 7-13q-3 2-4 2q-1 0-2-2q0-1 0-2q0-1 0-1q11-12 15-12q2 0 3 1q1 1 1 3q0 1-3 9q-4 7-8 14q-3 8-3 10q0 0 0 0q1 0 8-6q6-5 10-10q4-5 6-10q3-5 3-6q0-2 0-3q-1-1-1-2q0-1 2-3q1-1 4-1q5 0 5 6zm33 1q0 4-3 6q-3 3-7 3q-1 0-1 0q-1-1-1-2q0-1 0-2q-1 1-4 2q-2 2-6 4q-3 3-3 4q0 1 1 1q1 0 4-1q3-1 4-1q1 0 1 0q1 0 2 2q0 1 0 2q0 1-1 2q-1 1-3 2q-2 0-3 1q-11 6-11 8q0 5 7 5q5 0 9-3q4-3 8-5q3-3 4-4q1 0 1 0q1 0 1 3q0 3 0 4q0 1-2 3q-12 9-22 9q-6 0-9-1q-6-3-6-9q0-7 10-11q-2-1-3-3q0-1 0-4q0-4 3-7q3-4 7-6q10-5 17-5q2 0 4 1q2 1 2 2z']
+  };
+  /* the small print is a 5x7 character generator, one base-32 digit per row */
+  var PIX = { A: 'ehhvhhh', C: 'ehggghe', D: 'uhhhhhu', E: 'vgguggv', F: 'vgguggg', G: 'ehgnhhf', H: 'hhhvhhh', I: 'e44444e', J: '72222ic',
+    L: 'ggggggv', M: 'hrllhhh', N: 'hpljhhh', O: 'ehhhhhe', P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', T: 'v444444', W: 'hhhllrh', Y: 'hha4444', '-': '000e000', 0: 'ehjlphe', 1: '4c4444e', 2: 'eh1248v' };
+  function pix(s) {
+    var d = '';
+    for (var i = 0; i < s.length; i++) {
+      var g = (PIX[s[i]] || '').replace(' ', '');
+      for (var y = 0; y < g.length; y++) for (var x = 0, b = parseInt(g[y], 32), n; x < 5; x += n + 1) {
+        for (n = 0; x + n < 5 && b >> 4 - x - n & 1; n++);
+        if (n) d += 'M' + (i * 6 + x) + ' ' + y + 'h' + n + 'v1.06h-' + n + 'z';
+      }
+    }
+    return d;
+  }
+  function P(d, x, y, k, fill, more) { return '<path transform="translate(' + x + ' ' + y + ')scale(' + k + ')" fill="' + fill + '" ' + (more || '') + ' d="' + d + '"/>'; }
+  function word(s, cx, y, k, fill) { return P(pix(s), cx - (s.length * 6 - 1) * k / 2, y, k, fill); }
+  function mark(name, cx, y, k, fill, more) { return P(TXT[name][1], cx - TXT[name][0] * k / 2, y, k, fill, more); }
+  function grad(id, stops, flat) {
+    return '<linearGradient id="' + id + '" x1="0" y1="0" ' + (flat ? 'x2="1" y2="0"' : 'x2="0" y2="1"') + '>' + stops.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"/>'; }).join('') + '</linearGradient>';
+  }
+  function svg(w, h, s) { return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' + s + '</svg>'; }
+
+  var LOOK = { /* A is the daylight pressing, B the night one */
+    A: { bar: [[0, '#ff00c8'], [.5, '#a020ff'], [1, '#00c8f0']], paper: '#f7f1ff', ink: '#25084a', big: '#d4009f', rule: 'rgba(60,20,120,.3)', tag: '#e00048', l1: 'DO NOT', l2: 'ERASE' },
+    B: { bar: [[0, '#ffd91f'], [.5, '#ff6a00'], [1, '#ff2d78']], paper: '#1a0740', ink: '#ffe9f8', big: '#ffcc00', rule: 'rgba(0,242,255,.35)', tag: '#00f2ff', l1: 'THE LONG', l2: 'WAY WEST' }
+  };
+  var HOLE = 'M250 180H750a14 14 0 0 1 14 14V442a14 14 0 0 1-14 14H250a14 14 0 0 1-14-14V194a14 14 0 0 1 14-14z';
+  function shell(k) {
+    var L = LOOK[k], i = 'fl' + k, s = '<defs>' + grad(i + 's', [[0, '#5a2aa6'], [.05, '#3b1670'], [.7, '#260b50'], [1, '#17062f']]) + grad(i + 'b', L.bar, 1) + grad(i + 'n', [[0, '#ff00ff'], [1, '#00f2ff']], 1) + '</defs>';
+    s += '<path fill-rule="evenodd" fill="url(#' + i + 's)" d="M30 0H970a30 30 0 0 1 30 30V606a30 30 0 0 1-30 30H30a30 30 0 0 1-30-30V30a30 30 0 0 1 30-30z' + HOLE + '"/>';
+    s += '<rect x="3" y="3" width="994" height="630" rx="28" fill="none" stroke="url(#' + i + 'n)" stroke-width="5" opacity=".8"/>';
+    /* paper */
+    s += '<path fill-rule="evenodd" fill="' + L.paper + '" d="M72 38H928a16 16 0 0 1 16 16V482a16 16 0 0 1-16 16H72a16 16 0 0 1-16-16V54a16 16 0 0 1 16-16z' + HOLE + '"/>';
+    s += '<path fill="url(#' + i + 'b)" d="M72 38H928a16 16 0 0 1 16 16V160H56V54a16 16 0 0 1 16-16zM56 468H944v8H56zM56 482H944a16 16 0 0 1-16 16H72a16 16 0 0 1-16-16z"/>';
+    s += '<path fill="none" stroke="' + L.rule + '" stroke-width="2" d="M78 292H216M784 262H922M784 420H922"/>';
+    s += mark('t' + k, 506, 137, 1, 'rgba(30,0,60,.55)') + mark('t' + k, 500, 131, 1, '#fff');
+    s += mark('side', 147, 262, 1.12, L.ink) + mark(k, 147, 430, 1.02, L.big);
+    s += mark('aci', 853, 238, 1.2, L.ink) + '<rect x="786" y="290" width="134" height="100" fill="none" stroke="' + L.tag + '" stroke-width="5"/>' + word(L.l1, 853, 312, 2.5, L.tag) + word(L.l2, 853, 350, 2.5, L.tag);
+    s += '<path fill="none" stroke="#07001a" stroke-width="12" d="' + HOLE + '"/><path fill="none" stroke="url(#' + i + 'n)" stroke-width="3" d="' + HOLE + '"/>';
+    /* the thick end where the heads go in, and what holds it all together */
+    s += '<path fill="#2c0f5c" stroke="#6a3cc0" stroke-width="3" d="M186 634L218 524H782L814 634z"/><path stroke="#8f62e6" stroke-width="3" opacity=".7" d="M220 526H780"/>';
+    s += [[300, 588, 17], [700, 588, 17], [400, 600, 11], [600, 600, 11]].map(function (c) { return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '" fill="#070014" stroke="#6a3cc0" stroke-width="2.5"/>'; }).join('');
+    s += [[26, 22], [974, 22], [26, 612], [974, 612], [500, 562]].map(function (c) { return '<g transform="translate(' + c + ')rotate(' + (c[0] + c[1]) % 90 + ')"><circle r="12" fill="#8a7bb8"/><path stroke="#160630" stroke-width="3.4" d="M-8 0H8M0-8V8"/></g>'; }).join('');
+    s += word('HI-FI STEREO', 116, 572, 1.7, 'rgba(215,200,255,.8)') + word('T-120', 884, 566, 2.7, 'rgba(215,200,255,.8)');
+    return svg(1000, 636, s);
+  }
+  /* What the window settles on: the side's own sky, so the live picture has
+     somewhere to go and the next one has somewhere to come from. */
+  function print(k) {
+    var i = 'fp' + k, A = k === 'A', s = '<defs>' + grad(i, A ? [[0, '#2a0a66'], [.45, '#a3129f'], [.66, '#ff4fa0'], [.67, '#3a0f5e'], [1, '#120230']] : [[0, '#0a0428'], [.4, '#3a0f5e'], [.66, '#c2257a'], [.67, '#1c0738'], [1, '#07001a']])
+      + grad(i + 'u', [[0, '#fff0a0'], [.45, '#ffb020'], [1, '#ff2d78']]) + '</defs>';
+    s += '<rect width="528" height="276" fill="url(#' + i + ')"/><circle cx="264" cy="' + (A ? 150 : 172) + '" r="' + (A ? 74 : 62) + '" fill="url(#' + i + 'u)"/>';
+    for (var y = 0; y < 5; y++) s += '<rect x="180" y="' + (138 + y * 11) + '" width="168" height="' + (2 + y) + '" fill="' + (A ? '#c81f9d' : '#8d1c78') + '"/>';
+    s += '<rect y="185" width="528" height="91" fill="' + (A ? '#2a0850' : '#12042a') + '"/>';
+    var g = 'M0 185H528M0 195H528M0 211H528M0 236H528'; for (var x = -9; x <= 9; x++) g += 'M' + (264 + x * 22) + ' 185L' + (264 + x * 92) + ' 276';
+    s += '<path fill="none" stroke="' + (A ? '#ff3df0' : '#6a3cc0') + '" stroke-width="1.6" opacity=".75" d="' + g + '"/>';
+    if (A) s += '<g fill="none" stroke="#0a0118" stroke-width="7" stroke-linecap="round">' + ['150 276', '392 276'].map(function (o, j) { return '<path transform="translate(' + o + ')scale(' + (j ? -.86 : 1) + ' ' + (j ? .86 : 1) + ')" d="M0 0Q4-80 18-136M18-136q-34-26-58 4M18-136q-20-36-52-26M18-136q8-38 40-32M18-136q36-20 56 8M18-136q26 2 34 34"/>'; }).join('') + '</g>';
+    else s += '<path fill="#07001a" d="M110 185v-34h14v-18h16v52h8v-30h18v-14h10v44zM352 185v-40h16v-20h12v28h12v-12h18v44z"/><path fill="#05000f" d="M234 185L294 185L430 276H98z"/><path stroke="#ffcc00" stroke-width="5" stroke-dasharray="6 8 12 12 24 40" d="M264 188V276"/>';
+    return svg(528, 276, s);
+  }
+  var PACKS = svg(528, 276, '<g stroke="#0d0322" stroke-width="2"><circle cx="52" cy="138" r="132" fill="#2a1038" opacity=".93"/><circle cx="476" cy="138" r="86" fill="#2a1038" opacity=".93"/></g><g fill="none" stroke="#6b3a7e" opacity=".5"><circle cx="52" cy="138" r="118"/><circle cx="52" cy="138" r="101"/><circle cx="52" cy="138" r="82"/><circle cx="476" cy="138" r="74"/><circle cx="476" cy="138" r="62"/></g>');
+  var HUB = svg(92, 92, '<circle cx="46" cy="46" r="44" fill="#efeaff"/><circle cx="46" cy="46" r="27" fill="#0b0220"/><g fill="#efeaff">' + [0, 60, 120, 180, 240, 300].map(function (a) { return '<rect x="42" y="16" width="8" height="14" transform="rotate(' + a + ' 46 46)"/>'; }).join('') + '</g><path stroke="#a99cd6" stroke-width="3" d="M46 4V14M46 78V88"/>');
+  function face(k, cls) {
+    return '<div class="fl-face ' + cls + '"><div class="fl-win"><div class="fl-print" style="inset:0">' + print(k) + '</div><div class="fl-reels" style="inset:0">' + PACKS + '<div class="fl-hub">' + HUB + '</div><div class="fl-hub r">' + HUB + '</div></div><div class="fl-gloss"></div></div>' + shell(k) + '<div class="fl-shade"></div><div class="fl-sheen"></div></div>';
+  }
+  /* the spine, which is all you see for a moment at the top of the turn */
+  var SPINE = svg(956, 110, '<defs>' + grad('fls', [[0, '#ff00c8'], [.34, '#a020ff'], [.66, '#ff6a00'], [1, '#ffd91f']], 1) + grad('flv', [[0, '#12042a'], [.16, '#4b2390'], [.5, '#5a2aa6'], [.84, '#4b2390'], [1, '#12042a']]) + '</defs><rect width="956" height="110" rx="6" fill="url(#flv)"/><rect x="60" y="24" width="836" height="62" rx="5" fill="#f7f1ff"/><rect x="60" y="24" width="836" height="13" fill="url(#fls)"/><rect x="60" y="76" width="836" height="10" fill="url(#fls)"/>' + word('ACI MASTER TAPE 001 - ONE TAPE - TWO SIDES', 478, 45, 3.2, '#25084a'));
+  /* where the deck stands: a horizon and a grid, same light as the site */
+  var FLOOR = (function () {
+    var d = '', i; for (i = -14; i <= 14; i++) d += 'M' + (500 + i * 26) + ' 0L' + (500 + i * 190) + ' 300';
+    for (i = 0; i < 9; i++) d += 'M-900 ' + (300 * Math.pow(i / 9, 2.2)).toFixed(1) + 'H1900';
+    return '<svg viewBox="0 0 1000 300" preserveAspectRatio="xMidYMin slice"><defs><linearGradient id="flf" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff00ff" stop-opacity=".1"/><stop offset="1" stop-color="#ff00ff" stop-opacity=".75"/></linearGradient></defs><rect x="-900" width="2800" height="300" fill="#0d0226"/><path d="' + d + '" fill="none" stroke="url(#flf)" stroke-width="1.6"/><path d="M-900 0H1900" stroke="#00f2ff" stroke-width="1.6" opacity=".7"/></svg>';
+  })();
+  function osd(s) { return svg(170, 34, word(s, 2 + (s.length * 6 - 1) * 1.9, 3, 3.8, '#ffcc00')); }
+
+  /* ---------- the movement, as curves of the shared clock ---------- */
+  var cl = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; }, sg = function (t, a, b) { return cl((t - a) / (b - a)); };
+  var ss5 = function (x) { return x * x * x * (x * (x * 6 - 15) + 10); };
+  var go = function (x) { return 1 - Math.pow(1 - Math.pow(x, 1.6), 3); }; /* leans in, lands soft */
+  var pull = function (t) { return go(sg(t, 0, COVER)); };
+  var lift = function (t) { return ss5(sg(t, 0.50, 0.98)) * (1 - ss5(sg(t, 1.10, 1.46))); };
+  /* a small lean the wrong way first, like a wrist */
+  var turn = function (t) { return 180 * ss5(sg(t, 0.68, 1.34)) - 9 * Math.sin(Math.PI * ss5(sg(t, 0.52, 0.92))); };
+  /* the clunk: everything gives by one percent and comes back */
+  var clunk = function (t) { return t < 1.42 ? 0 : Math.sin(Math.PI * sg(t, 1.42, REST)) * (1 - sg(t, 1.42, REST)); };
+  var swell = function (t) { return go(sg(t, REST + 0.05, REST + SWELL)); };
+
+  var fl = null, anims = [], busy = false, geo = null;
+  function A(el, fn, a, b, n) { /* sample a curve into keyframes and give them to the compositor */
+    var k = [], N = n || Math.ceil((b - a) * 45);
+    for (var i = 0; i <= N; i++) k.push(fn(a + (b - a) * i / N));
+    var an = el.animate(k, { duration: (b - a) * 1000, fill: 'both', easing: 'linear' });
+    an.pause(); an.base = a; anims.push(an); return an;
+  }
+  function at(t) { anims.forEach(function (a) { a.currentTime = a.loop ? t * 1000 : (t - a.base) * 1000; }); }
+  function run(t) { at(t); anims.forEach(function (a) { a.play(); }); }
+
+  function mount(from, to, ink) {
+    strike();
+    fl = document.createElement('div'); fl.className = 'fl' + (ink ? ' fl-ink' : ''); fl.setAttribute('aria-hidden', 'true');
+    if (!ink) fl.innerHTML = '<div class="fl-zoom"><div class="fl-c"><div class="fl-well"></div></div><div class="fl-plate"><div class="fl-floor">' + FLOOR + '</div><div class="fl-bay"></div></div><div class="fl-c"><div class="fl-lamp"></div><div class="fl-shadow"></div><div class="fl-stage"><div class="fl-tape">'
+      + '<div class="fl-end l"></div><div class="fl-end r"></div><div class="fl-edge t">' + SPINE + '</div><div class="fl-edge b">' + SPINE + '</div>' + face(from, 'fl-from') + face(to, 'fl-to') + '</div></div></div></div><div class="fl-osd">' + osd('EJECT') + osd('FLIP') + osd('PLAY') + '</div>';
+    /* the page under the tape stays put while it plays */
+    ['wheel', 'touchmove'].forEach(function (e) { fl.addEventListener(e, function (v) { v.preventDefault(); }, { passive: false }); });
+    root.appendChild(fl);
+    return fl;
+  }
+  var q = function (s) { return fl.querySelector(s); }, qa = function (s) { return [].slice.call(fl.querySelectorAll(s)); };
+
+  /* How far out the deck starts so that its window clears the whole screen,
+     and how small the page is when it exactly fills that window. */
+  function measure() {
+    var em = parseFloat(getComputedStyle(fl).fontSize), W = fl.clientWidth, H = fl.clientHeight, c = q('.fl-c').offsetLeft, d = q('.fl-c').offsetTop;
+    var hw = 2.64 * em, hh = 1.38 * em;
+    geo = { x: c, y: d, S: 1.05 * Math.max(Math.max(c, W - c) / hw, Math.max(d, H - d) / hh), e: Math.max(hw / Math.min(c, W - c), hh / Math.min(d, H - d)) };
+  }
+  /* The live page cannot be scaled as one piece: a transform on <body> would
+     re-anchor every fixed layer to the top of the document. Each top layer
+     gets its own scale about the same point instead. translate and scale are
+     used because they compose with whatever transform the layer already has. */
+  function layers() {
+    var out = [];
+    (function walk(p) {
+      [].forEach.call(p.children, function (el) {
+        if (/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(el.tagName)) return;
+        /* Side B's scenes are fixed, inside static parents: go down to them */
+        if (el.querySelector('.scene')) { walk(el); return; }
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || (cs.opacity === '0' && !el.children.length) || !el.offsetWidth) return;
+        out.push([el, cs]);
+      });
+    })(document.body);
+    return out.map(function (o) {
+      var el = o[0], cs = o[1], w = el.offsetWidth, h = el.offsetHeight, r = el.getBoundingClientRect(), O = cs.transformOrigin.split(' ').map(parseFloat);
+      var tr = cs.translate === 'none' ? [] : cs.translate.split(' '), sc = cs.scale === 'none' ? [1] : cs.scale.split(' ').map(parseFloat);
+      var tx = parseFloat(tr[0]) || 0, ty = parseFloat(tr[1]) || 0, sx = sc[0], sy = sc.length > 1 ? sc[1] : sc[0];
+      if (/%/.test(tr[0] || '')) tx *= w / 100; if (/%/.test(tr[1] || '')) ty *= h / 100;
+      /* undo the layer's own transform to find where its box really sits */
+      var m = new DOMMatrix(cs.transform === 'none' ? '' : cs.transform), X = 1e9, Y = 1e9;
+      [[0, 0], [w, 0], [0, h], [w, h]].forEach(function (p) {
+        var a = p[0] - O[0], b = p[1] - O[1];
+        X = Math.min(X, O[0] + tx + sx * (m.a * a + m.c * b + m.e)); Y = Math.min(Y, O[1] + ty + sy * (m.b * a + m.d * b + m.f));
+      });
+      var dx = geo.x - (r.left - X) - O[0], dy = geo.y - (r.top - Y) - O[1];
+      return { el: el, f: function (s) { return { translate: (dx * (1 - s) + tx * s).toFixed(2) + 'px ' + (dy * (1 - s) + ty * s).toFixed(2) + 'px', scale: (sx * s).toFixed(5) + ' ' + (sy * s).toFixed(5) }; } };
+    });
+  }
+  /* Zoom is even to the eye when its logarithm is */
+  function camera(out, a, b) {
+    measure();
+    var S = Math.log(geo.S), e = geo.e * 1.07;
+    var zoom = function (t) { return Math.exp(S * (out ? 1 - pull(t) : swell(t))); };
+    /* The picture is hooked by the window frame as it comes in from the edges
+       and carried with it, never smaller than the glass. A soft minimum, so it
+       is picked up rather than jerked; divided by its own value at full size
+       so that the untouched page is exactly the untouched page. */
+    var hook = function (z) { return Math.pow(1 + Math.pow(e * z, -14), -1 / 14); }, full = hook(geo.S);
+    layers().forEach(function (l) { A(l.el, function (t) { return l.f(hook(zoom(t)) / full); }, a, b); });
+    A(q('.fl-zoom'), function (t) { return { transform: 'scale(' + zoom(t).toFixed(5) + ')' }; }, a, b);
+  }
+  function stage(from, to) { /* everything between the two pictures; same on both pages */
+    /* B to A turns it back the way it came */
+    var dir = to === 'B' ? 1 : -1;
+    A(q('.fl-tape'), function (t) {
+      var u = turn(t), l = lift(t), k = Math.sin(Math.PI * cl(u / 180));
+      return { transform: 'translate3d(0,' + (-0.55 * l + 0.05 * clunk(t)).toFixed(4) + 'em,' + (-0.55 + 3.9 * l - 0.5 * clunk(t)).toFixed(4) + 'em) rotateZ(' + (dir * -3.2 * k).toFixed(3) + 'deg) rotateY(' + (dir * 11 * k).toFixed(3) + 'deg) rotateX(' + (dir * u).toFixed(3) + 'deg)' };
+    }, 0, REST, 90);
+    qa('.fl-face').forEach(function (f, i) {
+      /* light sits above the deck, so a face darkens as it turns from us */
+      A(f.querySelector('.fl-shade'), function (t) { var c = Math.cos((turn(t) + (i ? 180 : 0)) * Math.PI / 180); return { opacity: (0.72 * (1 - Math.max(0, c))).toFixed(4) }; }, 0, REST);
+      A(f.querySelector('.fl-sheen'), function (t) {
+        var u = i ? sg(t, 1.06, REST) : sg(t, 0.44, 0.98);
+        return { transform: 'translateX(' + (-120 + 420 * u).toFixed(2) + '%)', opacity: (0.62 * Math.sin(Math.PI * u)).toFixed(4) };
+      }, 0, REST);
+    });
+    /* The sides of the box exist only while it is out of the deck. Zoomed in and
+       seen dead on they show nothing, but Chrome still sorts them against the
+       faces and drops half of a face that runs off a narrow screen. */
+    qa('.fl-edge, .fl-end').forEach(function (s) { A(s, function (t) { return { visibility: t > 0.52 && t < 1.45 ? 'visible' : 'hidden' }; }, 0, REST, 80); });
+    A(q('.fl-lamp'), function (t) { return { opacity: (0.95 * lift(t) + 0.8 * clunk(t)).toFixed(4) }; }, 0, REST);
+    A(q('.fl-shadow'), function (t) { var l = lift(t); return { opacity: (0.75 * Math.min(1, l * 5) * (1 - 0.35 * l)).toFixed(4), transform: 'translateY(' + (1.1 * l).toFixed(3) + 'em) scale(' + (0.88 + 0.16 * l).toFixed(4) + ')' }; }, 0, REST);
+    qa('.fl-osd svg').forEach(function (s, i) {
+      var w = [[0.30, 0.72], [0.80, 1.34], [1.42, 9]][i];
+      A(s, function (t) { return { opacity: cl(Math.min((t - w[0]) / 0.05, (w[1] - t) / 0.05)).toFixed(3) }; }, 0, REST, 80);
+    });
+    qa('.fl-hub').forEach(function (h) {
+      var an = h.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (dir * -360) + 'deg)' }], { duration: 2600, iterations: Infinity });
+      an.pause(); an.loop = 1; anims.push(an);
+    });
+  }
+  function glassOut(face) { /* leaving: the reels come up over the picture, then the picture prints */
+    var on = function (a, b) { return function (t) { return { opacity: ss5(sg(t, a, b)).toFixed(4) }; }; };
+    A(q(face + ' .fl-gloss'), on(0, 0.2), 0, REST); A(q(face + ' .fl-reels'), on(0.22, 0.48), 0, REST); A(q(face + ' .fl-print'), on(0.38, 0.62), 0, REST); A(q('.fl-well'), on(0.5, 0.63), 0, REST);
+  }
+
+  function strike() {
+    anims.forEach(function (a) { try { a.cancel(); } catch (e) {} }); anims = [];
+    if (fl && fl.parentNode) fl.parentNode.removeChild(fl);
+    fl = null; busy = false;
+    if (window.ACI && ACI.claim) ACI.claim('flip', false);
+  }
+  function tell(phase, to, snd) { /* true = nobody else is looking after the music */
+    try { return window.dispatchEvent(new CustomEvent('aci:flip', { cancelable: true, detail: { phase: phase, to: to, snd: !!snd } })); } catch (e) { return true; }
+  }
+
+  /* ---------- sound: only if the tape was already making some ---------- */
+  var deck = null;
+  function playing() {
+    var b = document.getElementById('audioBtn');
+    return !!(b && b.getAttribute('aria-pressed') === 'true');
+  }
+  /* Its own small context: both pages score the same events on the same clock,
+     and the page's own graph is free to shut down underneath. */
+  function score(t0, stop) {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    var c; try { c = deck = new AC(); } catch (e) { return; }
+    function lay() {
+      if (c !== deck || c.state !== 'running') return;
+      var z = c.currentTime + 0.01 - t0(), out = c.createGain(); out.gain.value = 0.16; out.connect(c.destination);
+      var len = c.sampleRate, buf = c.createBuffer(1, len, len), d = buf.getChannelData(0); for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var env = function (t, a, dur, v) { var g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a);
+        /* hits ring off, movements swell and leave */
+        if (a > 0.02) g.gain.linearRampToValueAtTime(0, t + dur); else g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(out); return g; };
+      function hiss(t, dur, v, type, f0, f1, Q, a) {
+        if (z + t < c.currentTime) return; t += z;
+        var s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = buf; s.loop = true; f.type = type; f.Q.value = Q || 0.8;
+        f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f); f.connect(env(t, a || 0.002, dur, v)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+      }
+      function tone(t, dur, v, type, f0, f1, lp, a) {
+        if (z + t < c.currentTime) return; t += z;
+        var o = c.createOscillator(), f = c.createBiquadFilter(); o.type = type; f.type = 'lowpass'; f.frequency.value = lp || 4000;
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(f); f.connect(env(t, a || 0.002, dur, v)); o.start(t); o.stop(t + dur + 0.02);
+      }
+      hiss(0, 0.03, 0.22, 'bandpass', 2400, 1500, 1.5); tone(0, 0.09, 0.22, 'sine', 170, 80);                     /* the key goes down */
+      if (stop) [220, 277.2, 329.6].forEach(function (f) { tone(0.03, 0.58, 0.07, 'sawtooth', f, f * 0.09, 900, 0.03); }); /* the capstan lets go */
+      hiss(0.50, 0.04, 0.26, 'highpass', 1800, 3000); tone(0.50, 0.12, 0.22, 'sine', 210, 95);                    /* latch */
+      [523, 1310, 2140].forEach(function (f, i) { tone(0.51, 0.34 - i * 0.08, 0.035 / (i + 1), 'triangle', f * 0.86, f, 6000); }); /* spring */
+      hiss(0.70, 0.60, 0.17, 'bandpass', 420, 1600, 0.9, 0.3);                                                      /* it goes round */
+      [0.93, 1.03, 1.16].forEach(function (t, i) { hiss(t, 0.025, 0.16 - i * 0.03, 'bandpass', 3400 - i * 500, 2600, 5); }); /* loose reels */
+      hiss(1.34, 0.09, 0.08, 'bandpass', 900, 2200, 1.4, 0.05);                                                       /* into the bay */
+      tone(1.42, 0.17, 0.5, 'sine', 105, 44); hiss(1.42, 0.05, 0.3, 'lowpass', 1100, 500); hiss(1.47, 0.02, 0.16, 'bandpass', 3000, 2200, 2); /* clunk */
+      tone(1.54, 0.6, 0.09, 'sawtooth', 34, 88, 320, 0.2); hiss(1.54, 0.7, 0.05, 'lowpass', 1500, 5200, 0.7, 0.3); /* motor, tape hiss */
+    }
+    if (c.state === 'running') lay(); else { var p = c.resume(); if (p && p.then) p.then(lay, function () {}); }
+    setTimeout(function () { if (c === deck) hush(); }, 3200);
+  }
+  function hush() { var c = deck; deck = null; if (c) { try { c.close(); } catch (e) {} } }
+  /* No tape-stop wired in the house script? Its own FM switch fades the record
+     in a tenth of a second; put the listener's stored choice back afterwards,
+     because turning the tape over is not turning the radio off. */
+  var cut = false;
+  function radio(on) {
+    var k = HERE === 'A' ? 'aci_audio' : 'acib_audio', was = ss.get(k), b = document.getElementById('audioBtn');
+    try { if (HERE === 'A' && window.ACI && ACI.radio) ACI.radio.set(on); else if (b && playing() !== on) b.click(); } catch (e) {}
+    if (was !== null) ss.set(k, was);
+  }
+
+  /* ---------- leaving ---------- */
+  var navT = 0, giveUp = 0;
+  function leave(href) {
+    if (busy) return;
+    var ink = !able || still(), to = THERE, snd = playing(), t0 = performance.now(), first;
+    /* storage off: nothing could tell the other side to pick the tape up */
+    if (!basic || !ss.set(KEY, '-')) { location.href = href; return; }
+    ss.del(KEY);
+    try { [].forEach.call(document.querySelectorAll('[popover]:popover-open'), function (p) { p.hidePopover(); }); } catch (e) {}
+    mount(HERE, to, ink); busy = true;
+    if (window.ACI && ACI.claim) ACI.claim('flip', true);
+    if (ink) A(fl, function (t) { return { opacity: cl(t / 0.2) }; }, 0, 0.2, 2);
+    else { glassOut('.fl-from'); stage(HERE, to); camera(true, 0, COVER); }
+    first = anims[0]; run(0);
+    var clock = function () { return (first.currentTime || 0) / 1000; };
+    if (tell('out', to, snd) && snd) { cut = true; radio(false); }
+    if (snd && !ink) score(clock, cut); /* the record winds itself down when the page can do it; otherwise hum it */
+    navT = setTimeout(function hop() {
+      /* a machine short of frames is not covered yet when this fires; give it
+         a little longer, then go anyway: a click must always go somewhere */
+      if (!ink && clock() < COVER && performance.now() - t0 < 2200 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
+      /* Covered, so the page can be itself again, and must: the browser files
+         the scroll position by a landmark element, and measuring that on a
+         shrunken page would make Back land a screen off. */
+      letGo(); document.body.getBoundingClientRect();
+      ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000, ink: ink ? 1 : 0, snd: snd ? 1 : 0 }));
+      location.href = href;
+      /* it never came: put the picture back rather than hold them hostage */
+      giveUp = setTimeout(back, 12000);
+    }, (ink ? 0.21 : COVER) * 1000);
+  }
+  function letGo() { var f = fl; anims = anims.filter(function (a) { return f.contains(a.effect.target) || a.cancel(); }); }
+  function back() {
+    clearTimeout(navT); clearTimeout(giveUp); ss.del(KEY);
+    try { window.stop(); } catch (e) {}
+    var f = fl; hush(); if (cut) { cut = false; radio(true); }
+    tell('back', HERE);
+    if (!f) return;
+    letGo();
+    var o = f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    o.onfinish = strike;
+  }
+
+  /* ---------- arriving ---------- */
+  function ready() {
+    if (document.readyState === 'loading') return false; /* the house scripts are inline: parsed means run */
+    var c = root.classList, GL = window.ACI && ACI.GL;
+    if (HERE === 'B') return c.contains('gl-drive') || !c.contains('gl-pending');
+    return c.contains('gl-world') || !GL || !GL.supported();
+  }
+  function ticket() {
+    var v = ss.get(KEY); if (!v) return null;
+    ss.del(KEY);
+    try { v = JSON.parse(v); } catch (e) { return null; }
+    var age = Date.now() - v.at;
+    return v.to === HERE && age >= -50 && age < TTL ? v : null;
+  }
+  function cover(ink, t) {
+    mount(THERE, HERE, ink); busy = true;
+    if (!ink) { stage(THERE, HERE); at(t); }
+  }
+  function arrive(late) {
+    var k = ticket();
+    if (!k) {
+      /* A page woken from prerender swaps its private copy of the storage for
+         the real one a moment after it is told to wake. Ask again, briefly. */
+      if (late > 0) setTimeout(function () { arrive(late - 1); }, 25); else strike();
+      return;
+    }
+    if (HERE === 'A') ss.set('aci_boot', '1'); /* they have seen this tape go in already */
+    var ink = !!k.ink || !able || still(), t = Math.min(REST, Math.max(0, (Date.now() - k.at) / 1000)), born = performance.now();
+    if (!fl || ink !== fl.classList.contains('fl-ink')) cover(ink, t); else busy = true;
+    if (!ink) run(t);
+    var clock = ink ? function () { return 9; } : function () { return (anims[0].currentTime || 0) / 1000; };
+    if (k.snd && !ink) score(clock, false);
+    (function wait() {
+      if (!fl) return;
+      var up = performance.now() - born;
+      /* 1.5 s is all the darkness a scene can ask for; a document that is
+         still downloading gets longer, there is nothing to show yet */
+      if (clock() < REST || !(ready() || up > (document.readyState === 'loading' ? 8000 : 1500))) { setTimeout(wait, 16); return; }
+      requestAnimationFrame(function () { requestAnimationFrame(open); });
+    })();
+    function open() {
+      if (!fl) return;
+      var end;
+      if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
+      else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
+      end.onfinish = function () { strike(); tell('in', HERE, k.snd); };
+      fl.style.pointerEvents = 'none'; /* the wheel is theirs again as soon as they can see */
+    }
+  }
+  function unfold() {
+    var off = function (a, b) { return function (t) { return { opacity: (1 - ss5(sg(t, REST + a, REST + b))).toFixed(4) }; }; }, E = REST + SWELL;
+    A(q('.fl-to .fl-print'), off(0, 0.2), REST, E); A(q('.fl-well'), off(0, 0.12), REST, E); A(q('.fl-to .fl-reels'), off(0.12, 0.34), REST, E);
+    A(q('.fl-to .fl-gloss'), off(0.3, 0.62), REST, E); A(q('.fl-osd'), off(0.36, 0.6), REST, E);
+    camera(false, REST, E);
+  }
+
+  /* ---------- wiring ---------- */
+  var other = null;
+  function side(a) { /* is this link the way to the other side of the tape? */
+    if (!a || a.target && a.target !== '_self' || a.hasAttribute('download') || a.origin !== location.origin) return false;
+    if (!other) other = new URL(HERE === 'A' ? 'drive/' : '../', document.baseURI).pathname;
+    return a.pathname.replace(/index\.html$/, '') === other;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !side(a)) return;
+    e.preventDefault(); leave(a.href);
+  });
+  addEventListener('keydown', function (e) { if (busy && giveUp && e.key === 'Escape') back(); });
+  /* Browsers without speculation rules still get the other side warmed up */
+  function warm(e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!side(a) || document.getElementById('flwarm') || window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) return;
+    var l = document.createElement('link'); l.id = 'flwarm'; l.rel = 'prefetch'; l.href = a.href; document.head.appendChild(l);
+  }
+  addEventListener('pointerover', warm, { passive: true }); addEventListener('focusin', warm);
+  /* Out of the back/forward cache the page returns exactly as it left, which
+     was behind a cassette. Clear it, and give them their music back. */
+  function clean() { clearTimeout(navT); clearTimeout(giveUp); giveUp = 0; ss.del(KEY); strike(); }
+  addEventListener('pagehide', function () { clearTimeout(giveUp); hush(); });
+  document.addEventListener('freeze', clean);
+  addEventListener('pageshow', function (e) { if (e.persisted) { clean(); if (cut) { cut = false; radio(true); } tell('back', HERE); } });
+
+  if (document.prerendering) {
+    /* Nobody is looking yet, and the ticket may not be written yet either. Lay
+       the tape over the page now so that activation cannot show a bare frame. */
+    if (HERE === 'A') ss.set('aci_boot', '1');
+    if (basic) cover(!able || still(), COVER);
+    document.addEventListener('prerenderingchange', function () { arrive(12); }, { once: true });
+  } else if (basic) arrive(0);
+
+  /* ?fl=1.2 holds the flip at that second: leaving up to the rest, arriving after */
+  var pin = /[?&]fl=([\d.]+)/.exec(location.search);
+  if (pin) addEventListener('load', function () {
+    window.ACI_FLIP = function (t) {
+      strike();
+      if (t <= REST) { mount(HERE, THERE); glassOut('.fl-from'); stage(HERE, THERE); camera(true, 0, COVER); at(t); }
+      else { cover(false, REST); unfold(); at(t); }
+    };
+    ACI_FLIP(+pin[1]);
+  });
+})();
+</script>
 <script type="speculationrules">{"prerender":[{"urls":["../"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -387,7 +918,7 @@ html.rm .dash .np .np-inner { animation: none; padding-left: 0; display: inline;
 html.js .scene {
   position: fixed;
   left: clamp(24px, 7vw, 110px); right: auto;
-  top: 50%; transform: translateY(-50%) translateY(var(--drift, 0vh));
+  top: 50%; transform: translateY(-50%) translate(var(--dx, 0px), var(--dy, 0px));
   width: min(520px, 82vw);
   max-width: none;
   margin: 0; padding: 0;
@@ -407,7 +938,7 @@ html.js .scene.scene-right .tags { justify-content: flex-end; }
 /* The finale card centers: the road ahead is the subject */
 html.js .scene.center {
   left: 50%; right: auto;
-  transform: translate(-50%, -62%) translateY(var(--drift, 0vh));
+  transform: translate(-50%, -62%) translate(var(--dx, 0px), var(--dy, 0px));
   text-align: center;
 }
 /* Finale sits on the swelling sun (#ffd91f core): the headline needs its
@@ -751,18 +1282,18 @@ html.rm .fx-osdflash.on { animation: none; }
   html.js .scene {
     left: 50%; right: auto;
     top: auto; bottom: calc(104px + env(safe-area-inset-bottom));
-    transform: translateX(-50%) translateY(var(--drift, 0vh));
+    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
     width: min(520px, calc(100vw - 36px));
   }
   html.js .scene, html.js .scene.center, html.js .scene.scene-right {
     left: 50%; right: auto; text-align: center;
-    transform: translateX(-50%) translateY(var(--drift, 0vh));
+    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
   }
   html.js .scene .tags, html.js .scene .ctas { justify-content: center; }
   html.js .scene.scene-right p { margin-left: auto; margin-right: auto; }
   html.js .scene.scene-right .tags, .scene-right .route-meta, .route-meta { justify-content: center; }
   html.js .route-meta, html.js .scene-right .route-meta { margin-left: auto; margin-right: auto; }
-  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(var(--drift, 0vh)); }
+  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px)); }
   .scene::before, html.js .scene.scene-right::before { right: auto; left: 50%; transform: translate(-50%, -54%); }
   .scene .h1 { font-size: clamp(2rem, 10.5vw, 3rem); }
   .scene h2, .scene .scene-title { font-size: clamp(1.35rem, 7vw, 2rem); }
@@ -806,27 +1337,6 @@ html.rm .fx-osdflash.on { animation: none; }
   .wave i { animation: none; }
   .fx-osdflash.on { animation: none; }
 }
-
-/* EJECT SEQUENCE — cross-document View Transitions (mirror of Side A's
-   block; both documents must opt in for the tape flip to run). */
-@view-transition { navigation: auto; }
-::view-transition-old(root) {
-  animation: vt-eject .3s cubic-bezier(.4, 0, .8, .6) both;
-}
-::view-transition-new(root) {
-  animation: vt-insert .38s cubic-bezier(.16, .84, .44, 1) both;
-}
-@keyframes vt-eject {
-  to { transform: translateY(9%) scale(.965); opacity: 0; }
-}
-@keyframes vt-insert {
-  from { transform: translateY(-7%) scale(.975); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
-}
-html.rm::view-transition-old(root),
-html.rm::view-transition-new(root) { animation: none; }
 </style>
 
 <style>
@@ -1586,7 +2096,7 @@ html.gl-drive .scene::before { opacity: .04; }
 <script>
 /* ============================================================
    ACI.B3D — "THE LONG WAY WEST", shot on location.
-   One continuous road, six places, one car, one orbiting camera.
+   One continuous road, six places, one car, one camera, no cuts.
 
    The trick that makes scroll, idle rolling and deep links agree:
    a prop is owned by a DISTANCE slot (hash of its index), and what
@@ -1704,7 +2214,7 @@ float zb(float z,float a,float b){return smoothstep(a-b,a+b,z);}
 void main(){float col=aP.x,a=abs(col);float u=col*14.;if(a>38.)u=sign(col)*(532.+pow(a-38.,2.2)*60.);
  float row=aP.y+uRow;float s=row*14.-mod(uD,14.);float ws=uD+s,z=uT+s/600.;
  vec3 c=rc(s);float au=abs(u);
- float cau=1.-zb(z,.72,.1),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-zb(z,4.12,.1)),grid=zb(z,4.12,.1);
+ float cau=1.-zb(z,.72,.1),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-zb(z,4.12,.2)),grid=zb(z,4.12,.2);
  float n=vnoise(vec2(u,ws)*.011+3.),n2=vnoise(vec2(u,ws)*.031+9.);
  float ridge=(1.-abs(n*2.-1.))*.75+n2*.35;
  float mt=smoothstep(30.,230.,au);
@@ -1733,7 +2243,7 @@ vec3 water(vec3 v,float dist){
   c+=uMoon.w*vec3(.8,.78,1.)*lane*(smoothstep(.3,.62,sp)*1.9+.12);}
  return c;}
 void main(){float u=k.x,s=k.y,z=k.z;vec3 v=w-uCam;float dist=length(v);v/=dist;
- float au=abs(u),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),grid=zb(z,4.12,.1),coast=zb(z,2.98,.06)*(1.-grid),cau=1.-zb(z,.72,.1);
+ float au=abs(u),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),grid=zb(z,4.12,.2),coast=zb(z,2.98,.06)*(1.-grid),cau=1.-zb(z,.72,.1);
  vec3 c=vec3(0.);float wt=cau+(u<0.?coast:0.);
  if(wt>.01)c+=water(v,dist)*wt;
  if(city>.01){vec2 uv=gl_FragCoord.xy/uRes;float n=vnoise(vec2(u*.7,s*.7));
@@ -1769,7 +2279,7 @@ void main(){float t=aP.y;float s=t<0.?-uDs0*t*t:uDs1*t*t;w=roadP(aP.x,aP.z,s);k=
   S.roadF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform sampler2D uRef;uniform vec2 uRes;uniform vec4 uCar;uniform float uBlur,uHead,uTunnel;
 float ln(float x,float c,float hw,float fw){return 1.-smoothstep(hw,hw+fw,abs(x-c));}
 void main(){float u=k.x,s=k.y,z=k.z,ds=k.w;vec3 v=w-uCam;float dist=length(v);v/=dist;float au=abs(u),fu=fwidth(u)+.001,fs=fwidth(s)+.001;
- float grid=zb(z,4.12,.1),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-grid);
+ float grid=zb(z,4.12,.2),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-grid);
  float nr=1./(1.+fs*4.);float gn=vnoise(vec2(u,s)*7.)*nr;
  float pud=smoothstep(.42,.68,vnoise(vec2(u*.42,s*.13))*.75+vnoise(vec2(u*1.3,s*.6))*.25);
  float wet=.34+.66*city-.06*exw+.22*grid;
@@ -1809,39 +2319,40 @@ void main(){float u=k.x,s=k.y,z=k.z,ds=k.w;vec3 v=w-uCam;float dist=length(v);v/
  c+=rf*wet*mix(.42,1.,pud)*(.16+.84*F)*mix(1.,.5,sh);
  /* off the map: tarmac forgets itself, one cell at a time */
  if(grid>.001){vec2 g=abs(fract(vec2(u/3.65,s/7.)-.5)-.5);vec2 gf=vec2(fu/3.65,fs/7.);vec2 l=(1.-smoothstep(gf*.7+.006,gf*1.5+.014,g))*clamp(.25/gf,0.,1.);
-  float cell=hash2(floor(vec2(u/3.65,s/7.)));float on=smoothstep(cell*.8,cell*.8+.2,grid);
+  float cell=hash2(floor(vec2(u/3.65,s/7.)));float on=smoothstep(cell*.45,cell*.45+.55,grid);
   vec3 gc=vec3(.02,.002,.05)+vec3(1.,.1,.85)*max(l.x*.35,l.y*.6)*step(au,7.8);
   float ed=ln(au,7.7,.09,fu)*clamp(.3/fu,.25,1.);gc+=vec3(.05,.95,1.)*(ed*1.9+exp(-abs(au-7.7)*2.2)*.35*(1.+uBeat*.6));
   gc+=rf*(.14+.8*F)*mix(.55,.95,pud);gc*=1.-.8*occ;gc+=uc*ug*(1.-occ*.8)*(.3+.3*uBeat)*uCar.z+vec3(1.,.02,.09)*rd*.3;
-  c=mix(c,gc,on);c+=vec3(1.,.4,.9)*4.*on*(1.-on)*.5;}
+  c=mix(c,gc,on);c+=vec3(1.,.4,.9)*on*(1.-on)*.32;}
  if(au>11.99)c*=.25;
  o=vec4(fogM(c,w),1.);}`;
 
   /* BOXES: towers, posts, slabs, dark traffic. iA u,y,ds,type
      iB size,seed  iC colour,emissive  iD yaw,follow,hue,haze */
-  S.boxV = VCOM + `in vec3 aP,aN;in vec4 iA,iB,iC,iD;out vec3 w,l,n,wn;flat out vec4 m,c;flat out vec3 sz;out float z;
+  S.boxV = VCOM + `in vec3 aP,aN;in vec4 iA,iB,iC,iD;out vec3 w,l,n,wn;flat out float gone;flat out vec4 m,c;flat out vec3 sz;out float z;
 void main(){vec3 p=aP*iB.xyz;p.y+=iB.y*.5;float cy=cos(iD.x),sy=sin(iD.x);vec3 q=vec3(p.x*cy+p.z*sy,p.y,-p.x*sy+p.z*cy),nn=vec3(aN.x*cy+aN.z*sy,aN.y,-aN.x*sy+aN.z*cy);
  float k=iD.y>.5?rs(iA.z):0.,r=1./sqrt(1.+k*k);vec3 c0=iD.y>.5?roadP(iA.x,0.,iA.z):vec3(iA.x,0.,-iA.z);
  /* mirrored about its own ground, so the bay reflects the bay */
  float base=iD.y>.5?0.:iA.y;float h=(iD.y>.5?iA.y:0.)+q.y;
  w=c0+vec3((q.x-q.z*k)*r,base+h*uMir,(q.x*k+q.z)*r);
  wn=vec3((nn.x-nn.z*k)*r,nn.y,(nn.x*k+nn.z)*r);
- l=p;n=aN;m=vec4(iA.w,iB.w,iD.z,iD.w);c=iC;sz=iB.xyz;z=uT+iA.z/600.;gl_Position=uVP*vec4(w,1.);}`;
-  S.boxF = FNOISE + FSKY + `in vec3 w,l,n,wn;flat in vec4 m,c;flat in vec3 sz;in float z;out vec4 o;uniform float uTunnel;
-void main(){vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
+ l=p;n=aN;gone=(iD.y-step(.5,iD.y))/.4;m=vec4(iA.w,iB.w,iD.z,iD.w);c=iC;sz=iB.xyz;z=uT+iA.z/600.;gl_Position=uVP*vec4(w,1.);}`;
+  S.boxF = FNOISE + FSKY + `in vec3 w,l,n,wn;flat in float gone;flat in vec4 m,c;flat in vec3 sz;in float z;out vec4 o;uniform float uTunnel;
+void main(){if(gone>.004&&gone*1.04>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+ vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
  if(ty>.5&&ty<2.5){
   float a=abs(n.x)>.5?l.z+sd:l.x+sd*1.7,b=l.y,hw=abs(n.x)>.5?sz.z*.5:sz.x*.5,ac=abs(n.x)>.5?l.z:l.x;
-  vec2 cs=ty<1.5?vec2(1.9+m.y*1.2,3.2):vec2(4.2,5.);vec2 q=vec2(a,b)/cs,i=floor(q),f=fract(q);vec2 fw=fwidth(q);float F=max(fw.x,fw.y);
+  vec2 cs=ty<1.5?vec2(1.9+m.y*1.2,3.2):vec2(4.2,5.);vec2 q=vec2(a,b)/cs,i=floor(q),f=fract(q);vec2 fw=fwidth(q)+1e-4;float F=max(fw.x,fw.y);
   float h=hash2(i+floor(sd*7.)),fl=hash2(vec2(i.y,floor(sd*3.)));
   float lit=step(ty<1.5?.66:.6,h)+step(.9,fl)*step(.25,h);lit=min(lit,1.);
   vec2 g=smoothstep(vec2(.14)-fw,vec2(.14)+fw,f)*(1.-smoothstep(vec2(.84,.74)-fw,vec2(.84,.74)+fw,f));float mk=g.x*g.y;
   vec3 wc=h<.8?vec3(1.,.72,.3):(h<.9?vec3(.2,.85,1.):(h<.96?vec3(1.,.3,.85):vec3(1.,.95,.8)));
   vec3 hue=m.z<.33?vec3(1.,.05,.85):(m.z<.66?vec3(0.,.8,1.):(m.z<.83?vec3(.6,.15,1.):vec3(1.,.42,.12)));
   float top=step(.5,abs(n.y));
-  vec3 r=reflect(v,wn);r.y=abs(r.y);float fr=pow(1.-abs(dot(v,wn)),3.);
+  vec3 r=reflect(v,wn);r.y=abs(r.y);float fr=pow(max(1.-abs(dot(v,wn)),0.),3.);
   col=vec3(.032,.012,.075)+skyB(r)*(.1+.45*fr)*(ty<1.5?1.:.55);
   /* street light climbs the first floors and dies */
-  col+=hue*exp(-b/8.)*.24*(ty<1.5?1.:.25);
+  col+=hue*exp(-max(b,0.)/8.)*.24*(ty<1.5?1.:.25);
   float nrm=1.-smoothstep(.06,.25,F);if(ty<1.5){float rm=mix(.45+.75*f.y,1.,.3);rm*=mix(1.,.35+.65*step(.05,abs(f.x-.49)),1.);rm*=.75+.25*step(.45,fract(f.y*9.+h*3.));rm*=.7+.5*vnoise(vec2(f.x*5.+h*40.,f.y*2.5));wc*=mix(1.,rm*1.05,nrm);}
   float av=ty<1.5?.13:.15;
   col+=mix(wc*lit*mk*(.65+.75*hash2(i+5.)),vec3(1.,.5,.5)*av,smoothstep(.45,1.4,F))*(1.-top)*c.a;
@@ -1851,8 +2362,9 @@ void main(){vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
    float it=vnoise(vec2(a*2.6,floor(b*1.4)*3.7));float gd=.18+.55*exp(-abs(b-3.2)*1.2)+.3*exp(-abs(b-.5)*2.);
    gl*=mix(.55,1.,pn);col=mix(col,sc*gd*(.55+.75*it)+vec3(1.,.8,.6)*.12*it,gl*step(.25,sh));
    col+=sc*1.5*smoothstep(.22,.05,abs(b-4.))*step(.25,sh);}
-  /* tube lighting down the corners and round the parapet */
-  float tb=fract(m.y*13.7);if(tb<.4&&top<.5&&ty<1.5){float e=min(hw-abs(ac),sz.y-b);float ew=fwidth(ac)+fwidth(b);
+  /* tube lighting down the corners and round the parapet. Clamped,
+     because a multisampled silhouette extrapolates past the wall */
+  float tb=fract(m.y*13.7);if(tb<.4&&top<.5&&ty<1.5){float e=max(min(hw-abs(ac),sz.y-b),0.);float ew=fwidth(ac)+fwidth(b);
    col+=hue*(1.-smoothstep(.16,.2+ew,e))*1.6*clamp(.5/ew,.2,1.)*(.85+.3*uBeat)+hue*exp(-e*1.1)*.16;}
   if(top>.5)col=vec3(.03,.012,.06);
   col*=c.rgb;
@@ -1862,8 +2374,10 @@ void main(){vec3 col;float ty=m.x,sd=m.y*91.7;vec3 v=normalize(w-uCam);
   col=c.rgb*(.55+.5*g)*(.35+.4*hemi)+c.rgb*lc*(1.5*exp(-ls*ls/120.)+.25)*(1.-uTunnel)*(1.-zb(z,3.,.1));col+=c.rgb*c.a;
  }else{
   float f=max(dot(wn,normalize(vec3(-.3,.6,-.4))),0.);vec3 r=reflect(v,wn);
-  col=c.rgb*(c.a>0.?c.a:(.4+f*.7))+(c.a>0.?vec3(0.):skyB(vec3(r.x,abs(r.y),r.z))*.22*(.2+pow(1.-abs(dot(v,wn)),3.)));
+  col=c.rgb*(c.a>0.?c.a:(.4+f*.7))+(c.a>0.?vec3(0.):skyB(vec3(r.x,abs(r.y),r.z))*.22*(.2+pow(max(1.-abs(dot(v,wn)),0.),3.)));
  }
+ /* fading ones match the sky they stand against, not the horizon below it */
+ if(gone>.004){vec3 fv=w-uCam;o=vec4(mix(col,skyB(normalize(vec3(fv.x,max(fv.y,0.)*mix(.7,1.,min(gone*4.,1.)),fv.z))),1.-exp(-pow(length(fv)*m.w*uFog,1.5))),1.);return;}
  o=vec4(fogK(col,w,m.w),1.);}`;
 
   /* SIGNS: one canvas-drawn atlas, tubes and highway green. */
@@ -1958,6 +2472,8 @@ void main(){float mt=floor(m.x+.5);vec3 N=normalize(n),v=normalize(w-uCam);
   if(uLampA.w>.01){for(int i=0;i<4;i++){float sd=(i&1)==0?-1.:1.;float ds=uLampA.x+(i>1?-36.:0.);
     vec3 P=uCp+uFwd*ds+uRgt*(sd*6.8-uCar.x)+vec3(0.,9.6,0.)-w;float d2=dot(P,P);P*=inversesqrt(d2);vec3 lc=lampC(uT,mod(float(i)+uLampA.z+floor(float(i)*.5),2.))*uLampA.w;
     df+=lc*max(dot(N,P),0.)*62./(d2+30.);sp+=lc*pow(max(dot(r,P),0.),90.)*3.4;}}
+  /* tiles bounce the ring light on to the paint; on the coast the sea does it */
+  df+=uTunnel*vec3(1.,.52,.42)*(.16+.3*max(N.y,0.)+.12*abs(N.x))+uMoon.w*vec3(.5,.42,.8)*(.05+.10*hemi);
   c=base*(amb*(.2+.52*hemi)+df*1.1+.03);
   vec3 e=envi(r);c+=e*(.10+.90*fr)*vec3(1.,.9,.95)+base*e*.22+sp;
   c=mix(c,vec3(.012,.006,.018)+e*fr*.2,gr);
@@ -2026,6 +2542,12 @@ void main(){vec3 d=iA.xyz;vec3 f=vec3(0.,.04,-1.);vec3 r=d-f*dot(d,f);float pl=f
   S.coneV = `in vec3 aP,aN;uniform mat4 uVP,uMo;uniform vec3 uCam;out vec3 n,v;out float t;
 void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP.z-1.6)/17.;gl_Position=uVP*w;}`;
   S.coneF = `in vec3 n,v;in float t;out vec4 o;uniform vec4 uCol;void main(){float f=abs(dot(normalize(n),v));o=vec4(uCol.rgb*uCol.a*f*f*pow(max(1.-t,0.),2.2)*smoothstep(0.,.02,t),0.);}`;
+
+  /* the sun taking the frame: opacity saturates outward from the disc */
+  S.flrV = `out vec2 p;void main(){p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(p,0.,1.);}`;
+  S.flrF = `in vec2 p;out vec4 o;uniform vec2 uC;uniform float uAsp;uniform vec4 uK;
+void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.y*uK.y));float a=1.-exp(-g);
+ o=vec4(mix(vec3(1.2,.5,.3),vec3(1.4,1.27,.95),smoothstep(.05,.85,a))*a,a);}`;
 
   /* ============================================================
      GEOMETRY
@@ -2249,59 +2771,151 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   /* ============================================================
-     CAMERA: one take. The orbit angle only ever decreases, so the
-     whole film is a single slow turn round the car.
+     KEYFRAMES, BAKED. Interpolating straight between keys leaves a kink
+     in the acceleration at every one of them, and a dozen small kinks is
+     what a cut feels like. So each table is laid out as a monotone curve
+     (Fritsch-Carlson: never overshoots into the scenery), then run three
+     times through a sliding average. Averages of a monotone curve are
+     still monotone, and three passes leave position, speed and
+     acceleration all continuous. Done once; a frame only looks things up.
+     ============================================================ */
+  var STEP = 0.01, PADN = 30;
+  function bake(keys, w) {
+    var C = keys[0].length - 1, N = Math.round(6 / STEP) + 1 + PADN * 2, a = new Float64Array(N * C), b, c, n, i = 0, hw = Math.round(w / STEP);
+    var sl = keys.map(function (k, i) {
+      return k.map(function (v, c) {
+        if (!c || i === 0 || i === keys.length - 1) return 0;
+        var p = (v - keys[i - 1][c]) / (k[0] - keys[i - 1][0]), q = (keys[i + 1][c] - v) / (keys[i + 1][0] - k[0]);
+        return p * q <= 0 ? 0 : 2 * p * q / (p + q);
+      });
+    });
+    for (n = 0; n < N; n++) {
+      var T = clamp((n - PADN) * STEP, 0, 6);
+      while (i < keys.length - 2 && T > keys[i + 1][0]) i++;
+      var A = keys[i], B = keys[i + 1], h = B[0] - A[0], t = clamp((T - A[0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
+      for (c = 1; c <= C; c++) a[n * C + c - 1] = (2 * t3 - 3 * t2 + 1) * A[c] + (t3 - 2 * t2 + t) * h * sl[i][c] + (3 * t2 - 2 * t3) * B[c] + (t3 - t2) * h * sl[i + 1][c];
+    }
+    for (var pass = 0; pass < 3; pass++) {
+      b = new Float64Array(N * C);
+      for (c = 0; c < C; c++) for (n = 0; n < N; n++) {
+        var sum = 0; for (var q = -hw; q <= hw; q++) sum += a[clamp(n + q, 0, N - 1) * C + c];
+        b[n * C + c] = sum / (hw * 2 + 1);
+      }
+      a = b;
+    }
+    return function (T, out) {
+      var x = clamp(T, 0, 6) / STEP + PADN, n = Math.floor(x), t = x - n;
+      for (var c = 0; c < C; c++) {
+        var o = n * C + c, p0 = a[o - C], p1 = a[o], p2 = a[o + C], p3 = a[o + C * 2];
+        out[c] = p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+      }
+      return out;
+    };
+  }
+
+  /* ============================================================
+     CAMERA: one take, one operator. He starts off the car's left hip,
+     drifts across its tail as town arrives, cranes up over the last block,
+     walks out along the right-hand side to shoot the nose with the skyline
+     behind it, lets the tunnel carry the car past him, and is back on the
+     tail in time for the edge of the map. Never more than one lane away on
+     the city streets (lamp posts stand at 9.2 m).
      az 0 = behind, + = camera to the right; sx/sy = where the car
      sits in frame (NDC), achieved with a shift lens so verticals
-     stay vertical. m* = the portrait framing.
+     stay vertical.
+       T, az, el, dist, ty, tz, fov, sx, sy
      ============================================================ */
-  var CK = ['az', 'el', 'dist', 'ty', 'tz', 'fov', 'sx', 'sy', 'mx', 'my', 'md', 'roll'];
-  var CAM = [
-    [0.00, -34, 5.5, 8.4, .62, 0, 40, .40, -.34, .02, .36, 1.36, 0],
-    [0.45, -24, 4.0, 7.6, .62, 0, 41, .42, -.34, .02, .36, 1.36, 0],
-    [0.82, 6, 2.6, 6.8, .62, 0, 45, .12, -.36, 0, .22, 1.34, 0],
-    [1.15, 24, 2.8, 6.6, .62, 0, 46, -.40, -.40, 0, .20, 1.32, 0],
-    [1.50, 31, 4.2, 7.4, .62, 0, 44, -.47, -.40, 0, .22, 1.32, 0],
-    [1.84, 4, 17, 14, .6, -3, 44, -.12, -.20, 0, .26, 1.24, 0],
-    [2.10, -82, 6, 8.6, .6, 0, 42, .22, -.30, 0, .28, 1.29, 0],
-    [2.42, -194, 3.6, 7.4, .60, 0, 42, .46, -.34, .02, .26, 1.34, 0],
-    [2.68, -203, 3.2, 7.0, .60, 0, 43, .42, -.34, 0, .26, 1.34, 0],
-    [2.95, -236, 3.6, 7.6, .60, 0, 42, .02, -.32, 0, .28, 1.29, 0],
-    [3.18, -274, 3.4, 8.4, .60, 0, 40, -.40, -.36, 0, .24, 1.39, 0],
-    [3.55, -304, 4.6, 9.6, .60, 0, 40, -.47, -.42, 0, .24, 1.36, 0],
-    [3.86, -344, 13, 8.6, .7, -.6, 46, -.14, -.24, 0, .24, 1.1, 0],
-    [4.05, -360, 9.5, 3.15, 1.02, -3.1, 60, 0, -.16, 0, .10, 1.0, 0],
-    [4.20, -361, 8.5, 3.10, 1.02, -3.1, 60, .06, -.16, 0, .10, 1.0, 0],
-    [4.52, -384, 13, 11.5, .6, -2, 46, .38, -.26, .02, .26, 1.24, 0],
-    [4.80, -372, 8, 9.5, .6, 0, 44, .16, -.36, 0, .16, 1.24, 0],
-    [5.05, -360, 4.2, 7.4, .6, 0, 43, 0, -.56, 0, .02, 1.12, 0],
-    [5.45, -360, 3.6, 7.8, .6, 0, 42, 0, -.66, 0, .04, 1.12, 0],
-    [5.80, -360, 3.0, 8.0, .6, 0, 50, 0, -.56, 0, .02, 1.1, 0],
-    [6.00, -360, 3.0, 8.0, .6, 0, 54, 0, -.50, 0, .0, 1.1, 0]
-  ];
-  /* monotone cubic slopes (Fritsch–Carlson): eases through every key and
-     never overshoots into the scenery */
-  var SLOPE = CAM.map(function (k, i) {
-    return k.map(function (v, c) {
-      if (!c || i === 0 || i === CAM.length - 1) return 0;
-      var a = (v - CAM[i - 1][c]) / (k[0] - CAM[i - 1][0]), b = (CAM[i + 1][c] - v) / (CAM[i + 1][0] - k[0]);
-      return a * b <= 0 ? 0 : 2 * a * b / (a + b);
-    });
-  });
-  var shot = {};
-  function camAt(T) {
-    var i = 0; T = clamp(T, 0, 6);
-    while (i < CAM.length - 2 && T > CAM[i + 1][0]) i++;
-    var a = CAM[i], b = CAM[i + 1], h = b[0] - a[0], t = clamp((T - a[0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
-    for (var c = 0; c < CK.length; c++) shot[CK[c]] = (2 * t3 - 3 * t2 + 1) * a[c + 1] + (t3 - 2 * t2 + t) * h * SLOPE[i][c + 1] + (3 * t2 - 2 * t3) * b[c + 1] + (t3 - t2) * h * SLOPE[i + 1][c + 1];
+  var CAM = bake([
+    [0.00, -34, 4.0, 8.4, .62, 0, 40, .40, -.34],
+    [0.45, -23, 3.6, 7.8, .62, 0, 41, .40, -.34],
+    [0.85, 2, 2.8, 7.1, .62, 0, 45, .08, -.36],
+    [1.15, 20, 3.0, 7.0, .62, 0, 46, -.36, -.39],
+    [1.36, 27, 4.4, 7.4, .62, 0, 45, -.45, -.40],
+    [1.56, 32, 7.6, 8.4, .62, 0, 44, -.47, -.37],
+    [1.76, 41, 11, 9.3, .62, 0, 45, -.38, -.32],
+    [1.94, 62, 9.5, 7.5, .62, 0, 47, -.13, -.31],
+    [2.10, 92, 6.2, 6.4, .60, 0, 50, .12, -.32],
+    [2.28, 124, 4.4, 7.0, .60, 0, 46, .36, -.33],
+    [2.48, 148, 3.6, 7.5, .60, 0, 42, .47, -.34],
+    [2.64, 147, 3.3, 7.4, .60, 0, 43, .43, -.34],
+    [2.83, 116, 3.4, 7.2, .60, 0, 46, .10, -.33],
+    [3.02, 79, 3.7, 7.7, .60, 0, 46, -.24, -.35],
+    [3.22, 62, 4.0, 8.7, .60, 0, 42, -.42, -.38],
+    [3.55, 51, 5.2, 9.4, .60, 0, 40, -.47, -.42],
+    [3.85, 26, 9.0, 8.8, .64, 0, 45, -.22, -.33],
+    [4.10, 4, 11.5, 6.8, .72, -.4, 51, 0, -.30],
+    [4.28, -9, 11.5, 7.6, .70, -.3, 50, .20, -.29],
+    [4.55, -21, 11, 10.4, .6, 0, 46, .38, -.28],
+    [4.80, -11, 8.0, 9.4, .6, 0, 44, .18, -.38],
+    [5.06, 0, 4.6, 7.7, .6, 0, 43, 0, -.54],
+    [5.45, 0, 3.6, 7.8, .6, 0, 42, 0, -.64],
+    [5.80, 0, 3.0, 8.0, .6, 0, 49, 0, -.57],
+    [6.00, 0, 3.0, 8.0, .6, 0, 53, 0, -.51]
+  ], .04);
+  /* Portrait has no width for a car side-on, so the phone's operator stays
+     behind the tail and sways: which also means he drives into the tunnel
+     and out onto the coast looking straight down the barrel of it. */
+  var CAMP = bake([
+    [0.00, -34, 5.5, 11.4, .62, 0, 40, .02, .36],
+    [0.45, -22, 4.4, 10.4, .62, 0, 41, .02, .34],
+    [0.85, 2, 3.0, 9.2, .62, 0, 45, 0, .24],
+    [1.15, 18, 3.2, 8.9, .62, 0, 46, 0, .21],
+    [1.50, 29, 5.0, 9.8, .62, 0, 44, 0, .23],
+    [1.86, 14, 14, 13.0, .62, 0, 44, 0, .25],
+    [2.20, -18, 9.0, 10.8, .60, 0, 43, 0, .26],
+    [2.50, -31, 4.8, 9.6, .60, 0, 43, 0, .26],
+    [2.74, -18, 3.8, 8.6, .60, 0, 45, 0, .25],
+    [2.95, 8, 3.8, 8.8, .60, 0, 45, 0, .25],
+    [3.18, 48, 4.0, 10.0, .60, 0, 43, 0, .24],
+    [3.42, 68, 4.4, 10.2, .60, 0, 42, 0, .20],
+    [3.62, 62, 5.4, 10.4, .60, 0, 42, 0, .20],
+    [3.88, 27, 9.0, 9.8, .64, 0, 45, 0, .22],
+    [4.10, 5, 11.5, 8.6, .70, -.3, 48, 0, .20],
+    [4.28, -8, 11.5, 9.4, .70, -.2, 48, .01, .22],
+    [4.55, -19, 11, 12.4, .6, 0, 46, .02, .25],
+    [4.80, -10, 8.0, 11.0, .6, 0, 44, .01, .16],
+    [5.06, 0, 4.6, 8.6, .6, 0, 43, 0, .04],
+    [5.45, 0, 3.6, 8.7, .6, 0, 42, 0, .04],
+    [5.80, 0, 3.0, 8.8, .6, 0, 49, 0, .02],
+    [6.00, 0, 3.0, 8.8, .6, 0, 53, 0, 0]
+  ], .05);
+  var CK = ['az', 'el', 'dist', 'ty', 'tz', 'fov', 'sx', 'sy'], shot = {}, shotV = [];
+  function camAt(T, port) {
+    (port ? CAMP : CAM)(T, shotV);
+    for (var c = 0; c < CK.length; c++) shot[CK[c]] = shotV[c];
     return shot;
+  }
+
+  /* ============================================================
+     PLACE. The car rolls even when nobody scrolls. Far from a border that
+     is a treadmill and nobody can tell; on a border it is a flaw, because
+     towers would rise and sink as they crossed a line that never comes any
+     nearer. So near a border the roll is real: letting go there lets the
+     car coast over the line and into the next place, and the world stays
+     rigid while it does. The metres it borrowed are paid back out of the
+     next scroll, forwards or back, without ever reversing the car.
+     Windows are [from, to] in journey time.
+     ============================================================ */
+  var HOLD = [[.42, 1.02], [1.66, 2.47], [3.86, 4.42]];
+  var ahead = 0, tread = 0, lastT = null;
+  function advance(T, metres, rm) {
+    if (rm || lastT === null) { ahead = 0; if (rm) tread = 0; }
+    else ahead = Math.max(0, ahead - Math.abs(T - lastT) * .75 * ahead / (ahead + .05)); /* tapers, so the last metre is not a gear change */
+    lastT = T;
+    if (!rm) {
+      var p = T + ahead, w = 0;
+      for (var i = 0; i < HOLD.length; i++) w = Math.max(w, env(p, HOLD[i][0] - .02, HOLD[i][0] + .06, HOLD[i][1] - .12, HOLD[i][1]));
+      ahead += metres * w / KM; tread += metres * (1 - w); /* w is nil at the far end, so it parks there */
+    }
+    ACI.B3D.place = T + ahead;
+    return (T + ahead) * KM + tread;
   }
 
   /* ---------- light and weather, keyed to T ---------- */
   function hx(s) { return [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255]; }
   /* five stops, zenith to horizon. Same law as the 2D sky: orange never
      touches blue without magenta standing between them. */
-  var SKY = [
+  var SKY = bake([
     [0.0, ['#12022e', '#3d0f66', '#7a08a8', '#e0189a', '#ff7a2a'], [0, .40, .64, .84, 1]],
     [0.6, ['#0e0228', '#350d5e', '#6a0a9a', '#c41496', '#ff5a3c'], [0, .42, .66, .85, 1]],
     [1.0, ['#06000f', '#150238', '#330a5e', '#5c1282', '#7a1c94'], [0, .42, .68, .88, 1]],
@@ -2310,12 +2924,13 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     [2.9, ['#05000e', '#0e0228', '#280a50', '#561468', '#8a2a6a'], [0, .44, .70, .89, 1]],
     [3.2, ['#040010', '#0d0432', '#261a5c', '#48308a', '#7a4cb8'], [0, .42, .68, .88, 1]],
     [3.9, ['#050012', '#100438', '#341a6c', '#6a2ca0', '#a044c0'], [0, .42, .68, .88, 1]],
-    [4.4, ['#050014', '#10033a', '#2c0766', '#7a0ca6', '#ff2a92'], [0, .40, .66, .88, 1]],
-    [4.9, ['#10043c', '#4a0f9a', '#a816b8', '#f0308c', '#ff7a30'], [0, .34, .58, .78, 1]],
+    [4.3, ['#050014', '#10033a', '#2c0766', '#7a0ca6', '#ee2a9c'], [0, .40, .66, .88, 1]],
+    [4.6, ['#090226', '#240a5c', '#5a1090', '#b61aa6', '#ff5264'], [0, .37, .62, .83, 1]],
+    [4.95, ['#10043c', '#4a0f9a', '#a816b8', '#f0308c', '#ff7a30'], [0, .34, .58, .78, 1]],
     [6.0, ['#2c0a5c', '#8317d1', '#e01bb4', '#ff3d8f', '#ffb02a'], [0, .28, .50, .70, 1]]
-  ].map(function (k) { return [k[0], k[1].map(hx), k[2]]; });
+  ].map(function (k) { return [k[0]].concat([].concat.apply([], k[1].map(hx)), k[2]); }), .06);
   /* T, fog, bloom, bend, hills, glow rgb, glow falloff, cloud, cloud dark */
-  var MOOD = [
+  var MOOD = bake([
     [0.0, .0016, .62, .55, .10, .55, .16, .10, 9, 1, .0],
     [0.7, .0022, .60, .45, .10, .40, .10, .16, 8, .8, .3],
     [1.1, .0046, .62, .22, .12, .22, .04, .26, 5, 0, .8],
@@ -2324,19 +2939,17 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     [2.8, .0022, .60, .85, .60, .20, .06, .08, 7, .2, .9],
     [3.2, .0013, .58, .90, .85, .04, .02, .12, 7, .45, .7],
     [3.9, .0014, .58, .90, .80, .14, .02, .20, 7, .3, .6],
-    [4.4, .0011, .60, .70, .55, .30, .03, .22, 11, .0, .5],
-    [4.95, .0014, .42, .0, .0, .45, .16, .12, 6, .5, .0],
+    [4.3, .0011, .60, .72, .58, .26, .03, .21, 11, .0, .5],
+    [4.6, .0012, .52, .34, .28, .46, .13, .18, 8, .2, .3],
+    [4.95, .0014, .42, .0, .0, .48, .18, .13, 6, .5, .0],
     [6.0, .0016, .34, .0, .0, .55, .26, .10, 5, .9, .0]
-  ];
-  var skC = new Float32Array(15), skT = new Float32Array(5), mood = [];
+  ], .06);
+  var skC = new Float32Array(15), skT = new Float32Array(5), skV = [], mood = [0], moodV = [];
   function moodAt(T) {
-    var i = 0, k, s, c, a, b;
-    while (i < SKY.length - 2 && T > SKY[i + 1][0]) i++;
-    a = SKY[i]; b = SKY[i + 1]; k = smooth((T - a[0]) / (b[0] - a[0]));
-    for (s = 0; s < 5; s++) { skT[s] = mix(a[2][s], b[2][s], k); for (c = 0; c < 3; c++) skC[s * 3 + c] = mix(a[1][s][c], b[1][s][c], k); }
-    i = 0; while (i < MOOD.length - 2 && T > MOOD[i + 1][0]) i++;
-    a = MOOD[i]; b = MOOD[i + 1]; k = smooth((T - a[0]) / (b[0] - a[0]));
-    for (c = 1; c < a.length; c++) mood[c] = mix(a[c], b[c], k);
+    var c; SKY(T, skV); MOOD(T, moodV);
+    for (c = 0; c < 15; c++) skC[c] = Math.max(0, skV[c]);
+    for (c = 0; c < 5; c++) skT[c] = skV[15 + c];
+    for (c = 0; c < moodV.length; c++) mood[c + 1] = moodV[c];
   }
 
   /* ============================================================
@@ -2350,10 +2963,16 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var pm = [0, 1].map(function () { return new Float32Array(MAXP * 4); }), np = 0;
 
   function put(a, i, x, y, z, w) { i *= 4; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = w; }
-  function box(u, y, ds, ty, w, h, l, seed, r, g, b, e, yaw, fol, hue) {
+  /* vis: 1 = standing there, 0 = still only haze. Things that come and go
+     with the journey do it by thickening the air in front of them (plus a
+     fine grain, so clouds and stars show through on the way), never by
+     growing or sinking. */
+  function box(u, y, ds, ty, w, h, l, seed, r, g, b, e, yaw, fol, hue, vis) {
     if (nb >= MAXB) return;
+    var gone = vis === undefined ? 0 : clamp(1 - vis, 0, 1), hz = 1 + 14 * gone * gone;
     put(bx[0], nb, u, y, ds, ty); put(bx[1], nb, w, h, l, seed); put(bx[2], nb, r, g, b, e); /* landmarks sit past the fog's reach, so they take a thinner cut of it */
-    put(bx[3], nb++, yaw || 0, fol === undefined ? 1 : fol, hue || 0, fol === 0 ? .38 : 1);
+    put(bx[3], nb++, yaw || 0, (fol === undefined ? 1 : fol) + gone * .4, hue || 0, /* the follow flag has room for a passenger */
+       (fol === 0 ? .38 : 1) * hz);
   }
   function line(u, y, ds, rad, du, dy, dds, fol, r, g, b, hard) {
     if (nl >= MAXL) return;
@@ -2369,7 +2988,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   var PROGS = [['sky', 'skyV', 'skyF'], ['gnd', 'gndV', 'gndF'], ['road', 'roadV', 'roadF'], ['box', 'boxV', 'boxF'], ['sgn', 'sgnV', 'sgnF'], ['plm', 'plmV', 'plmF'], ['tun', 'tunV', 'tunF'],
-      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF']];
+      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF'], ['flr', 'flrV', 'flrF']];
   /* sixteen programs linked back to back is a visible freeze: hand them to
      the driver first and only build once it says they are ready */
   function warm(done) {
@@ -2460,55 +3079,60 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   /* ---------- the set: everything standing beside the road ---------- */
   var LAMP = 36, TUN_P = 640, TUN_L = 190, TUN_O = 300;
   var tun = { a: 0, s: 0, on: false };
-  /* a tunnel owns a distance range; props politely stay out of it */
-  function tunnels(D, T, lo, hi) {
-    tun.on = false; tun.a = 0;
-    for (var i = Math.floor((D + lo - TUN_O) / TUN_P) - 1; i <= Math.ceil((D + hi) / TUN_P); i++) {
-      var s = i * TUN_P + TUN_O - D; if (s > hi || s + TUN_L < lo) continue;
-      var z = T + (s + TUN_L / 2) / KM; if (z < 2.22 || z > 2.93) continue;
-      tun.on = true; tun.s = s;
-      if (s < 4 && s + TUN_L > -4) tun.a = Math.min(smooth((4 - s) / 14), smooth((s + TUN_L + 4) / 14));
-    }
+  /* one tunnel, and it stands in the journey, not in the odometer: idling
+     inside it is a longer tunnel, never a portal that pops up in the way */
+  function tunnels(T, lo, hi) {
+    var s = (2.665 - T) * KM; tun.on = s < hi && s + TUN_L > lo; tun.a = 0; tun.s = s;
+    if (tun.on && s < 6 && s + TUN_L > -6) tun.a = Math.min(smooth((6 - s) / 22), smooth((s + TUN_L + 6) / 22));
   }
   function inTun(s) { return tun.on && s > tun.s - 8 && s < tun.s + TUN_L + 8; }
   var NEON = [[1, .08, .8], [.05, .85, 1], [.62, .2, 1], [1, .45, .15]];
 
-  function dress(T, D, time, st, camW, lo, hi) {
+  function dress(T, D, time, st, camW, lo, hi, cu, cs) {
     nb = nl = ns = np = 0;
     var i, s, z, e, k, side, u, h, w, r, a, b;
     var blur = st.blur, beat = st.bass || 0;
-    tunnels(D, T, lo, hi);
+    tunnels(T, lo, hi);
+    var vis;
+    /* what the bay hides ahead of us and the night takes behind us */
+    var v1 = 1 - smooth((T - .26) / .32), v2 = smooth((T - 1.95) / .3);
+    function town(s) { return (1 - v1 * smooth((s - 230) / 190)) * (1 - v2 * smooth((-s - 250) / 230)); }
+    /* a district ends one building at a time, each at its own address */
+    /* far off it can be half there; by the time we are alongside it has
+       made up its mind, so nobody drives past a ghost */
+    function lot(e, k, s) { return smooth((e - .06 - rnd(k, 14) * .88) / mix(.03, .34, smooth((Math.abs(s) - 80) / 130)) + .5); }
     function each(pitch, off, fn) {
       for (var i = Math.ceil((D + lo - off) / pitch); i * pitch + off - D <= hi; i++) { var s = i * pitch + off - D; fn(i, s, T + s / KM); }
     }
     /* TRK 02 — the canyon: street wall, second row, giants in the haze */
     each(25, 0, function (i, s, z) {
-      e = env(z, .66, .9, 1.88, 2.04); if (e < .02) return;
+      var on = env(z, .64, .9, 1.84, 2.08), tw = town(s); if (on < .02 || tw < .02) return;
       for (side = -1; side <= 1; side += 2) {
         k = i * 2 + (side > 0 ? 1 : 0); r = rnd(k, 1);
+        vis = tw * lot(on, k, s); if (vis < .03) continue; e = 1;
         w = 15 + rnd(k, 2) * 9; h = (14 + r * r * 66) * e; u = side * (13.2 + w / 2 + rnd(k, 3) * 2.5);
-        box(u, 0, s, 1, w, h, 21 + rnd(k, 4) * 3, rnd(k, 5), 1, 1, 1, 1, 0, 1, rnd(k, 6));
-        if (r > .45) box(u + side * 1.5, h, s, 1, w * .62, h * .42, 13, rnd(k, 7), 1, 1, 1, 1, 0, 1, rnd(k, 6));
-        if (h > 48) { box(u, h * (r > .45 ? 1.42 : 1), s, 0, .3, 12 * e, .3, 0, .05, .02, .08, 0); line(u, h * (r > .45 ? 1.42 : 1) + 12 * e, s, 1.6, 0, 0, 0, 1, 1.2, .08, .1, 0); }
+        box(u, 0, s, 1, w, h, 21 + rnd(k, 4) * 3, rnd(k, 5), 1, 1, 1, 1, 0, 1, rnd(k, 6), vis);
+        if (r > .45) box(u + side * 1.5, h, s, 1, w * .62, h * .42, 13, rnd(k, 7), 1, 1, 1, 1, 0, 1, rnd(k, 6), vis);
+        if (h > 48) { box(u, h * (r > .45 ? 1.42 : 1), s, 0, .3, 12 * e, .3, 0, .05, .02, .08, 0, 0, 1, 0, vis); line(u, h * (r > .45 ? 1.42 : 1) + 12 * e, s, 1.6, 0, 0, 0, 1, 1.2 * vis, .08 * vis, .1 * vis, 0); }
         /* signs hang over the pavement, facing traffic, or run down the wall */
-        if (e > .7 && rnd(k, 8) < .62) {
+        if (vis > .5 && rnd(k, 8) < .62) {
           var cell = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15][(rnd(k, 9) * 12) | 0], vert = rnd(k, 10) < .42 ? 1 : 0, sw = vert ? 9 + rnd(k, 11) * 5 : 6 + rnd(k, 11) * 3.5;
           var sy = vert ? 7 + sw / 2 + rnd(k, 12) * 5 : 6.4 + rnd(k, 12) * 7, su = side * (vert ? 11.4 : 13.2 - sw * .32);
-          sign(su, sy, s - 11, cell, sw, sw / 2, 1.15, vert, 0, 0, 0);
-          a = NEON[(rnd(k, 9) * 4) | 0]; line(su, sy, s - 11.1, sw * .62, 0, 0, 0, 1, a[0] * .16, a[1] * .16, a[2] * .16, 0);
+          sign(su, sy, s - 11, cell, sw, sw / 2, 1.15 * smooth(vis * 2 - 1), vert, 0, 0, 0);
+          a = NEON[(rnd(k, 9) * 4) | 0]; b = .16 * smooth(vis * 2 - 1); line(su, sy, s - 11.1, sw * .62, 0, 0, 0, 1, a[0] * b, a[1] * b, a[2] * b, 0);
         }
       }
     });
     each(41, 9, function (i, s, z) {
-      e = env(z, .6, .86, 1.94, 2.2); if (e < .02) return;
-      for (side = -1; side <= 1; side += 2) { k = i * 2 + (side > 0 ? 1 : 0) + 5000; h = (55 + rnd(k, 1) * 75) * e; box(side * (52 + rnd(k, 2) * 26), 0, s, 1, 26 + rnd(k, 3) * 10, h, 28, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5)); }
+      a = env(z, .6, .86, 1.94, 2.2); b = town(s); if (a < .02 || b < .02) return;
+      for (side = -1; side <= 1; side += 2) { k = i * 2 + (side > 0 ? 1 : 0) + 5000; vis = b * lot(a, k, s); if (vis < .03) continue; h = 55 + rnd(k, 1) * 75; box(side * (52 + rnd(k, 2) * 26), 0, s, 1, 26 + rnd(k, 3) * 10, h, 28, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5), vis); }
     });
     each(66, 20, function (i, s, z) {
-      e = env(z, .66, .95, 2.0, 2.5); if (e < .02) return;
+      a = env(z, .66, .95, 2.0, 2.5); b = town(s); if (a < .02 || b < .02) return;
       for (side = -1; side <= 1; side += 2) {
-        k = i * 2 + (side > 0 ? 1 : 0) + 9000; h = (105 + rnd(k, 1) * 120) * e; u = side * (120 + rnd(k, 2) * 60);
-        box(u, -15, s, 2, 34 + rnd(k, 3) * 12, h, 34, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5));
-        if (rnd(k, 6) > .5) line(u, h - 12, s, 3.4, 0, 0, 0, 1, 1, .06, .1, 0);
+        k = i * 2 + (side > 0 ? 1 : 0) + 9000; vis = b * lot(a, k, s); if (vis < .03) continue; h = 105 + rnd(k, 1) * 120; u = side * (120 + rnd(k, 2) * 60);
+        box(u, -15, s, 2, 34 + rnd(k, 3) * 12, h, 34, rnd(k, 4), 1, 1, 1, 1, 0, 1, rnd(k, 5), vis);
+        if (rnd(k, 6) > .5) line(u, h - 12, s, 3.4, 0, 0, 0, 1, vis, .06 * vis, .1 * vis, 0);
       }
     });
 
@@ -2532,8 +3156,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     each(24, 12, function (i, s, z) {
       for (side = -1; side <= 1; side += 2) {
         k = i * 2 + (side > 0 ? 1 : 0) + 200; r = rnd(k, 1); e = 0;
-        if (z < .78) e = i % 2 === 0 || r > .8 ? 1 : 0; else if (z < 1.95) e = r < .3 ? .9 : 0; else if (z > 3.0 && z < 4.12) e = side < 0 ? (r < .42 ? 1 : 0) : (r < .7 ? 1 : 0);
-        if (z > .7 && z < .82) e *= Math.abs(z - .76) / .06; if (z > 4.04) e *= clamp((4.12 - z) / .08, 0, 1); if (z > 2.9 && z < 3.06) e *= clamp((z - 3) / .06, 0, 1);
+        if (z < .78) e = i % 2 === 0 || r > .8 ? 1 : 0; else if (z < 1.95) e = r < .3 ? .9 : 0; else if (z > 3.0 && z < 4.2) e = side < 0 ? (r < .42 ? 1 : 0) : (r < .7 ? 1 : 0);
+        if (z > .7 && z < .82) e *= Math.abs(z - .76) / .06; if (z > 3.96) e *= clamp((4.2 - z) / .24, 0, 1); if (z > 2.9 && z < 3.06) e *= clamp((z - 3) / .06, 0, 1);
         if (e > .02) palm(side * (z > 3 && side > 0 ? 12.5 + r * 5 : 10.7), -.1, s, (8.5 + rnd(k, 2) * 5) * e, rnd(k, 3));
       }
     });
@@ -2542,19 +3166,21 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     each(12, 0, function (i, s, z) {
       if (z < .7) for (side = -1; side <= 1; side += 2) { box(side * 11.8, .75, s, 0, .08, .08, 12.1, 0, .16, .06, .2, 0); box(side * 11.8, 0, s, 0, .1, .8, .1, 0, .1, .04, .14, 0); }
       else if (z > 1.99 && z < 2.97 && !inTun(s)) for (side = -1; side <= 1; side += 2) { box(side * 9.9, 0, s, 3, .5, 1.0, 12.1, .3, .2, .13, .2, 0); line(side * 9.6, .8, s, .22, 0, 0, 0, 1, 1, .5, .15, 0); }
-      else if (z > 2.97 && z < 4.1) {
+      else if (z > 2.97 && z < 4.14) {
         box(-9.6, .48, s, 0, .07, .3, 12.1, 0, .34, .3, .46, 0); box(-9.6, 0, s - 3, 0, .12, .75, .12, 0, .14, .1, .2, 0); box(-9.6, 0, s + 3, 0, .12, .75, .12, 0, .14, .1, .2, 0);
-        line(-9.5, .66, s, .16, 0, 0, 0, 1, 1.2, .3, .25, 0); if (i & 1) line(9.4, .7, s, .16, 0, 0, 0, 1, .9, .85, 1, 0);
+        line(-9.5, .66, s, .16, 0, 0, 0, 1, 1.2, .3, .25, 0); if (i & 1) line(11.6, .7, s, .16, 0, 0, 0, 1, .9, .85, 1, 0);
       }
     });
 
     /* TRK 03 — overpasses and the green signs that know nothing */
     each(TUN_P / 2, TUN_O + TUN_L + 130, function (i, s, z) {
-      if (z < 2.06 || z > 2.92 || inTun(s)) return;
-      box(0, 8.6, s, 3, 90, 1.7, 11, .5, .17, .11, .19, 0, .12); box(0, 10.3, s - 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12); box(0, 10.3, s + 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12);
-      for (side = -1; side <= 1; side += 2) { box(side * 13, -15, s, 3, 2, 23.8, 3, .7, .16, .1, .18, 0); line(side * 5, 8.45, s - 4, .5, 0, 0, 8, 1, 1, .5, .16, 1); }
+      if (z < 2.0 || z > 2.92 || inTun(s)) return;
+      /* never first seen in full: air on both ends of its life */
+      vis = smooth((z - 2.0) / .07) * (s < tun.s ? smooth((tun.s - 14 - s) / 40) : 1); if (vis < .03) return;
+      box(0, 8.6, s, 3, 90, 1.7, 11, .5, .17, .11, .19, 0, .12, 1, 0, vis); box(0, 10.3, s - 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12, 1, 0, vis); box(0, 10.3, s + 5.4, 3, 90, .9, .3, .2, .2, .13, .22, 0, .12, 1, 0, vis);
+      for (side = -1; side <= 1; side += 2) { box(side * 13, -15, s, 3, 2, 23.8, 3, .7, .16, .1, .18, 0, 0, 1, 0, vis); line(side * 5, 8.45, s - 4, .5, 0, 0, 8, 1, vis, .5 * vis, .16 * vis, 1); }
       /* somebody up there is going the other way */
-      for (a = 0; a < 4; a++) { b = ((rnd(i, a) * 90 + time * (a & 1 ? 14 : -12)) % 90 + 90) % 90 - 45; line(b, 11.6, s + (a & 1 ? 2 : -2), .7, a & 1 ? -1.4 : 1.4, 0, 0, 1, a & 1 ? .9 : 1, a & 1 ? .85 : .08, a & 1 ? .7 : .1, 0); }
+      for (a = 0; a < 4; a++) { b = ((rnd(i, a) * 90 + time * (a & 1 ? 14 : -12)) % 90 + 90) % 90 - 45; line(b, 11.6, s + (a & 1 ? 2 : -2), .7, a & 1 ? -1.4 : 1.4, 0, 0, 1, (a & 1 ? .9 : 1) * vis, (a & 1 ? .85 : .08) * vis, (a & 1 ? .7 : .1) * vis, 0); }
     });
     each(TUN_P / 2, TUN_O + TUN_L + 32, function (i, s, z) {
       if (z < 2.05 || z > 2.94 || inTun(s)) return;
@@ -2565,21 +3191,31 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
 
     /* traffic: oncoming whites, overtaken reds. Position is pure time and
        distance, so it is the same traffic for everybody. */
-    function vehicle(u, s, dir, k) {
-      var p = roadP(u, 1, s), dx = p[0] - camW[0], dz = p[2] - camW[2]; if (dx * dx + dz * dz < 46) return;
-      var sl = 1.5 + blur * 16;
-      box(u, .32, s, 0, 1.8, .62, 4.2, 0, .035, .02, .06, 0); box(u, .94, s + .2 * dir, 0, 1.45, .46, 2, 0, .02, .012, .04, 0);
+    /* The camera is a car on this road too. Anything about to run through
+       it moves over a lane well before it gets there, so nothing ever has
+       to blink out in front of the lens. */
+    var cg = roadP(0, 0, 0), ch = Math.atan(rsx(0)), cdx = camW[0] - cg[0], cdz = camW[2] - cg[2];
+    var camU = cdx * Math.cos(ch) + cdz * Math.sin(ch), camS = cdx * Math.sin(ch) - cdz * Math.cos(ch);
+    function vehicle(u, s, dir, vis) {
+      var sg = u < 0 ? -1 : 1, c = camU * sg, need = clamp(c + 2.5 - Math.abs(u), 0, 3);
+      if (c > 1.5 && need > 0) u += sg * need * smooth(1.35 - Math.abs(s - camS) / 40);
+      var p = roadP(u, 1, s), dx = p[0] - camW[0], dz = p[2] - camW[2], d2 = Math.sqrt(dx * dx + dz * dz); if (d2 < 2.4) return;
+      var sl = 1.5 + blur * 16, g = vis * smooth((d2 - 3) / 9);
+      box(u, .32, s, 0, 1.8, .62 * vis, 4.2, 0, .035, .02, .06, 0); box(u, .94 * vis, s + .2 * dir, 0, 1.45, .46 * vis, 2, 0, .02, .012, .04, 0);
       for (var q = -1; q <= 1; q += 2) {
-        line(u + q * .62, .66, s - 2.15, dir < 0 ? .62 : .5, 0, 0, dir < 0 ? sl * .3 : -sl, 1, dir < 0 ? 1.5 : 1.5, dir < 0 ? 1.35 : .05, dir < 0 ? 1.15 : .09, .55);
-        if (dir < 0) line(u + q * .62, .66, s + 2.15, .42, 0, 0, sl, 1, 1.4, .04, .08, .5); else line(u + q * .62, .66, s + 2.15, .55, 0, 0, .3, 1, 1.3, 1.2, 1, .5);
+        line(u + q * .62, .66, s - 2.15, dir < 0 ? .62 : .5, 0, 0, dir < 0 ? sl * .3 : -sl, 1, 1.5 * g, (dir < 0 ? 1.35 : .05) * g, (dir < 0 ? 1.15 : .09) * g, .55);
+        if (dir < 0) line(u + q * .62, .66, s + 2.15, .42, 0, 0, sl, 1, 1.4 * g, .04 * g, .08 * g, .5); else line(u + q * .62, .66, s + 2.15, .55, 0, 0, .3, 1, 1.3 * g, 1.2 * g, 1 * g, .5);
       }
     }
     for (i = 0; i < 16; i++) {
       var span = 900, on = i < 9, v = on ? -(24 + rnd(i, 1) * 8) : 12 + rnd(i, 1) * 5; /* metres per second along the route */
       s = ((rnd(i, 2) * span + i * 61 + time * v - D - lo) % span + span) % span + lo;
       if (s > hi) continue; z = T + s / KM;
-      if (z > 3.02 ? i % 5 || z > 3.95 : (z < .7 && i % 2)) continue;
-      vehicle(on ? -5.6 : 5.6, s, on ? -1 : 1, i);
+      /* the kerb lane empties at the city line: from there on it is the
+         camera's. Each border is crossed by dimming, not by vanishing. */
+      vis = on ? (i % 5 ? 1 - smooth((z - 2.55) / .1) : 1 - smooth((z - 3.8) / .15)) * (i % 2 ? smooth((z - .62) / .12) : 1) : (1 - smooth((z - 1.5) / .16)) * (i % 2 ? smooth((z - .62) / .12) : 1);
+      vis *= smooth((hi - s) / 70) * smooth((s - lo) / 40); /* the lap has to close somewhere */
+      if (vis > .03) vehicle(on ? -5.6 : 5.6, s, on ? -1 : 1, vis);
     }
 
     /* speed made visible: motes along the shoulder, stretched by the pace */
@@ -2612,31 +3248,31 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   function landmarks(T, D, time, st) {
     var i, e, a, x, z, h, w, k;
     /* the town across the bay, swelling as the causeway delivers us */
-    e = env(T, -1, -.5, .72, .98);
+    e = env(T, -1, -.5, .70, .98);
     if (e > .01) {
       k = 1 + smooth(T / .95) * .8;
       for (i = 0; i < 46; i++) {
         a = -.40 + i / 45 * 1.75; z = (1050 + rnd(i, 71) * 260) / k; w = 24 + rnd(i, 72) * 28;
         /* two downtowns, one bay between them: a skyline needs a shape */
         h = 14 + rnd(i, 73) * 26 + 128 * Math.exp(-Math.pow((a - .80) / .17, 2)) * (.45 + .55 * rnd(i, 74)) + 74 * Math.exp(-Math.pow((a - .10) / .15, 2)) * (.4 + .6 * rnd(i, 75));
-        h *= e; x = Math.sin(a) * z;
-        box(x, seaY, Math.cos(a) * z, 2, w, h, w, rnd(i, 76), 1, 1, 1, 1.35, -a, 0, rnd(i, 77));
-        if (h > 80) { box(x, seaY + h, Math.cos(a) * z, 0, 1, 20, 1, 0, .05, .02, .08, 0, 0, 0); line(x, seaY + h + 20, Math.cos(a) * z, 4, 0, 0, 0, 0, 1.3, .06, .12, 0); }
+        x = Math.sin(a) * z;
+        box(x, seaY, Math.cos(a) * z, 2, w, h, w, rnd(i, 76), 1, 1, 1, 1.35, -a, 0, rnd(i, 77), e);
+        if (h > 80) { box(x, seaY + h, Math.cos(a) * z, 0, 1, 20, 1, 0, .05, .02, .08, 0, 0, 0, 0, e); line(x, seaY + h + 20, Math.cos(a) * z, 4, 0, 0, 0, 0, 1.3 * e, .06 * e, .12 * e, 0); }
       }
     }
     /* TRK 03: the same town, now behind us */
-    e = env(T, 1.95, 2.15, 2.75, 3.0);
+    e = env(T, 1.95, 2.3, 2.75, 2.98);
     if (e > .01) for (i = 0; i < 30; i++) {
-      a = 3.1416 - .8 + i / 29 * 1.6; z = 560 + rnd(i, 81) * 200; w = 26 + rnd(i, 82) * 26; h = (30 + rnd(i, 83) * 60 + 120 * Math.exp(-Math.pow((a - 3.05) / .28, 2)) * rnd(i, 84)) * e;
-      box(Math.sin(a) * z, -20, Math.cos(a) * z, 2, w, h, w, rnd(i, 85), 1, 1, 1, 1.2, -a, 0, rnd(i, 86));
+      a = 3.1416 - .8 + i / 29 * 1.6; z = 560 + rnd(i, 81) * 200; w = 26 + rnd(i, 82) * 26; h = (30 + rnd(i, 83) * 60 + 120 * Math.exp(-Math.pow((a - 3.05) / .28, 2)) * rnd(i, 84));
+      box(Math.sin(a) * z, -20, Math.cos(a) * z, 2, w, h, w, rnd(i, 85), 1, 1, 1, 1.2, -a, 0, rnd(i, 86), e);
     }
     /* TRK 04: the mast on the point, and what it is saying */
-    e = env(T, 2.98, 3.2, 4.0, 4.2);
+    e = env(T, 2.9, 3.14, 3.92, 4.24);
     if (e > .01) {
       a = -1.21 + (T - 3.5) * .16; z = 250; x = Math.sin(a) * z; var zz = Math.cos(a) * z, y0 = seaY, H = 52;
-      box(x, y0, zz, 0, 70, 7, 46, 0, .035, .02, .07, 0, .3, 0); box(x + 14, y0 + 5, zz + 4, 0, 34, 6, 30, 0, .035, .02, .07, 0, .8, 0);
+      box(x, y0, zz, 0, 70, 7, 46, 0, .035, .02, .07, 0, .3, 0, 0, e); box(x + 14, y0 + 5, zz + 4, 0, 34, 6, 30, 0, .035, .02, .07, 0, .8, 0, 0, e);
       /* lighthouse body, then lattice mast */
-      box(x, y0 + 7, zz, 0, 6, 17, 6, 0, .42, .36, .55, 0, .4, 0); box(x, y0 + 12, zz, 0, 6.2, 4, 6.2, 0, .5, .05, .16, 0, .4, 0); box(x, y0 + 24, zz, 0, 4, 3, 4, 0, 1.6, 1.3, .8, 1.2 * e, .4, 0); box(x, y0 + 27, zz, 0, 5, 1.4, 5, 0, .3, .04, .1, 0, .4, 0);
+      box(x, y0 + 7, zz, 0, 6, 17, 6, 0, .42, .36, .55, 0, .4, 0, 0, e); box(x, y0 + 12, zz, 0, 6.2, 4, 6.2, 0, .5, .05, .16, 0, .4, 0, 0, e); box(x, y0 + 24, zz, 0, 4, 3, 4, 0, 1.6, 1.3, .8, 1.2 * e, .4, 0, 0, e); box(x, y0 + 27, zz, 0, 5, 1.4, 5, 0, .3, .04, .1, 0, .4, 0, 0, e);
       for (i = 0; i < 7; i++) { var y1 = y0 + 28 + i * 3.6, ww = 2.6 * (1 - i / 9); line(x - ww, y1, zz, .5, ww * 2 * .85, 3.6, 0, 0, .8 * e, .25 * e, .5 * e, .6); line(x + ww, y1, zz, .5, -ww * 2 * .85, 3.6, 0, 0, .8 * e, .25 * e, .5 * e, .6); }
       var ty = y0 + 28 + 27; line(x, y0 + 28, zz, .45, 0, 27, 0, 0, .7 * e, .5 * e, .9 * e, .6); line(x, ty, zz, 7, 0, 0, 0, 0, .1 * e, .95 * e, 1.1 * e, .1);
       /* carrier rings, facing the listener */
@@ -2654,8 +3290,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     /* TRK 06: the place we were going, standing in the light */
     e = env(T, 4.7, 5.0, 6, 7);
     if (e > .01) for (i = 0; i < 34; i++) {
-      k = i & 1 ? 1 : -1; x = k * (64 + (i >> 1) * 17 + rnd(i, 91) * 9); w = 11 + rnd(i, 92) * 12; h = (12 + rnd(i, 93) * 30 + (k > 0 ? 54 : 30) * Math.exp(-Math.pow((Math.abs(x) - 165) / 48, 2)) * (.5 + .5 * rnd(i, 97))) * e;
-      box(x, -2, 760 - rnd(i, 94) * 60, 0, w, h, w, 0, .06, .008, .09, 0, 0, 0, 0);
+      k = i & 1 ? 1 : -1; x = k * (64 + (i >> 1) * 17 + rnd(i, 91) * 9); w = 11 + rnd(i, 92) * 12; h = (12 + rnd(i, 93) * 30 + (k > 0 ? 54 : 30) * Math.exp(-Math.pow((Math.abs(x) - 165) / 48, 2)) * (.5 + .5 * rnd(i, 97)));
+      box(x, -2, 760 - rnd(i, 94) * 60, 0, w, h, w, 0, .06, .008, .09, 0, 0, 0, 0, e);
     }
   }
 
@@ -2674,6 +3310,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     st = st || {}; W = st.W || innerWidth; H = st.H || innerHeight;
     gov.fit(cv, W, H);
     var w = cv.width, h = cv.height, asp = w / h, port = asp < .82, dt = st.dt || 0;
+    var Tc = T; if (st.place !== undefined && !st.rm) T = st.place; /* Tc: where the tape is; T: where the car is */
     var D = st.d === undefined ? T * KM : st.d, rm = !!st.rm, beat = rm ? .3 : (st.bass || 0);
     moodAt(T);
     amp[0] = mood[3]; amp[1] = mood[4];
@@ -2686,8 +3323,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     /* where the car is: right lane until the road runs out of lanes, then
        the middle, then gone up the light */
     var cu = 1.85 * (1 - smooth((T - 4.75) / .3)), cs = T > 5.05 ? Math.pow((T - 5.05) / .8, 3) * 130 : 0;
-    var c = camAt(T); if (ACI.B3D.pose) for (var pk in ACI.B3D.pose) c[pk] = ACI.B3D.pose[pk]; /* stills rig */
-    var D2R = Math.PI / 180, dist = c.dist * (port ? c.md : 1), sh = rm ? 0 : clamp(sm.sp / 160, 0, 1);
+    var c = camAt(Tc, port); if (ACI.B3D.pose) for (var pk in ACI.B3D.pose) c[pk] = ACI.B3D.pose[pk]; /* stills rig */
+    var D2R = Math.PI / 180, dist = c.dist, sh = rm ? 0 : clamp(sm.sp / 160, 0, 1);
     if (asp >= .82 && asp < 1.45) dist *= 1 + (1.45 - asp) * .35;
     var az = c.az * D2R, el = c.el * D2R, hd = Math.atan(rsx(0)) * .92;
     var bw = rm ? 0 : Math.sin(time * .43) * .012 + Math.sin(time * .29) * .01;
@@ -2700,7 +3337,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     var jx = (Math.sin(time * 31) + Math.sin(time * 47.3)) * .006 * sh, jy = (Math.sin(time * 37.7) + Math.sin(time * 53.1)) * .008 * sh;
     eye[0] += jx; eye[1] = Math.max(eye[1] + jy, tg[1] - c.ty + .42);
     var fov = (c.fov + sm.blur * 13 + (st.turbo ? 5 : 0)) * D2R; if (port) fov = Math.min(1.22, fov * 1.22);
-    var tanF = Math.tan(fov / 2), sx = port ? c.mx : c.sx, sy = port ? c.my : c.sy;
+    var tanF = Math.tan(fov / 2), sx = c.sx, sy = c.sy;
     var near = .2, pr = M.persp(fov, asp, near, 3200); pr[8] = -sx; pr[9] = -sy;
     lean += ((-rsx(30) + rsx(0)) * .25 - lean) * (rm ? 1 : Math.min(1, dt * 2));
     var up = [Math.sin(lean) * .6, 1, 0], vw = M.look(eye, tg, up), vp = M.mul(pr, vw);
@@ -2708,12 +3345,12 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
 
     /* the sun: two radii of story. It clears the horizon through TRK 05 and
        then simply keeps coming. */
-    var rise = smooth((T - 4.3) / .75), sw = smooth((T - 5) / 1), sR = .05 + .085 * rise + .36 * sw;
-    sun[1] = sR; sun[0] = sR * (-1 + 1.62 * rise) + sw * .02; sun[2] = smooth((T - 4.28) / .3);
+    var rise = smooth((T - 4.58) / .62), sw = smooth((T - 5) / 1), sR = .05 + .085 * rise + .36 * sw;
+    sun[1] = sR; sun[0] = sR * (-1 + 1.62 * rise) + sw * .02; sun[2] = smooth((T - 4.3) / .4); /* the glow is up long before the disc is */
     var mA = -.96, me = .30, mo = env(T, 2.8, 3.15, 4.15, 4.6);
     moon[0] = Math.sin(mA) * Math.cos(me); moon[1] = Math.sin(me); moon[2] = -Math.cos(mA) * Math.cos(me); moon[3] = mo;
     /* water keeps its own level while the road goes over hills */
-    seaY = (T > 2 ? -11 : -2.6) - amp[1] * (4.5 * Math.sin(ph[2]) + 1.1 * Math.sin(ph[3])) * (T > 2 ? 1 : 0);
+    var hiSea = smooth((T - 1.3) / .8); seaY = mix(-2.6, -11 - amp[1] * (4.5 * Math.sin(ph[2]) + 1.1 * Math.sin(ph[3])), hiSea);
 
     var fwd = -fw3[2] / Math.hypot(fw3[0], fw3[2] || .001), hi = 90 + 650 * smooth((fwd + 1.05) / 1.5), lo = -(90 + 650 * smooth((1.05 - fwd) / 1.5));
     if (GL.coarse) { hi *= .85; lo *= .85; }
@@ -2735,7 +3372,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     upload(E.box, bx); upload(E.lin, li); upload(E.sgn, sg); upload(E.plm, pm);
 
     var lampD = Math.ceil(D / LAMP) * LAMP - D; /* the next lamp ahead of the car */
-    var lampK = T < 2.9 ? (1 - tun.a) : 0;
+    var lampK = (1 - tun.a) * (1 - smooth((T - 2.8) / .15)), brk = (st.brake || 0) * (1 - smooth((T - 4.8) / .3));
     function solids(mir) {
       common(P.box, vp, eye, T, D, time, beat, mir); E.box.draw(undefined, nb);
       if (ns) { common(P.sgn, vp, eye, T, D, time, beat, mir); P.sgn.tex('uAtl', 0, tex); E.sgn.draw(undefined, ns); }
@@ -2744,7 +3381,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       if (carOn) {
         var mm = mir > 0 ? mo3 : mirM;
         common(P.car, vp, eye, T, D, time, beat, mir);
-        P.car.tex('uAtl', 0, tex).set({ uMo: mm, uPop: pop, uHead: head, uBrake: T > 5 ? 0 : (st.braking ? 1 : 0), uLit: lit, uSpin: clamp(sm.sp / 45, 0, 1) * (rm ? .3 : 1), uCar: [cu, cs, T > 5.4 ? .6 : 1, 0],
+        P.car.tex('uAtl', 0, tex).set({ uMo: mm, uPop: pop, uHead: head, uBrake: brk, uLit: lit, uSpin: clamp(sm.sp / 45, 0, 1) * (rm ? .3 : 1), uCar: [cu, cs, 1 - .4 * smooth((T - 5.2) / .4), 0],
           uCp: cp, uFwd: [-Math.sin(yaw), 0, -Math.cos(yaw)], uRgt: [Math.cos(yaw), 0, -Math.sin(yaw)], uLampA: [lampD, 0, Math.round((D + lampD) / LAMP) & 1, lampK] });
         P.car.set({ uWheel: 0, uWh: [0, 0, 0, 0] }); E.car.draw();
         P.car.set({ uWheel: 1 });
@@ -2767,7 +3404,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     solids(1);
     common(P.road, vp, eye, T, D, time, beat, 1);
-    P.road.tex('uRef', 0, ref.t).set({ uDs0: -lo + 40, uDs1: hi + 40, uCar: [cu, cs, carOn ? 1 : 0, 0], uHead: carOn ? head * (T > 4.9 ? .5 : 1) : 0 });
+    P.road.tex('uRef', 0, ref.t).set({ uDs0: -lo + 40, uDs1: hi + 40, uCar: [cu, cs, carOn ? 1 : 0, 0], uHead: carOn ? head * (1 - .5 * smooth((T - 4.6) / .4)) : 0 });
     E.road.draw();
     common(P.gnd, vp, eye, T, D, time, beat, 1);
     /* one hundred rows of lattice, spent where the lens is looking */
@@ -2777,10 +3414,10 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     common(P.sky, vp, eye, T, D, time, beat, 1);
     P.sky.set({ uRay: [tanF * asp, tanF, sx, sy], uR: rt3, uU: up3, uF: fw3, uCloud: [mood[9], mood[10]] }); GL.quad(gl);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-    var stars = env(T, .75, 1.6, 5.0, 5.5) * (T < 2.9 ? .35 : 1) * (T < .9 ? .5 : 1) * (1 - tun.a);
-    if (stars > .01) { common(P.star, vp, eye, T, D, time, beat, 1); P.star.set({ uPx: [w / 2, h / 2], uWarp: rm ? env(T, 4.1, 4.5, 5.2, 5.5) * .35 : env(T, 4.05, 4.4, 5.0, 5.4) * (.35 + .65 * sm.blur), uA: stars * .95 }); E.star.draw(undefined, E.nStar); }
+    var stars = env(T, .75, 1.6, 4.9, 5.5) * mix(.35, 1, smooth((T - 2.75) / .4)) * (1 - tun.a);
+    if (stars > .01) { common(P.star, vp, eye, T, D, time, beat, 1); P.star.set({ uPx: [w / 2, h / 2], uWarp: rm ? env(T, 4.0, 4.5, 4.9, 5.4) * .35 : env(T, 3.95, 4.42, 4.75, 5.35) * (.35 + .65 * sm.blur), uA: stars * .95 }); E.star.draw(undefined, E.nStar); }
     lights(1, [w / 2, h / 2]);
-    if (carOn && head > .02) { P.cone.use().set({ uVP: vp, uMo: mo3, uCam: eye, uCol: [1, .84, .58, head * (.085 + mood[1] * 14) * (1 + lit) * (T > 4.6 ? .5 : 1)] }); E.cone.draw(); }
+    if (carOn && head > .02) { P.cone.use().set({ uVP: vp, uMo: mo3, uCam: eye, uCol: [1, .84, .58, head * (.085 + mood[1] * 14) * (1 + lit) * (1 - .5 * smooth((T - 4.4) / .4))] }); E.cone.draw(); }
     var rain = env(T, .72, .98, 1.86, 2.06);
     if (rain > .01) {
       common(P.rain, vp, eye, T, D, time, beat, 1);
@@ -2788,9 +3425,19 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       /* rain falls in the world; we are the ones moving */
       P.rain.set({ uPx: [w / 2, h / 2], uFl: h / 2 / tanF, uVel: [-1.5, -15, rv], uOff: [tr * 1.5, tr * 15, -(D % 4600)], uCol: [.62, .72, 1, .46 * rain] }); E.rain.draw(undefined, E.nRain);
     }
+    /* FIRST LIGHT: the whiteout belongs to the sun. It opens at the disc and
+       spreads until it is the frame, then lets go a little so the card that
+       follows sits in morning, not in a bulb. */
+    var gb = clamp((T - 5.3) / .7, 0, 1), tail = clamp(st.tail || 0, 0, 1);
+    if (gb > .002) {
+      var sp = M.pt(vp, [eye[0], eye[1] + sR * 900 * .9, eye[2] - 900]), sg2 = .4 + 2.3 * gb * gb;
+      gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      P.flr.use().set({ uC: [sp[0] / sp[3], sp[1] / sp[3]], uAsp: asp, uK: [3.6 * Math.pow(gb, 2.6) * (1 - .84 * smooth(tail)), sg2, 0, 0] }); GL.quad(gl);
+      gl.enable(gl.DEPTH_TEST);
+    }
     gl.depthMask(true); gl.disable(gl.BLEND);
 
-    var white = smooth((T - 5.78) / .22) * .94;
+    var white = smooth((T - 5.86) / .18) * mix(.8, .06, smooth(tail));
     R.end({ bloom: mood[2], thresh: .72, aberr: .005 + sm.blur * .016 + (st.turbo ? .006 : 0), vig: .42, grain: rm ? 0 : .022, t: time, expo: 1.06, fade: [1, .965, .79, white] });
 
     /* where the car ended up on screen, for the tap target */
@@ -2802,7 +3449,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   function carLights(u, s, head, lit, facing, beat, T, st) {
     /* offsets follow the bend because the capsule itself is on the road */
     var back = clamp(-facing + .25, 0, 1), front = clamp(facing, 0, 1), q;
-    var br = (st.braking ? 1.6 : 1) * (1 + beat * .2);
+    var br = (1 + .6 * (st.brake || 0)) * (1 + beat * .2);
     line(u - .86, .72, s - 2.2, .62, .5, 0, 0, 1, .55 * back * br, .02 * br, .07 * back * br, 0);
     line(u + .36, .72, s - 2.2, .62, .5, 0, 0, 1, .55 * back * br, .02 * br, .07 * back * br, 0);
     if (head > .02) for (q = -1; q <= 1; q += 2) {
@@ -2814,7 +3461,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   ACI.B3D = {
-    KM: KM, ready: false, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
+    KM: KM, ready: false, place: 0, advance: advance, camAt: camAt, moodAt: function (T) { moodAt(T); return [].slice.call(skC).concat([].slice.call(skT), mood.slice(1)); }, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
     supported: function () { return GL.supported(); },
     /* init(canvas, {onReady, onFail, onLost, onRestored}) → bool. False means
        "stay 2D" at once; otherwise onReady or onFail follows when the shaders
@@ -2885,9 +3532,6 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
   var smooth = function (x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  /* Monotone dwell remap: f(0)=0, f(1)=1, camera settles mid-scene where the
-     copy peaks. (1-L)x + L(4(x-.5)^3+.5). */
-  var lingerEase = function (x, L) { var c = x - 0.5; return (1 - L) * x + L * (4 * c * c * c + 0.5); };
   /* Trapezoid presence envelope over journey time */
   function env(T, a, b, c, d) {
     if (T <= a || T >= d) return 0;
@@ -2899,45 +3543,64 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var AE = { on: false };
 
   /* ============================================================
-     JOURNEY LAYOUT — spacer track, six bands, lerped time
+     JOURNEY LAYOUT — spacer track, one pace curve, sprung time
      ============================================================ */
-  var WEIGHTS = [1.5, 1.2, 1.1, 1.2, 1.2, 2.2];
-  var LINGER  = [0.35, 0, 0, 0, 0, 0.25];
-  var N = 6;
+  /* How much page one track of tape costs, in viewport heights, as a smooth
+     function of where we are: a touch slower mid-scene where the copy is
+     read, longer over the title and the sunrise. One curve for the whole
+     tape, because bands with their own speeds change gear at every border. */
+  function pace(T) {
+    return 1.27 - 0.22 * Math.cos(6.283185 * T) + 0.5 * Math.exp(-T * T / 0.09) + 0.85 * smooth((T - 4.85) / 0.7);
+  }
+  var N = 6, TAIL = 1, PN = 240; /* one more unit of time under the end card */
+  var paceY = [0]; /* scroll, in viewports, at every 1/PN of a track */
+  (function () { for (var i = 0; i < (N + TAIL) * PN; i++) paceY.push(paceY[i] + pace((i + 0.5) / PN) / PN); })();
   var track = $('#track');
   var scenes = $$('.scene');
-  var bands = [];
   var vh = innerHeight, laidW = innerWidth, trackH = 1;
-  var targetT = 0, curT = 0;
+  var targetT = 0, curT = 0; /* targetT and curX run on past 6 under the end card; curT stops at 6 */
+  var curX = 0, velX = 0;
+  function yOf(T) {
+    var x = clamp(T, 0, N + TAIL - 0.001) * PN, i = Math.floor(x);
+    return (paceY[i] + (paceY[i + 1] - paceY[i]) * (x - i)) * vh;
+  }
+  /* where a tracklist link lands: mid-scene, except the title card, which is
+     already leaving by then */
+  function stop(i) { return i ? i + 0.5 : 0.1; }
+  function tOf(y) {
+    if (vh < 1) return 0; /* zero-size load: never divide by it */
+    var v = y / vh, a = 0, b = paceY.length - 1;
+    if (v <= 0) return 0; if (v >= paceY[b]) return N + TAIL;
+    while (b - a > 1) { var m = (a + b) >> 1; if (paceY[m] <= v) a = m; else b = m; }
+    return (a + (v - paceY[a]) / (paceY[b] - paceY[a])) / PN;
+  }
 
   function layout() {
     vh = innerHeight; laidW = innerWidth;
-    var off = 0;
-    bands = WEIGHTS.map(function (w) {
-      var s = off * vh; off += w;
-      return { start: s, end: off * vh };
-    });
-    trackH = off * vh + Math.round(vh * 0.5);
+    /* the extra is room for the whiteout to finish before the card arrives */
+    trackH = Math.round(yOf(N) + vh * 0.8);
     track.style.height = trackH + 'px';
     read();
   }
   var vtForce = -1; /* ?vt=N pins journey time without scrolling (capture rig) */
-  function read() {
-    if (vtForce >= 0) { targetT = vtForce; return; }
-    var y = scrollY;
-    var i = 0;
-    for (var k = 0; k < N; k++) { if (y >= bands[k].start) i = k; }
-    var b = bands[i];
-    /* Degenerate bands (zero-size load) must not divide by zero: NaN here
-       poisons curT and every accumulator downstream. */
-    var span = b.end - b.start;
-    var pr = span > 0 ? clamp((y - b.start) / span, 0, 1) : 0;
-    targetT = i + (LINGER[i] ? lingerEase(pr, LINGER[i]) : pr);
+  function read() { targetT = vtForce >= 0 ? vtForce : tOf(scrollY); }
+
+  /* The weight of the car: a critically damped spring from the scrollbar to
+     the tape, solved exactly so any frame rate feels the same. Unlike a lerp
+     it has to build speed as well as lose it, so wheel ticks melt together
+     and a flick lands instead of stopping. */
+  var STIFF = COARSE ? 9.5 : 6.8; /* a finger already brings its own inertia */
+  function follow(dt) {
+    var d = curX - targetT;
+    if (RM || vtForce >= 0) { curX = targetT; velX = 0; }
+    else {
+      var e = Math.exp(-STIFF * dt), j = velX + STIFF * d;
+      curX = targetT + (d + j * dt) * e; velX = (velX - STIFF * j * dt) * e;
+      if (Math.abs(targetT - curX) < 0.00015 && Math.abs(velX) < 0.0006) { curX = targetT; velX = 0; }
+    }
+    curT = clamp(curX, 0, N);
   }
-  var ticking = false;
-  addEventListener('scroll', function () {
-    if (!ticking) { ticking = true; requestAnimationFrame(function () { ticking = false; read(); }); }
-  }, { passive: true });
+  function snap() { curX = targetT; velX = 0; curT = clamp(curX, 0, N); }
 
   /* URL-bar rule: on touch, a height-only resize must not rebuild the track
      (it yanks the scroll position); the canvas backing store still resizes. */
@@ -2967,7 +3630,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
      complete. */
   var B3D = window.ACI && ACI.B3D, use3d = 0;
   var gl3d = $('#world3d'), root = document.documentElement;
-  var st3 = { dt: 0, v: 0, d: 0, bass: 0, rm: false, turbo: false, braking: false, lit: 0 };
+  var st3 = { dt: 0, v: 0, d: 0, bass: 0, rm: false, turbo: false, brake: 0, lit: 0, place: 0, tail: 0 };
   var DRIFT_M = 0.28; /* the idle roll, 85 px/s in the flat world, is 24 m/s here */
   function flat() {
     use3d = 0;
@@ -2998,7 +3661,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   function draw3d(T, time, rm) {
     st3.W = W; st3.H = H; st3.rm = rm;
     /* postcards ignore the idle roll so a track always shows one picture */
-    st3.d = T * B3D.KM + (rm ? 0 : driftDist * DRIFT_M);
+    if (rm) { st3.d = T * B3D.KM; st3.place = T; }
+    st3.tail = rm ? 0 : clamp((curX - N) / 0.3, 0, 1);
     var ok = false;
     try { ok = B3D.render(T, time, st3); } catch (e) { if (window.console) console.error('B3D', e); }
     if (!ok) { flat(); return; }
@@ -3554,10 +4218,15 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       ctx.globalAlpha = 1;
     }
 
-    /* WHITEOUT — the sun takes the frame */
-    var white = smooth((T - 5.78) / 0.22) * 0.94;
-    if (white > 0.005) {
-      ctx.fillStyle = 'rgba(255,246,201,' + white + ')';
+    /* WHITEOUT — opens at the sun, then takes the frame, then lets go a
+       little under the end card */
+    var bl = smooth((T - 5.35) / 0.65) * (1 - 0.3 * clamp((curX - N) / 0.3, 0, 1));
+    if (bl > 0.004) {
+      var wR = Math.max(W, H) * (0.25 + 1.3 * bl), wg2 = ctx.createRadialGradient(W / 2, hor * 0.8, 0, W / 2, hor * 0.8, wR);
+      wg2.addColorStop(0, 'rgba(255,246,201,' + (0.96 * Math.min(1, bl * 1.6)).toFixed(3) + ')');
+      wg2.addColorStop(0.45, 'rgba(255,214,150,' + (0.9 * bl).toFixed(3) + ')');
+      wg2.addColorStop(1, 'rgba(255,170,130,' + (0.8 * bl * bl).toFixed(3) + ')');
+      ctx.fillStyle = wg2;
       ctx.fillRect(0, 0, W, H);
     }
 
@@ -3573,7 +4242,9 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
      ============================================================ */
   var driftC = $('#driftfx'), dctx = driftC ? driftC.getContext('2d') : null;
   var driftImg = dctx ? dctx.createImageData(160, 90) : null;
-  function driftTent(T) { return clamp(1 - Math.abs(T - 4.8) / 0.32, 0, 1); }
+  /* only the flat drive swaps cameras; the 3D one is a single shot and has
+     nothing to hide */
+  function driftTent(T) { return use3d ? 0 : smooth(1 - Math.abs(T - 4.8) / 0.34); }
   function paintDrift(a) {
     if (!dctx) return;
     if (a < 0.02 || RM) { driftC.style.opacity = 0; return; }
@@ -3598,21 +4269,32 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var STORY_TIMES = ['21:47', '22:13', '00:08', '02:26', '04:51', '05:58'];
   var STORY_STATUS = ['WESTBOUND / THE CALL', 'CITY LIMITS / NO RSVP', 'PACIFIC / THE DEADLINE', 'COAST HWY / SIGNAL ACQUIRED', 'OFF-MAP / KEEP GOING', 'FIRST LIGHT / LINE OPEN'];
 
+  /* [first ink, fully in, starts to go, gone]. Neighbours share a sliver of
+     time while both are under a tenth, so the page never sits empty and two
+     blocks are never legible at once (on a phone they share one spot). */
+  var SHOW = [[-2, -1, 0.34, 0.68], [0.95, 1.30, 1.72, 2.04], [1.96, 2.30, 2.70, 3.03], [2.97, 3.30, 3.72, 4.04], [3.96, 4.30, 4.70, 5.03], [4.96, 5.26, 5.54, 5.80]];
+  /* which way the background slides past the lens as each one comes and
+     goes: the type is carried by the same pan as the street behind it.
+     The last one has no pan. It rises, like the thing behind it. */
+  var FROM = [0, -1, -1, 1, 1, 0], AWAY = [1, 1, -1, -1, 1, 0];
   function choreo(T) {
     for (var i = 0; i < N; i++) {
-      var pr = clamp(T - i, 0, 1);
-      var op;
-      if (i === 0) op = T > 1 ? 0 : smooth(1 - pr / 0.62);
-      else if (i === N - 1) op = T < i ? 0 : smooth(pr / 0.4) * (1 - smooth((T - 5.72) / 0.2));
-      else op = (T < i || T > i + 1) ? 0 : smooth(1 - Math.abs(pr - 0.5) / 0.5);
+      var sh = SHOW[i], kin = smooth((T - sh[0]) / (sh[1] - sh[0])), kout = smooth((T - sh[2]) / (sh[3] - sh[2]));
+      var op = kin * (1 - kout);
+      /* postcards want the card there, not halfway there. Moving, the last tenth
+         goes: a drive parked on a border showed two cards as grey smudges */
+      op = RM ? smooth(op * 2.2) : smooth((op - 0.12) / 0.88);
       var el = scenes[i];
-      if (Math.abs(op - sceneOps[i]) > 0.008 || (op === 0) !== (sceneOps[i] === 0)) {
+      if (Math.abs(op - sceneOps[i]) > 0.002 || (op !== sceneOps[i] && (op === 0 || op === 1))) {
         sceneOps[i] = op;
         el.style.opacity = op.toFixed(3);
         el.style.visibility = op < 0.004 ? 'hidden' : 'visible';
         el.classList.toggle('on', op > 0.5);
       }
-      if (op > 0 && !RM) el.style.setProperty('--drift', ((0.5 - pr) * 4).toFixed(2) + 'vh');
+      if (op > 0 && !RM) {
+        var amt = W < 700 ? 14 : 34, dx = (FROM[i] * (1 - kin) + AWAY[i] * kout) * amt, dy = i === N - 1 ? (1 - kin) * 26 - kout * 30 : 0;
+        el.style.setProperty('--dx', dx.toFixed(1) + 'px'); el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+      }
     }
     var ix = clamp(Math.floor(T + 0.0001), 0, N - 1);
     var progress = Math.round(clamp(T / N, 0, 1) * 200) / 200;
@@ -3643,8 +4325,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     l.addEventListener('click', function (ev) {
       ev.preventDefault();
       var i = +l.dataset.i;
-      var b = bands[i];
-      scrollTo({ top: b.start + (b.end - b.start) * 0.5, behavior: RM ? 'auto' : 'smooth' });
+      scrollTo({ top: yOf(stop(i)), behavior: RM ? 'auto' : 'smooth' });
       /* replaceState fires no hashchange and no scroll; hashJump only reads
          the hash at ignition, so the URL can reflect the track safely */
       try { history.replaceState(null, '', '#trk0' + (i + 1)); } catch (e) {}
@@ -3726,7 +4407,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var lastNow = performance.now();
   var velSm = 0, lastY = scrollY, mphShown = '';
   var turboLeft = 0, idleSpeed = 85;
-  var lastStaticIx = -1, skip3 = 0, lastPos = null;
+  var lastStaticIx = -1, skip3 = 0, lastPos = null, bornAt = performance.now();
 
   function frame(now) {
     requestAnimationFrame(frame);
@@ -3738,14 +4419,14 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     /* Recover from a zero-size load (hidden tab, collapsed pane): the first
        frame with a real viewport re-lays the whole journey out. Snap curT —
        nothing was ever visible, so this is a power-on, not a rewind. */
-    if (vh < 2 && innerHeight > 2) { layout(); resizeCanvas(); curT = targetT; }
+    if (vh < 2 && innerHeight > 2) { layout(); resizeCanvas(); snap(); }
 
     if (turboLeft > 0) turboLeft = Math.max(0, turboLeft - dt);
 
-    /* lerp the journey time; dt-normalized so flicks feel like inertia */
-    var k = RM ? 1 : 1 - Math.pow(0.82, dt * 60);
-    curT += (targetT - curT) * k;
-    if (Math.abs(targetT - curT) < 0.0004) curT = targetT;
+    read();
+    /* a restored scroll position is where we start, not a race to get there */
+    if (now - bornAt < 1500 && Math.abs(targetT - curX) > 0.6) snap();
+    follow(Math.min(0.1, Math.max(0, rawDt / 1000)));
 
     /* the world keeps rolling a little even when you don't scroll */
     if (!RM && !document.hidden) driftDist += dt * idleSpeed * (turboLeft > 0 ? 4.2 : 1);
@@ -3758,7 +4439,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     var v = dt > 0 ? Math.abs(y - lastY) / dt : 0;
     lastY = y;
     velSm += (v - velSm) * Math.min(1, dt * 7);
-    var mph = RM ? '--' : (turboLeft > 0 ? '88' : pad2(Math.min(88, Math.round((curT >= 5.85 ? 0 : 30) + velSm * 0.04))));
+    var mph = RM ? '--' : (turboLeft > 0 ? '88' : pad2(Math.min(88, Math.round(30 * (1 - smooth((curT - 5.7) / 0.25)) + velSm * 0.04))));
     if (mph !== mphShown && dashMph) {
       mphShown = mph;
       dashMph.textContent = mph;
@@ -3766,11 +4447,15 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
 
     /* what the 3D set needs to know: signed ground speed, brake, record */
     if (use3d) {
-      var pos = curT * B3D.KM + driftDist * DRIFT_M;
+      var pos = B3D.advance(curT, document.hidden ? 0 : dt * idleSpeed * (turboLeft > 0 ? 4.2 : 1) * DRIFT_M, RM);
+      st3.d = pos; st3.place = B3D.place;
       var gv = lastPos === null || dt <= 0 ? 0 : (pos - lastPos) / dt;
       lastPos = pos;
       st3.v += (gv - st3.v) * Math.min(1, dt * 8);
-      st3.braking = gv < st3.v - 14 || gv < -5;
+      /* lamps come on with real braking and fade off: a boolean here
+         flickers on every tick of a wheel */
+      var bt = gv < -5 ? 1 : clamp((st3.v - gv - 5) / 18, 0, 1);
+      st3.brake += (bt - st3.brake) * Math.min(1, dt * (bt > st3.brake ? 9 : 3));
       st3.dt = dt; st3.turbo = turboLeft > 0;
       st3.lit = Math.max(0, st3.lit - dt * 0.75);
       st3.bass += (bassNow() - st3.bass) * Math.min(1, dt * 14);
@@ -3789,17 +4474,18 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       if (six !== lastStaticIx || lastDrawnT === -9) {
         lastStaticIx = six;
         lastDrawnT = six;
-        if (use3d === 2) draw3d(six + 0.5, 0, true); else if (!use3d) render(six + 0.5, 0);
+        var still = six ? six + 0.5 : 0.2; /* the title card belongs to the sunset */
+        if (use3d === 2) draw3d(still, 0, true); else if (!use3d) render(still, 0);
         if (use3d === 1) lastDrawnT = -9; /* still warming up: paint again when ready */
       }
     } else if (!document.hidden) {
       if (use3d === 2) {
-        /* behind the end card the frame is 94% white: draw it, but lazily */
-        if (curT < 5.995 || (skip3 = (skip3 + 1) % 4) === 0) draw3d(curT, time, false);
+        /* parked behind the end card nothing much moves: draw it, but lazily */
+        if (curT < 5.995 || velX !== 0 || (skip3 = (skip3 + 1) % 4) === 0) draw3d(curT, time, false);
         B3D.tick(rawDt);
         if (B3D.beaten()) { B3D.quit(); flat(); } /* smallest picture and still a slideshow */
       } else if (!use3d) render(curT, time);
-      paintDrift(driftTent(curT));
+      if (!use3d) paintDrift(driftTent(curT));
     }
 
     choreo(curT);
@@ -3819,7 +4505,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   var audioCtx = null, masterGain = null, comp = null, musicBus = null, sfxBus = null, pumpBus = null;
   var delaySend = null, delayNode = null, noiseBuf = null, hissGain = null;
   var gateConv = null, gateG = null, wobbleG = null;
-  var wavesGain = null, wavesBuilt = false;
+  var wavesGain = null, wavesBuilt = false, roomLp = null;
   var driftGain = null, lastDriftA = 0;
   var radioTimer = null, radioStep = 0, radioNextT = 0;
   var autoOnAt = -1;
@@ -3836,7 +4522,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     return clamp(0.32 + (x - bassAvg) * 4, 0, 1);
   }
 
-  var sceneIx = 0, lift = false, liftPending = false, runout = false, lastTapeOut = -9;
+  var sceneIx = 0, lift = false, liftPending = false, runout = false, runoutPending = false, lastTapeOut = -9;
+  var lastSea = -1, lastRoom = -1;
 
   var NOTE_IDX = { 'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11 };
   function freq(n) {
@@ -3911,7 +4598,10 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     tap = audioCtx.createAnalyser(); tap.fftSize = 512; tap.smoothingTimeConstant = 0.6;
     tap.minDecibels = -64; tap.maxDecibels = -6;
     tapBins = new Uint8Array(tap.frequencyBinCount); comp.connect(tap);
-    musicBus = audioCtx.createGain(); musicBus.gain.value = 0.0001; musicBus.connect(comp);
+    musicBus = audioCtx.createGain(); musicBus.gain.value = 0.0001;
+    /* the whole record goes through one lowpass, wide open except in the tunnel */
+    roomLp = audioCtx.createBiquadFilter(); roomLp.type = 'lowpass'; roomLp.frequency.value = 18000; roomLp.Q.value = 0.4;
+    musicBus.connect(roomLp); roomLp.connect(comp);
     sfxBus = audioCtx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(comp);
     /* tonal voices ride the pump bus so the kick can duck them (the
        sidechain feel, scheduled — WebAudio has no real sidechain input) */
@@ -3978,31 +4668,31 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     src.connect(f); f.connect(g); g.connect(dest || musicBus);
     src.start(t); src.stop(t + dur + 0.02);
   }
-  function vKick(t) {
+  function vKick(t, k) {
     var o = audioCtx.createOscillator(); o.type = 'sine';
     o.frequency.setValueAtTime(150, t);
     o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
     var g = audioCtx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.85, t + 0.002);
+    g.gain.linearRampToValueAtTime(0.85 * k, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     o.connect(g); g.connect(musicBus);
     o.start(t); o.stop(t + 0.22);
     /* the pump: duck the tonal bus, breathe back before the next 8th */
     pumpBus.gain.cancelScheduledValues(t);
     pumpBus.gain.setValueAtTime(1, t);
-    pumpBus.gain.linearRampToValueAtTime(0.62, t + 0.02);
+    pumpBus.gain.linearRampToValueAtTime(1 - 0.38 * k, t + 0.02);
     pumpBus.gain.linearRampToValueAtTime(1, t + 0.28);
   }
-  function vSnare(t) {
+  function vSnare(t, k) {
     var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
     var f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800;
     var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.5, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    g.gain.setValueAtTime(0.5 * k, t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.12);
     src.connect(f); f.connect(g); g.connect(musicBus);
     /* wet send into the gated plate */
-    var send = audioCtx.createGain(); send.gain.value = 0.55;
+    var send = audioCtx.createGain(); send.gain.value = 0.55 * k;
     f.connect(send); send.connect(gateConv);
     gateG.gain.cancelScheduledValues(t);
     gateG.gain.setValueAtTime(0.5, t);
@@ -4011,15 +4701,16 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     src.start(t); src.stop(t + 0.16);
     var o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = 190;
     var g2 = audioCtx.createGain();
-    g2.gain.setValueAtTime(0.3, t);
+    g2.gain.setValueAtTime(0.3 * k, t);
     g2.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
     o.connect(g2); g2.connect(musicBus);
     o.start(t); o.stop(t + 0.1);
   }
-  function vHat(t, open) {
-    noiseVoice(t, open ? 0.25 : 0.035, 'highpass', 7000, 0.7, open ? 0.22 : 0.18, musicBus);
+  function vHat(t, open, k) {
+    noiseVoice(t, open ? 0.25 : 0.035, 'highpass', 7000, 0.7, (open ? 0.22 : 0.18) * k, musicBus);
   }
-  function vBass(t, f, len) {
+  function vBass(t, f, len, k) {
+    var pk = 0.45 * k;
     var o1 = audioCtx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = f;
     var o2 = audioCtx.createOscillator(); o2.type = 'square'; o2.frequency.value = f / 2;
     var g2 = audioCtx.createGain(); g2.gain.value = 0.4;
@@ -4028,9 +4719,9 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     lp.frequency.exponentialRampToValueAtTime(650, t + 0.08);
     var g = audioCtx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.45, t + 0.004);
-    g.gain.linearRampToValueAtTime(0.45 * 0.55, t + 0.1);
-    g.gain.setValueAtTime(0.45 * 0.55, t + len);
+    g.gain.linearRampToValueAtTime(pk, t + 0.004);
+    g.gain.linearRampToValueAtTime(pk * 0.55, t + 0.1);
+    g.gain.setValueAtTime(pk * 0.55, t + len);
     g.gain.linearRampToValueAtTime(0.0001, t + len + 0.05);
     o1.connect(lp); o2.connect(g2); g2.connect(lp);
     lp.connect(g); g.connect(pumpBus);
@@ -4074,9 +4765,9 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     o.start(t); o.stop(t + 0.18);
     o.onended = function () { try { wobbleG.disconnect(o.detune); } catch (e) {} o.onended = null; };
   }
-  function vLead(t, f, len, big) {
+  function vLead(t, f, len, big, k) {
     var g = audioCtx.createGain();
-    var peak = big ? 0.34 : 0.3;
+    var peak = (big ? 0.34 : 0.3) * k;
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + 0.01);
     g.gain.linearRampToValueAtTime(peak * 0.6, t + 0.21);
@@ -4104,28 +4795,51 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     lfo.start(t); lfo.stop(t + len + 0.3);
   }
 
+  /* ---------- the arrangement ----------
+     The road decides how much of each player we want; the bar line decides
+     when they hear about it. Every bar the mix takes a new target from the
+     journey and walks there over sixteen steps, so a layer is brought in by
+     its player, never switched on by a border. */
+  var MIX = ['drums', 'bass', 'snare', 'busy', 'lead', 'full', 'big'];
+  var mixA = {}, mixB = {}, mixV = {}, phrase = { lead: 0, big: 0 };
+  function mixAt(T, o) {
+    o.drums = smooth((T - 0.66) / 0.42); o.bass = smooth((T - 0.78) / 0.4);
+    o.snare = smooth((T - 1.78) / 0.42); o.busy = smooth((T - 2.74) / 0.42);
+    o.lead = smooth((T - 2.86) / 0.36); o.full = smooth((T - 3.8) / 0.36);
+    o.big = smooth((T - 4.76) / 0.42);
+  }
+  function mixReset() { MIX.forEach(function (k) { mixA[k] = mixB[k] = mixV[k] = 0; }); phrase.lead = phrase.big = 0; }
+  mixReset();
+
   function playStep(sIB, bar, t) {
-    var T = DRIVE, s = sceneIx;
-    var drums = s >= 1, snareOn = s >= 2, busy = s >= 3, leadOn = s >= 3, leadFull = s >= 4, finale = s >= 5;
-    if (drums && T.kick[sIB]) vKick(t);
-    if (snareOn && T.snare[sIB]) vSnare(t);
-    var hp = busy ? T.hatBusy : T.hat;
-    if (drums && hp[sIB]) vHat(t, hp[sIB] === 2);
+    var T = DRIVE, k = (sIB + 1) / 16, i;
+    if (sIB === 0) { for (i = 0; i < MIX.length; i++) mixA[MIX[i]] = mixB[MIX[i]]; mixAt(curT, mixB); }
+    for (i = 0; i < MIX.length; i++) mixV[MIX[i]] = mixA[MIX[i]] + (mixB[MIX[i]] - mixA[MIX[i]]) * k;
+    var v = mixV;
+    if (v.drums > 0.04 && T.kick[sIB]) vKick(t, v.drums);
+    if (v.snare > 0.04 && T.snare[sIB]) vSnare(t, v.snare);
+    /* the busy hat is the plain one plus ghosts, so it thickens in place */
+    var hk = T.hat[sIB], hb = T.hatBusy[sIB], hv = v.drums * (hk ? 1 : v.busy);
+    if ((hk || hb) && hv > 0.04) vHat(t, (hk || hb) === 2, hv);
     var chord = T.chords[T.prog[bar]];
-    if (s >= 1) {
+    if (v.bass > 0.04) {
       var bi = BASS.indexOf(sIB);
-      if (bi !== -1) vBass(t, fq(chord.root) * (bi % 2 ? 2 : 1), SPB * 1.8);
-      if (bar === 7 && sIB === 15) vBass(t, fq(chord.root) * Math.pow(2, 5 / 12), SPB * 0.9);
+      if (bi !== -1) vBass(t, fq(chord.root) * (bi % 2 ? 2 : 1), SPB * 1.8, v.bass);
+      if (bar === 7 && sIB === 15) vBass(t, fq(chord.root) * Math.pow(2, 5 / 12), SPB * 0.9, v.bass);
     }
-    if (bar % 2 === 0 && sIB === 0) vPad(t, chord.pad, SPB * 32, PADCUT[s]);
-    vArp(t, fq(T.arps[T.prog[bar]][sIB % 8]), s === 0 ? 0.11 : 0.16);
-    if (leadOn) {
-      for (var i = 0; i < T.melody.length; i++) {
+    if (bar % 2 === 0 && sIB === 0) {
+      var px = clamp(curT - 0.5, 0, 5), pi = Math.min(4, Math.floor(px));
+      vPad(t, chord.pad, SPB * 32, PADCUT[pi] + (PADCUT[pi + 1] - PADCUT[pi]) * (px - pi));
+    }
+    vArp(t, fq(T.arps[T.prog[bar]][sIB % 8]), 0.11 + 0.05 * v.drums);
+    /* the tune is only ever joined at the top of a phrase, never mid-line */
+    if (sIB === 0 && (bar === 4 || bar === 6)) { phrase.lead = bar === 4 ? mixB.full : mixB.lead; phrase.big = mixB.big; }
+    if (phrase.lead > 0.15 && bar >= 4) {
+      for (i = 0; i < T.melody.length; i++) {
         var m = T.melody[i];
         if (m.bar !== bar || m.step !== sIB) continue;
-        if (!leadFull && m.bar < 6) continue;
-        vLead(t, fq(m.note), m.len * SPB, finale);
-        if (finale) vLead(t, fq(m.note) * 2, m.len * SPB, false);
+        vLead(t, fq(m.note), m.len * SPB, phrase.big > 0.5, phrase.lead);
+        if (phrase.big > 0.15) vLead(t, fq(m.note) * 2, m.len * SPB, false, phrase.big);
       }
     }
   }
@@ -4137,7 +4851,13 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
        dragging the tempo (0.12s was less than one step at 104 BPM) */
     var AHEAD = SPB * 2 + 0.02;
     while (radioNextT < now + AHEAD) {
-      if (radioStep === 0 && liftPending !== lift) lift = liftPending;
+      /* the lift lands where the harmony turns over: top of the loop or its middle */
+      if (radioStep % 64 === 0 && liftPending !== lift) lift = liftPending;
+      /* the tape runs out, and picks up again, on a beat */
+      if (radioStep % 4 === 0 && runoutPending !== runout) {
+        runout = runoutPending;
+        if (runout) vTapeOut(radioNextT); else { radioStep = 0; mixReset(); lift = liftPending; }
+      }
       if (!runout) playStep(radioStep % 16, Math.floor(radioStep / 16), radioNextT);
       radioNextT += SPB;
       radioStep = (radioStep + 1) % 128;
@@ -4145,12 +4865,11 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
 
   /* the tape runs out: one last major chord falls off pitch into the waves */
-  function vTapeOut() {
+  function vTapeOut(t) {
     /* scrubbing back and forth across the runout must not stack chords:
        one per tail length (the 4.6s oscillator tail fits inside 5s) */
     if (audioCtx.currentTime - lastTapeOut < 5) return;
     lastTapeOut = audioCtx.currentTime;
-    var t = audioCtx.currentTime;
     var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
     var g = audioCtx.createGain();
     g.gain.setValueAtTime(0.0001, t);
@@ -4216,19 +4935,22 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   function audioSync(T) {
     sceneIx = clamp(Math.floor(T + 0.0001), 0, 5);
     if (!audioCtx || !AE.on) return;
-    liftPending = sceneIx >= 5;
-    var ro = T > 5.82;
-    if (ro !== runout) {
-      runout = ro;
-      if (runout) {
-        vTapeOut();
-        buildWaves();
-        wavesGain.gain.setTargetAtTime(0.3, audioCtx.currentTime, 0.9);
-        hissGain.gain.setTargetAtTime(0.028, audioCtx.currentTime, 0.8);
-      } else {
-        if (wavesGain) wavesGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.5);
-        hissGain.gain.setTargetAtTime(0.01, audioCtx.currentTime, 0.5);
-      }
+    liftPending = T > 4.9;
+    runoutPending = T > 5.82;
+    /* the sea is there as long as the coast is, and comes back for good with
+       the light: one level, walked, instead of two switches */
+    var sea = 0.055 * env(T, 2.92, 3.3, 3.85, 4.4) + 0.3 * smooth((T - 5.5) / 0.45);
+    if (Math.abs(sea - lastSea) > 0.006 || (sea === 0 && lastSea > 0)) {
+      if (sea > 0) buildWaves();
+      lastSea = sea;
+      if (wavesGain) wavesGain.gain.setTargetAtTime(Math.max(0.0001, sea), audioCtx.currentTime, 0.5);
+      hissGain.gain.setTargetAtTime(0.01 + 0.06 * Math.max(0, sea - 0.055), audioCtx.currentTime, 0.5);
+    }
+    /* under the hill the record comes off tiles */
+    var P = use3d === 2 && B3D.place ? B3D.place : 0, room = RM ? 0 : env(P, 2.63, 2.76, 2.90, 3.03);
+    if (Math.abs(room - lastRoom) > 0.02 || (room === 0 && lastRoom > 0)) {
+      lastRoom = room;
+      roomLp.frequency.setTargetAtTime(18000 * Math.pow(0.11, room), audioCtx.currentTime, 0.12);
     }
     var da = RM ? 0 : driftTent(T) * 0.1;
     if (Math.abs(da - lastDriftA) > 0.008) {
@@ -4245,9 +4967,9 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   }
   function radioOn() {
     if (radioTimer) return;
-    radioStep = 0;
+    radioStep = 0; mixReset(); lift = liftPending; lastSea = lastRoom = -1;
     radioNextT = audioCtx.currentTime + 0.06;
-    musicBus.gain.setTargetAtTime(0.5, audioCtx.currentTime, 0.12);
+    musicBus.gain.setTargetAtTime(0.5, audioCtx.currentTime, 0.45);
     radioTimer = setInterval(schedule, 25);
     npUpdate();
   }
@@ -4280,7 +5002,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
       store.set('acib_audio', '0');
       if (audioCtx) radioOff();
       applyAudioUI(false);
-      runout = false;
+      runout = runoutPending = false;
       return;
     }
     if (!audioCtx && !buildAudio()) return;
@@ -4371,6 +5093,33 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     }
   });
 
+  /* ---------- The tape flip (src/flip) ---------- */
+  /* Same tape stop as Side A: a delay that lengthens faster and faster plays
+     the record slower and slower. The sea and the hiss just go quiet. */
+  var reelStop = null;
+  addEventListener('aci:flip', function (e) {
+    var d = e.detail;
+    if (d.phase === 'out') setCruise(false, true); /* the picture is being carried off: stop driving it */
+    if (d.phase === 'out' && AE.on && !reelStop && audioCtx.state === 'running') {
+      e.preventDefault();
+      var t = audioCtx.currentTime + 0.005, D = 0.62, c = new Float32Array(33), g = audioCtx.createGain();
+      for (var i = 0; i < 33; i++) c[i] = D / 2 * (i / 32) * (i / 32);
+      reelStop = audioCtx.createDelay(1);
+      reelStop.delayTime.setValueCurveAtTime(c, t, D);
+      g.gain.setValueAtTime(1, t + D * 0.45); g.gain.linearRampToValueAtTime(0, t + D);
+      roomLp.disconnect(); roomLp.connect(reelStop); reelStop.connect(g); g.connect(comp);
+      [hissGain, wavesGain, driftGain].forEach(function (n) { if (n) n.gain.setTargetAtTime(0.0001, t, 0.15); });
+    } else if (d.phase === 'back' && reelStop) {
+      roomLp.disconnect(); roomLp.connect(comp); reelStop = null;
+      lastSea = lastRoom = lastDriftA = -1; /* the road says again what should be heard */
+    } else if (d.phase === 'in' && d.snd && audioWanted && !AE.on) setAudio(true, true); /* it was playing: so is this side, where the browser allows */
+  });
+
+  /* film rig: pin the tape and the odometer, for frame-by-frame strips */
+  window.__ndSeek = function (T, metres) {
+    vtForce = clamp(T, 0, N + TAIL); targetT = vtForce; snap(); idleSpeed = 0;
+    if (use3d) { B3D.advance(0, 0, true); B3D.advance(curT, 0, false); for (var m = 0; m < (metres || 0); m++) B3D.advance(curT, 1, false); lastPos = null; }
+  };
   /* Debug/tuning hook, same spirit as Side A's __aciSkipTrack */
   window.__ndState = function () {
     return {
@@ -4386,7 +5135,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
      dropped, not queued at the frozen currentTime to burst on resume. */
   AE.blip = function () {
     if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
-    noiseVoice(audioCtx.currentTime, 0.08, 'bandpass', 1400, 0.8, 0.25, sfxBus);
+    noiseVoice(audioCtx.currentTime, 0.09, 'bandpass', 1400, 0.8, 0.09, sfxBus); /* a tick on the counter, not a cut */
   };
   AE.horn = function () {
     if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
@@ -4439,7 +5188,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     if (driftC) driftC.style.opacity = 0;
     if (RM) {
       /* stale inline motion residue would freeze the slideshow off-pose */
-      scenes.forEach(function (s) { s.style.removeProperty('--drift'); });
+      scenes.forEach(function (s) { s.style.removeProperty('--dx'); s.style.removeProperty('--dy'); });
       car.style.removeProperty('transform');
     }
   }
@@ -4501,16 +5250,13 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     var m = /(?:^|[#?&])trk=?0?([1-6])(?:$|[^0-9])/.exec(ref);
     var y = -1;
     if (m) {
-      var b = bands[+m[1] - 1];
-      y = b.start + (b.end - b.start) * 0.55;
+      y = yOf(stop(+m[1] - 1));
     } else if ((m = /[#?&]t=([0-9.]+)/.exec(ref))) {
       /* '#t=.' parses to NaN, which clamp passes through — a malformed
          shared link must load the top of the tape, not throw mid-ignition */
       var T = clamp(parseFloat(m[1]), 0, 6);
       if (isFinite(T)) {
-        var i = clamp(Math.floor(T), 0, 5);
-        var b2 = bands[i];
-        y = b2.start + clamp(T - i, 0, 1) * (b2.end - b2.start);
+        y = yOf(T);
       }
     }
     if (y >= 0) {
@@ -4525,8 +5271,8 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   /* ============================================================
      CRUISE — press Play and the deck runs the tape itself.
      Implementation law: cruise only writes scrollTo(); scroll stays
-     the single source of truth, so the whole engine (bands, linger,
-     music arming, capture rig) is untouched. Any real input — wheel,
+     the single source of truth, so the whole engine (pace, spring,
+     music, capture rig) is untouched. Any real input — wheel,
      touch, scroll keys, grabbing the scrollbar — hands the wheel
      back instantly: the no-hijack law, inverted but intact.
      The pace: the full journey in ~85s. Each band is ~12-14s of
@@ -4534,7 +5280,7 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
      every card, never enough to drag.
      ============================================================ */
   var CRUISE_SECS = 85;
-  var cruising = false, cruiseLastT = 0, cruiseFloat = 0;
+  var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0, cruiseMax = 0;
   var playCue = $('#playCue'), cruiseBtn = $('#cruiseBtn');
   function cruiseUI() {
     if (cruiseBtn) {
@@ -4546,70 +5292,79 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     }
     if (playCue) playCue.setAttribute('aria-pressed', cruising ? 'true' : 'false');
   }
+  /* cruising: the light on the button. rolling: the deck is still writing
+     the scroll. They differ while the car coasts to a stop. */
   function cruiseFrame(now) {
-    if (!cruising) return;
+    if (!rolling) return;
     var dt = clamp((now - cruiseLastT) / 1000, 0, 0.1);
     cruiseLastT = now;
-    var max = document.documentElement.scrollHeight - innerHeight;
     /* someone else moved the tape (anchor, restore) — re-sync, don't fight */
     if (Math.abs(scrollY - cruiseFloat) > 4) cruiseFloat = scrollY;
-    cruiseFloat += ((trackH - vh) / CRUISE_SECS) * dt;
-    if (cruiseFloat >= max - 1) {
-      window.scrollTo(0, max);
-      setCruise(false);
-      return;
-    }
-    window.scrollTo(0, cruiseFloat);
+    var top = (trackH - vh) / CRUISE_SECS, left = Math.max(0, cruiseMax - cruiseFloat);
+    /* pull away over a second and a bit; brake for the end of the tape */
+    var want = cruising ? Math.min(top, left / 0.9 + 3) : 0;
+    cruiseV += (want - cruiseV) * (1 - Math.exp(-dt * (cruising ? 1.7 : 3)));
+    cruiseFloat = Math.min(cruiseMax, cruiseFloat + cruiseV * dt);
+    scrollTo(0, cruiseFloat);
+    if (left < 1) { setCruise(false); stopRoll(); return; }
+    if (!cruising && cruiseV < 2) { stopRoll(); return; }
     requestAnimationFrame(cruiseFrame);
   }
-  function setCruise(on) {
+  function stopRoll() {
+    rolling = false; cruiseV = 0;
+    document.documentElement.style.scrollBehavior = '';
+  }
+  /* now: a real hand is on the wheel, so stop writing this instant (the
+     spring carries the momentum). Otherwise coast. */
+  function setCruise(on, now) {
+    if (now && rolling) stopRoll();
     if (on === cruising) return;
     cruising = on;
     cruiseUI();
+    if (!on) return;
     /* html { scroll-behavior: smooth } would turn every per-frame
        scrollTo into a self-cancelling smooth animation (net zero
        movement) — force instant stepping while the deck drives */
-    document.documentElement.style.scrollBehavior = on ? 'auto' : '';
-    if (on) {
-      /* PLAY at the very end of the tape rewinds it first */
-      if (scrollY >= document.documentElement.scrollHeight - innerHeight - 2) scrollTo(0, 0);
-      cruiseFloat = scrollY;
-      /* pressing PLAY on a tape deck plays the sound too — a real
-         activation, so the resume is legal; prior explicit off wins */
-      if (audioWanted && !AE.on) setAudio(true, true);
-      requestAnimationFrame(function (t) { cruiseLastT = t; requestAnimationFrame(cruiseFrame); });
-    }
+    document.documentElement.style.scrollBehavior = 'auto';
+    cruiseMax = document.documentElement.scrollHeight - innerHeight;
+    /* PLAY at the very end of the tape rewinds it first */
+    if (scrollY >= cruiseMax - 2) scrollTo(0, 0);
+    cruiseFloat = scrollY;
+    /* pressing PLAY on a tape deck plays the sound too — a real
+       activation, so the resume is legal; prior explicit off wins */
+    if (audioWanted && !AE.on) setAudio(true, true);
+    if (!rolling) { rolling = true; requestAnimationFrame(function (t) { cruiseLastT = t; requestAnimationFrame(cruiseFrame); }); }
   }
   if (playCue) playCue.addEventListener('click', function () { setCruise(!cruising); });
   if (cruiseBtn) cruiseBtn.addEventListener('click', function () { setCruise(!cruising); });
   /* taking the wheel disengages instantly */
-  addEventListener('wheel', function () { setCruise(false); }, { passive: true });
+  addEventListener('wheel', function () { setCruise(false, true); }, { passive: true });
   function grab(e) {
     /* dash controls (FM/FX) and the play keys themselves don't count: a tap
        on Stop that already stopped here would start again on its click */
     if (e.target && e.target.closest && e.target.closest('.dash, .btn-play')) return;
-    setCruise(false);
+    setCruise(false, true);
   }
   addEventListener('touchstart', grab, { passive: true });
   addEventListener('pointerdown', grab, true);
   var CRUISE_KEYS = { 'ArrowDown': 1, 'ArrowUp': 1, 'PageDown': 1, 'PageUp': 1, ' ': 1, 'Spacebar': 1, 'Home': 1, 'End': 1, 'Escape': 1 };
   addEventListener('keydown', function (e) {
-    if (!cruising) return;
+    if (!rolling) return;
     if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, select')) {
       if (e.key !== 'Escape') return;
     }
-    if (CRUISE_KEYS[e.key]) setCruise(false);
+    if (CRUISE_KEYS[e.key]) setCruise(false, true);
   }, true);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) setCruise(false);
+    if (document.hidden) setCruise(false, true);
   });
 
   read();
-  curT = targetT;
+  snap();
   start3d();
   requestAnimationFrame(function (t0) { lastNow = t0; requestAnimationFrame(frame); });
   if (use3d) { firstPaint = true; } /* the CSS sunset covers the compile */
-  else render(RM ? clamp(Math.floor(curT), 0, 5) + 0.5 : curT, 0);
+  else render(RM ? (curT < 1 ? 0.2 : clamp(Math.floor(curT), 0, 5) + 0.5) : curT, 0);
   choreo(curT);
 })();
 </script>

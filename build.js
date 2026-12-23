@@ -12,9 +12,10 @@ const src = p => path.join(__dirname, 'src', p);
 // (canonical, og:*, the vCard) derives from this one line. If a custom domain
 // is ever attached to THIS repo's Pages, change it here and rebuild.
 const SITE = 'https://tgilbert14.github.io/andrewcalebintl/';
-// The tape-flip opt-in has to be known before the page's first frame, and the
-// page styles sit in <body>, where that is a race. So it goes in <head>.
-const VT_OPT_IN = '<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>';
+// The tape flip (src/flip) goes in <head> whole: the arriving page has to paint
+// the cassette on its first frame, before any of <body> has been parsed.
+const flip = f => fs.readFileSync(path.join(__dirname, 'src', 'flip', f), 'utf8');
+const FLIP = `<style>\n${flip('flip.css')}</style>\n<script>\n${flip('flip.js')}</script>`;
 const siteUrl = s => s.split('{{SITE}}').join(SITE);
 
 // src/fx: self-contained 3D modules. NAME.css joins one stylesheet, NAME.html
@@ -122,7 +123,7 @@ if (fs.existsSync(driveSrc('01-style.html'))) {
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
-${VT_OPT_IN}
+${FLIP}
 <script type="speculationrules">{"prerender":[{"urls":["../"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -162,7 +163,7 @@ const wrapped = `<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
 <noscript><style>.boot{display:none}.fleet-wrap,.fleet-log,.fleet-actions{display:none}</style></noscript>
-${VT_OPT_IN}
+${FLIP}
 <script type="speculationrules">{"prerender":[{"urls":["drive/"],"eagerness":"moderate"}]}</script>
 </head>
 <body>

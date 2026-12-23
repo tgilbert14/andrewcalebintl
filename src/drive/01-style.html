@@ -365,7 +365,7 @@ html.rm .dash .np .np-inner { animation: none; padding-left: 0; display: inline;
 html.js .scene {
   position: fixed;
   left: clamp(24px, 7vw, 110px); right: auto;
-  top: 50%; transform: translateY(-50%) translateY(var(--drift, 0vh));
+  top: 50%; transform: translateY(-50%) translate(var(--dx, 0px), var(--dy, 0px));
   width: min(520px, 82vw);
   max-width: none;
   margin: 0; padding: 0;
@@ -385,7 +385,7 @@ html.js .scene.scene-right .tags { justify-content: flex-end; }
 /* The finale card centers: the road ahead is the subject */
 html.js .scene.center {
   left: 50%; right: auto;
-  transform: translate(-50%, -62%) translateY(var(--drift, 0vh));
+  transform: translate(-50%, -62%) translate(var(--dx, 0px), var(--dy, 0px));
   text-align: center;
 }
 /* Finale sits on the swelling sun (#ffd91f core): the headline needs its
@@ -729,18 +729,18 @@ html.rm .fx-osdflash.on { animation: none; }
   html.js .scene {
     left: 50%; right: auto;
     top: auto; bottom: calc(104px + env(safe-area-inset-bottom));
-    transform: translateX(-50%) translateY(var(--drift, 0vh));
+    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
     width: min(520px, calc(100vw - 36px));
   }
   html.js .scene, html.js .scene.center, html.js .scene.scene-right {
     left: 50%; right: auto; text-align: center;
-    transform: translateX(-50%) translateY(var(--drift, 0vh));
+    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
   }
   html.js .scene .tags, html.js .scene .ctas { justify-content: center; }
   html.js .scene.scene-right p { margin-left: auto; margin-right: auto; }
   html.js .scene.scene-right .tags, .scene-right .route-meta, .route-meta { justify-content: center; }
   html.js .route-meta, html.js .scene-right .route-meta { margin-left: auto; margin-right: auto; }
-  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(var(--drift, 0vh)); }
+  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px)); }
   .scene::before, html.js .scene.scene-right::before { right: auto; left: 50%; transform: translate(-50%, -54%); }
   .scene .h1 { font-size: clamp(2rem, 10.5vw, 3rem); }
   .scene h2, .scene .scene-title { font-size: clamp(1.35rem, 7vw, 2rem); }
@@ -784,25 +784,4 @@ html.rm .fx-osdflash.on { animation: none; }
   .wave i { animation: none; }
   .fx-osdflash.on { animation: none; }
 }
-
-/* EJECT SEQUENCE — cross-document View Transitions (mirror of Side A's
-   block; both documents must opt in for the tape flip to run). */
-@view-transition { navigation: auto; }
-::view-transition-old(root) {
-  animation: vt-eject .3s cubic-bezier(.4, 0, .8, .6) both;
-}
-::view-transition-new(root) {
-  animation: vt-insert .38s cubic-bezier(.16, .84, .44, 1) both;
-}
-@keyframes vt-eject {
-  to { transform: translateY(9%) scale(.965); opacity: 0; }
-}
-@keyframes vt-insert {
-  from { transform: translateY(-7%) scale(.975); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
-}
-html.rm::view-transition-old(root),
-html.rm::view-transition-new(root) { animation: none; }
 </style>

@@ -180,56 +180,306 @@
 })();
 
 /* ============================================================
-   THE DOORMAN. A press that skips the intro must do only that. The house
-   drops the curtain on pointerdown, so the click that follows lands on
-   whatever was behind it, and the film cuts a real hole in the curtain that
-   presses fall straight through. Works for the plain blue screen too.
+   THE SCORE (ACI.score). One cue sheet for the cold open: the picture reads
+   its times from the same table the sound does, so a clunk can not drift off
+   its slam. Everything is counted in beats at 102 bpm, because beat zero of
+   the station's first record ("Chrome Horizon", Am7) lands on `arr`, the
+   moment we go through the glass.
+
+   build() writes the cues into any BaseAudioContext. The show renders it once
+   into an OfflineAudioContext while the visitor is still looking at standby,
+   and plays the finished tape: that costs a phone one buffer source instead
+   of two hundred nodes, and it can be dropped in at any second of the film.
    ============================================================ */
 (function () {
   'use strict';
-  var boot = document.getElementById('boot'), ours = false;
-  if (!boot) return;
-  function up() { return boot.isConnected && !boot.classList.contains('out'); }
-  addEventListener('pointerdown', function (e) {
-    ours = up();
-    if (!ours || boot.contains(e.target)) return;
-    e.preventDefault(); e.stopPropagation();
-    if (window.ACI && ACI.endBoot) ACI.endBoot();
-  }, true);
-  /* detail 0 is a keyboard or scripted click: never part of this press */
-  addEventListener('click', function (e) {
-    if (!ours || !e.detail) return;
-    ours = false; e.preventDefault(); e.stopPropagation();
-  }, true);
-  /* "Press any key" is mostly Space, which also pages the document down */
-  addEventListener('keydown', function (e) {
-    if (up() && /^( |Spacebar|Enter|Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(e.key)) e.preventDefault();
-  }, true);
+  var ACI = window.ACI = window.ACI || {}, BEAT = 60 / 102;
+  function sheet(m0, n, o) {
+    var b = function (k) { return m0 + k * BEAT; };
+    var T = { m0: m0, n: n, beat: BEAT, power: b(0), arr: b(n), at: b };
+    for (var k in o) T[k] = o[k](b);
+    /* How badly the picture is tearing at t, 0..1. The tracking noise is the
+       same curve, heard. */
+    T.tear = function (t) {
+      var v = 0;
+      T.bursts.forEach(function (r) { var u = (t - r[0]) / r[2]; if (u > 0 && u < 1) v = Math.max(v, r[1] * Math.min(1, u * 9) * Math.pow(1 - u, 1.4)); });
+      return v;
+    };
+    /* What the light does to the music: the arpeggio's plucks over the swell
+       of the pad. A glow, never a strobe: it moves a lamp by a few percent. */
+    T.glow = function (t) {
+      if (t <= m0) return 0;
+      var u = Math.min(1, (t - m0) / (n * BEAT)), p = ((t - m0) / BEAT * 2) % 1;
+      return (0.25 + 0.75 * u) * (0.45 + 0.55 * Math.exp(-p * 2.6) * Math.min(1, p * 9));
+    };
+    return T;
+  }
+  var FULL = sheet(0.30, 12, {
+    whoosh: function () { return 1.42; }, tip: function () { return 3.02; },
+    slam: function (b) { return b(6); }, pull: function () { return 4.02; }, seat: function (b) { return b(7); },
+    play: function (b) { return b(8); },
+    bursts: function (b) { return [[b(6) + 0.015, 0.40, 0.26], [b(7), 0.30, 0.22], [b(8), 1, 0.62], [b(9), 0.42, 0.34], [b(9.5), 0.20, 0.22]]; }
+  });
+  /* The blue screen's cut: the same picture language in half the time */
+  var BLUE = sheet(0.10, 6, {
+    whoosh: function () { return 0.80; }, tip: function (b) { return b(2) - 0.42; },
+    slam: function (b) { return b(2); }, pull: function (b) { return b(2.4); }, seat: function (b) { return b(3); },
+    play: function (b) { return b(4); },
+    bursts: function (b) { return [[b(2) + 0.015, 0.7, 0.30], [b(3), 0.4, 0.24], [b(4), 1, 0.55], [b(5), 0.3, 0.25]]; }
+  });
+
+  function build(c, out, T, t0, only) {
+    var rnd = ACI.GL && ACI.GL.mulberry ? ACI.GL.mulberry(1986) : Math.random, sr = c.sampleRate, u = T.n / 12, B = BEAT;
+    var hz = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
+    /* one house noise reel, long enough that nobody hears it loop */
+    var nb = c.createBuffer(1, sr * 3, sr), nd = nb.getChannelData(0), i;
+    for (i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
+
+    /* ---- the desk: dry + plate -> glue -> ceiling ---- */
+    var mix = c.createGain(), plate = c.createConvolver(), send = c.createGain(), sum = c.createGain();
+    var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 28; hp.Q.value = 0.5;
+    var lim = c.createDynamicsCompressor(), trim = c.createGain(), clip = c.createWaveShaper(), i2;
+    lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
+    trim.gain.value = 0.95; sum.gain.value = 0.36; /* into the limiter with room: it catches the slam, it does not flatten the swell */
+    /* straight wire to 0.6, then a shoulder that can not pass 0.86 (-1.3 dBFS) */
+    var cv = new Float32Array(2049);
+    for (i = 0; i < 2049; i++) { var x = (i / 1024 - 1) * 1.6, a = Math.abs(x); cv[i] = (x < 0 ? -1 : 1) * (a < 0.6 ? a : 0.6 + 0.26 * Math.tanh((a - 0.6) / 0.26)); }
+    clip.curve = cv; var pre = c.createGain(); pre.gain.value = 1 / 1.6;
+    /* the plate: 2.8 s, two decorrelated sides, darker as it dies */
+    var n = Math.floor(sr * 2.8), ir = c.createBuffer(2, n, sr);
+    for (i2 = 0; i2 < 2; i2++) {
+      var d = ir.getChannelData(i2), lp = 0;
+      for (i = 0; i < n; i++) { var q = i / n, k = 0.55 * Math.pow(1 - q, 1.5) + 0.05; lp += ((rnd() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - q, 3.2) * Math.min(1, i / (sr * 0.012)); }
+    }
+    plate.buffer = ir; send.gain.value = 0.62;
+    mix.connect(sum); send.connect(plate); plate.connect(sum); sum.connect(hp); hp.connect(lim); lim.connect(trim); trim.connect(pre); pre.connect(clip); clip.connect(out);
+
+    /* ---- patch leads ---- */
+    function pan(p) {
+      if (!c.createStereoPanner) return null;
+      var s = c.createStereoPanner(); if (typeof p === 'number') s.pan.value = p; else p.forEach(function (v, j) { if (j) s.pan.linearRampToValueAtTime(v[1], v[0]); else s.pan.setValueAtTime(v[1], v[0]); });
+      return s;
+    }
+    /* env: [[time, level], ...]; ramps are exponential unless they touch zero */
+    function env(e) {
+      var g = c.createGain(); g.gain.value = 0;
+      e.forEach(function (v, j) {
+        if (!j) { g.gain.setValueAtTime(v[1], v[0]); return; }
+        if (v[1] > 0 && e[j - 1][1] > 0) g.gain.exponentialRampToValueAtTime(v[1], v[0]); else g.gain.linearRampToValueAtTime(v[1], v[0]);
+      });
+      return g;
+    }
+    function lead(g, wet, p) {
+      var o = g, s = p === undefined ? null : pan(p); if (s) { g.connect(s); o = s; }
+      o.connect(mix); if (wet) { var w = c.createGain(); w.gain.value = wet; o.connect(w); w.connect(send); }
+    }
+    function filt(type, f, qv) { var b = c.createBiquadFilter(); b.type = type; b.Q.value = qv || 0.7; if (typeof f === 'number') b.frequency.value = f; else f.forEach(function (v, j) { if (j) b.frequency.exponentialRampToValueAtTime(v[1], v[0]); else b.frequency.setValueAtTime(v[1], v[0]); }); return b; }
+    function osc(type, f, a, b, dest, cents) {
+      var o = c.createOscillator(); o.type = type; if (cents) o.detune.value = cents;
+      if (typeof f === 'number') o.frequency.value = f; else f.forEach(function (v, j) { if (j) o.frequency.exponentialRampToValueAtTime(v[1], v[0]); else o.frequency.setValueAtTime(v[1], v[0]); });
+      o.connect(dest); o.start(a); o.stop(b); return o;
+    }
+    function hiss(a, b, dest) { var s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.connect(dest); s.start(a, rnd() * 2.5); s.stop(b); }
+    /* filtered noise with an envelope: most of the foley is one of these */
+    function puff(e, type, f, qv, wet, p) { var g = env(e), b = filt(type, f, qv); hiss(e[0][0], e[e.length - 1][0] + 0.02, b); b.connect(g); lead(g, wet, p); }
+    function tone(type, f, e, wet, p, cents) { var g = env(e); osc(type, f, e[0][0], e[e.length - 1][0] + 0.02, g, cents); lead(g, wet, p); }
+    /* a small hard plastic thing touching another one */
+    function tick(t, amp, f, p) { puff([[t, 0], [t + 0.0012, amp], [t + 0.022, amp * 0.03], [t + 0.03, 0]], 'bandpass', f, 2.2, 0.10, p); }
+
+    /* VI - VII - i: F, G, and the station's own Am7 waiting on the far side */
+    var CH = [[45, 52, 57, 60, 64], [41, 53, 57, 60, 67], [43, 55, 59, 62, 69]], AM = [45, 55, 60, 64];
+    var end = T.arr, h = T.at, L = T.n / 3;
+
+    var cue = {
+      /* ---------------- FOLEY ---------------- */
+      press: [0, function (t) { tick(t, 0.8, 1900, 0); tick(t + 0.055, 0.4, 2700, 0); tone('sine', [[t, 190], [t + 0.05, 90]], [[t, 0], [t + 0.003, 0.20], [t + 0.07, 0.004], [t + 0.09, 0]]); }],
+      power: [T.power, function (t) {
+        /* relay, then the yoke: a tube coming up is a thud and a hum that sags */
+        tick(t, 0.42, 1500, 0);
+        tone('sine', [[t, 112], [t + 0.10, 48], [t + 0.5, 40]], [[t, 0], [t + 0.004, 0.62], [t + 0.12, 0.22], [t + 0.52, 0.004], [t + 0.56, 0]], 0.10);
+        var g = env([[t, 0], [t + 0.02, 0.17], [t + 0.20, 0.10], [t + 0.75, 0.002], [t + 0.8, 0]]), f = filt('lowpass', [[t, 900], [t + 0.7, 160]], 1.5);
+        osc('sawtooth', [[t, 104], [t + 0.7, 99]], t, t + 0.82, f); osc('sawtooth', [[t, 101], [t + 0.7, 100]], t, t + 0.82, f); f.connect(g); lead(g, 0.15);
+        puff([[t + 0.05, 0], [t + 0.12, 0.035], [t + 0.55, 0.002], [t + 0.6, 0]], 'highpass', 5200, 0.7, 0.05);
+        /* flyback: present if you listen for it, gone before it can annoy */
+        tone('sine', 15625, [[t + 0.05, 0], [t + 0.5, 0.0045], [t + 1.6 * u, 0.0030], [t + 3.0 * u, 0]]);
+      }],
+      whoosh: [T.whoosh, function (t) {
+        /* t is where the tape is moving fastest: the breath peaks there */
+        var w = 0.85 * (0.4 + 0.6 * u);
+        [[0.62, [[t - w, 260], [t, 1150], [t + w, 320]], 0.9], [0.17, [[t - w, 900], [t, 4200], [t + w, 1200]], 0.7]].forEach(function (r) {
+          puff([[t - w, 0], [t - w * 0.45, r[0] * 0.22], [t, r[0]], [t + w * 0.5, r[0] * 0.18], [t + w, 0]], 'bandpass', r[1], r[2], 0.35, [[t - w, 0.75], [t, 0.1], [t + w, -0.35]]);
+        });
+      }],
+      rattle: [T.tip, function (t) {
+        /* reels loose in their wells as the shell tips over */
+        [0, 0.045, 0.075, 0.16, 0.19, 0.31, 0.335, 0.47].forEach(function (d, j) { tick(t + d, 2.6 * [0.20, 0.12, 0.15, 0.11, 0.13, 0.08, 0.10, 0.07][j], 1700 + rnd() * 2300, 0.2 - j * 0.07); });
+        puff([[t, 0], [t + 0.10, 0.030], [t + 0.5, 0.006], [t + 0.6, 0]], 'bandpass', 2600, 1.4, 0.1, -0.1);
+      }],
+      thrust: [T.slam - 0.17, function (t) { puff([[t, 0.001], [T.slam - 0.012, 0.42], [T.slam, 0]], 'bandpass', [[t, 420], [T.slam, 2100]], 0.8, 0.1, -0.2); }],
+      slam: [T.slam, function (t) {
+        /* five parts: chest, cabinet, contact, chassis ring, then the latch */
+        tone('sine', [[t, 128], [t + 0.05, 58], [t + 0.30, 38]], [[t, 0], [t + 0.002, 1.15], [t + 0.10, 0.46], [t + 0.42, 0.004], [t + 0.46, 0]], 0.18, -0.08);
+        puff([[t, 0], [t + 0.0015, 1.5], [t + 0.045, 0.30], [t + 0.16, 0.003], [t + 0.18, 0]], 'bandpass', 330, 0.9, 0.30, -0.12);
+        puff([[t, 0], [t + 0.0008, 1.0], [t + 0.012, 0.09], [t + 0.05, 0.002], [t + 0.06, 0]], 'highpass', 2300, 0.7, 0.25, -0.12);
+        [[417, 0.13, 0.42], [1183, 0.085, 0.38], [1846, 0.055, 0.50], [2957, 0.030, 0.30], [4210, 0.014, 0.2]].forEach(function (r, j) { tone('sine', r[0], [[t, 0], [t + 0.0015, r[1]], [t + r[2], r[1] * 0.004], [t + r[2] + 0.03, 0]], 0.5, j % 2 ? 0.25 : -0.3); });
+        tick(t + 0.048, 0.36, 1250, 0.05); tone('sine', [[t + 0.048, 150], [t + 0.09, 80]], [[t + 0.048, 0], [t + 0.051, 0.24], [t + 0.12, 0.004], [t + 0.14, 0]]);
+        [0.13, 0.17, 0.235].forEach(function (d, j) { tick(t + d, 0.12 - j * 0.03, 2300 + j * 500, -0.2); });
+      }],
+      sparks: [T.slam, function (t) {
+        /* crackle thins out as the sparks do */
+        for (var j = 0; j < 40; j++) { var q = Math.pow(j / 40, 1.7) * 1.05 + (j ? rnd() * 0.02 : 0.004); tick(t + q, (0.14 + 0.34 * rnd()) * Math.exp(-q * 2.6), 3200 + rnd() * 4200, rnd() * 1.4 - 0.9); }
+        puff([[t, 0], [t + 0.02, 0.12], [t + 0.8, 0.003], [t + 0.9, 0]], 'highpass', 6000, 0.7, 0.2, -0.2);
+      }],
+      motor: [T.pull, function (t) {
+        /* the carriage takes it: a small geared motor under load, then home */
+        var e = T.seat, f = filt('bandpass', 620, 1.1), g = env([[t, 0], [t + 0.05, 0.24], [e - 0.05, 0.24], [e + 0.02, 0.001], [e + 0.05, 0]]);
+        osc('sawtooth', [[t, 62], [t + 0.12, 118], [e, 104]], t, e + 0.06, f); osc('square', [[t, 124], [t + 0.12, 237], [e, 209]], t, e + 0.06, f); f.connect(g); lead(g, 0.12, -0.12);
+        for (var q = t + 0.03; q < e - 0.03; q += 0.041) tick(q, 0.20, 2500 + rnd() * 500, -0.12);
+      }],
+      seat: [T.seat, function (t) {
+        tick(t, 0.36, 1050, -0.05); tone('sine', [[t, 104], [t + 0.12, 52]], [[t, 0], [t + 0.003, 0.52], [t + 0.20, 0.004], [t + 0.22, 0]], 0.15); tick(t + 0.07, 0.18, 2100, 0.1);
+      }],
+      thread: [T.seat + 0.10, function (t) {
+        var e = T.play - 0.02, f = filt('bandpass', [[t, 380], [e, 950]], 1.4), g = env([[t, 0], [t + 0.06, 0.17], [e - 0.06, 0.20], [e, 0]]);
+        osc('sawtooth', [[t, 74], [e, 172]], t, e + 0.02, f); f.connect(g); lead(g, 0.12, 0.05);
+        for (var q = t + 0.05, s = 0.070; q < e; q += s, s *= 0.94) tick(q, 0.17, 3100, 0.05);
+      }],
+      capstan: [T.play - 0.24, function (t) {
+        /* the head drum coming up to speed, and the wow that comes with it */
+        var g = env([[t, 0], [t + 0.24, 0.13], [t + 0.62, 0.05], [t + 1.1, 0]]), f = filt('lowpass', 900, 3), lfo = c.createOscillator(), lg = c.createGain();
+        var o = osc('triangle', [[t, 38], [t + 0.42, 220], [t + 0.6, 208], [t + 1.1, 210]], t, t + 1.12, f); osc('sawtooth', [[t, 19], [t + 0.42, 110], [t + 1.1, 105]], t, t + 1.12, f);
+        lfo.frequency.value = 7; lg.gain.setValueAtTime(60, t); lg.gain.linearRampToValueAtTime(0, t + 1); lfo.connect(lg); lg.connect(o.detune); lfo.start(t); lfo.stop(t + 1.12);
+        f.connect(g); lead(g, 0.2, 0.05);
+      }],
+      play: [T.play, function (t) { tick(t, 0.40, 1350, 0.12); tone('sine', [[t, 160], [t + 0.06, 72]], [[t, 0], [t + 0.003, 0.34], [t + 0.11, 0.004], [t + 0.13, 0]], 0.1, 0.1); }],
+      tracking: [T.bursts[0][0], function (t) {
+        /* sampled off the same curve that tears the picture */
+        var g = c.createGain(), f = filt('bandpass', 2700, 0.5), a = c.createGain(), last = T.bursts[T.bursts.length - 1], N = 160, D = last[0] + last[2] - T.bursts[0][0], cu = new Float32Array(N);
+        for (var j = 0; j < N; j++) cu[j] = T.tear(T.bursts[0][0] + D * j / (N - 1)) * 0.62;
+        cu[0] = cu[N - 1] = 0; g.gain.value = 0; g.gain.setValueCurveAtTime(cu, t, D);
+        /* 30 Hz head-switching flutter keeps it a video fault, not surf */
+        a.gain.value = 0.7; var lf = c.createOscillator(), lg = c.createGain(); lf.type = 'square'; lf.frequency.value = 29.97; lg.gain.value = 0.3; lf.connect(lg); lg.connect(a.gain); lf.start(t); lf.stop(t + D);
+        hiss(t, t + D, f); f.connect(a); a.connect(g); lead(g, 0.10, 0);
+      }],
+      glass: [end, function (t) {
+        /* through the glass: air splits either side of the head */
+        var w = 1.15 * (0.5 + 0.5 * u);
+        [-1, 1].forEach(function (s) { puff([[t - w, 0.0006], [t - 0.02, 0.50], [t + 0.10, 0.34], [t + 0.75, 0.002], [t + 0.9, 0]], 'bandpass', [[t - w, 240], [t, 1700 + s * 260], [t + 0.9, 420]], 0.6, 0.35, [[t - w, s * 0.1], [t, s * 0.9], [t + 0.9, s]]); });
+        [84, 88, 91, 96].forEach(function (m, j) { tone('sine', hz(m), [[t + j * 0.035, 0], [t + j * 0.035 + 0.006, 0.055], [t + j * 0.035 + 1.2, 0.0005], [t + j * 0.035 + 1.25, 0]], 0.9, j % 2 ? 0.6 : -0.6); });
+      }],
+
+      /* ---------------- MUSIC ---------------- */
+      drone: [T.m0, function (t) {
+        [33, 29, 31].forEach(function (m, j) {
+          var a = h(j * L), b = h((j + 1) * L), f = filt('lowpass', [[a, 170], [b, 260 + j * 90]], 0.7);
+          var g = env([[a, 0], [a + (j ? 0.05 : 0.9 * u), 0.085 + j * 0.01], [b - 0.05, 0.085 + j * 0.01], [b + 0.05, 0]]);
+          osc('sine', hz(m), a, b + 0.07, g); osc('sawtooth', hz(m), a, b + 0.07, f, 5); osc('sawtooth', hz(m), a, b + 0.07, f, -6); f.connect(g); lead(g, 0.04);
+        });
+      }],
+      brass: [T.m0, function (t) {
+        /* the big polysynth: three saws a note, filter swelling per chord. At
+           PLAY it dips flat and pulls up to pitch, like everything on a tape. */
+        CH.forEach(function (ch, j) {
+          var a = h(j * L), b = h((j + 1) * L), top = [1000, 1700, 3000][j], v = [0.42, 0.54, 0.74][j];
+          var f = filt('lowpass', [[a, 240 + j * 160], [a + (b - a) * 0.75, top], [b, top * (j === 2 ? 1.15 : 0.75)]], 1.1);
+          var g = env([[a, 0], [a + (j ? 0.10 : 1.3 * u), v], [b - 0.04, v * 0.92], [b + (j === 2 ? 0.12 : 0.30), 0]]);
+          ch.forEach(function (m, q) {
+            var s = pan(q % 2 ? 0.45 : -0.45), ng = c.createGain(); ng.gain.value = 0.15; if (s) { ng.connect(s); s.connect(f); } else ng.connect(f);
+            [-9, 0, 8].forEach(function (ct) {
+              var o = osc('sawtooth', hz(m), a, b + 0.32, ng, ct);
+              if (j === 2) { o.detune.setValueAtTime(ct - 85, a); o.detune.linearRampToValueAtTime(ct + 6, a + 0.34); o.detune.linearRampToValueAtTime(ct, a + 0.55); }
+            });
+          });
+          f.connect(g); lead(g, 0.34);
+        });
+      }],
+      theme: [h(2 * u), function () {
+        /* E A | C | D - B: a climb that wants the A it gets on arrival */
+        [[2, 2, 64, 0.8], [4, 2, 69, 0.9], [6, 2, 72, 1], [8, 2.6, 74, 1], [10.6, 1.4, 71, 0.95]].forEach(function (r) {
+          var a = h(r[0] * u), b = h((r[0] + r[1]) * u), f = filt('lowpass', [[a, 700], [a + 0.16, 2600], [b, 1500]], 1.3), g = env([[a, 0], [a + 0.05, 0.20 * r[3]], [b - 0.05, 0.155 * r[3]], [b + 0.16, 0]]);
+          var lf = c.createOscillator(), lg = c.createGain(); lf.frequency.value = 5.2; lg.gain.setValueAtTime(0, a); lg.gain.linearRampToValueAtTime(9, b); lf.connect(lg); lf.start(a); lf.stop(b + 0.2);
+          [-6, 6].forEach(function (ct) { lg.connect(osc('sawtooth', hz(r[2]), a, b + 0.2, f, ct).detune); }); osc('square', hz(r[2] - 12), a, b + 0.2, f);
+          f.connect(g); lead(g, 0.55, 0.08);
+        });
+      }],
+      arp: [h(2 * u), function () {
+        /* sixteenths, the filter opening all the way to the glass */
+        var ech = c.createDelay(1), fb = c.createGain(), eg = c.createGain(), ef = filt('highpass', 500); ech.delayTime.value = B * 0.75; fb.gain.value = 0.36; eg.gain.value = 0.34;
+        ech.connect(ef); ef.connect(fb); fb.connect(ech); ef.connect(eg); lead(eg, 0.35, 0.3);
+        for (var s = Math.round(2 * u * 4); s < T.n * 4; s++) {
+          var a = h(s / 4), q = s / (T.n * 4), ch = CH[Math.min(2, Math.floor(s / 4 / L))], m = ch[1 + [0, 1, 2, 3, 2, 3, 1, 2][s % 8]] + (s % 8 > 3 ? 12 : 0) + 12;
+          var g = env([[a, 0], [a + 0.003, (0.10 + 0.14 * q) * (s % 4 ? 0.82 : 1)], [a + 0.13, 0.002], [a + 0.15, 0]]), f = filt('lowpass', 380 * Math.pow(9.5, q), 3.5);
+          osc('sawtooth', hz(m), a, a + 0.16, f); osc('square', hz(m - 12), a, a + 0.16, f); f.connect(g); lead(g, 0.12, s % 2 ? 0.4 : -0.4); g.connect(ech);
+        }
+      }],
+      heart: [h(8 * u), function () {
+        /* four on the floor, felt before it is heard: the record's own pulse, early */
+        for (var k = Math.ceil(8 * u); k < T.n; k++) { var a = h(k), v = 0.20 + 0.34 * (k - 8 * u) / (4 * u); tone('sine', [[a, 105], [a + 0.09, 46]], [[a, 0], [a + 0.004, v], [a + 0.17, 0.004], [a + 0.2, 0]]); }
+      }],
+      toms: [h(T.n - 2), function () {
+        /* the fill, in a gated room, because it is 1986 */
+        [[0, 200, 0.5], [0.75, 200, 0.42], [1, 158, 0.55], [1.25, 158, 0.44], [1.5, 122, 0.6], [1.75, 96, 0.66]].forEach(function (r, j) {
+          var a = h(T.n - 2 + r[0]), p = 0.55 - j * 0.22;
+          tone('sine', [[a, r[1] * 1.6], [a + 0.05, r[1]], [a + 0.24, r[1] * 0.82]], [[a, 0], [a + 0.002, r[2]], [a + 0.20, r[2] * 0.12], [a + 0.26, 0]], 0.12, p);
+          puff([[a, 0], [a + 0.002, r[2] * 0.42], [a + 0.13, r[2] * 0.16], [a + 0.15, 0]], 'bandpass', r[1] * 7, 0.6, 0.15, p);
+        });
+      }],
+      riser: [h(T.n - 4 * u), function (t) {
+        /* a cymbal played backwards into the glass */
+        [-0.6, 0.6].forEach(function (p) { puff([[t, 0.0008], [end - 0.25, 0.085], [end - 0.008, 0.20], [end + 0.004, 0]], 'highpass', [[t, 5200], [end, 2400]], 0.6, 0.18, p); });
+      }],
+      arrive: [end, function (t) {
+        /* The downbeat is the RECORD's: its kick lands on this exact sample. So
+           no drum here, only what goes round one: sub, wash, and the Am7
+           letting go slowly while the station's own pad fades up under it. */
+        tone('sine', [[t, 82], [t + 0.35, 44], [t + 1.4, 41]], [[t, 0], [t + 0.012, 0.42], [t + 0.40, 0.20], [t + 1.5, 0.003], [t + 1.6, 0]], 0.06);
+        [-0.5, 0.5].forEach(function (p) { puff([[t, 0], [t + 0.004, 0.15], [t + 0.35, 0.050], [t + 1.9, 0.001], [t + 2.0, 0]], 'highpass', [[t, 3600], [t + 1.8, 6000]], 0.5, 0.35, p); });
+        var f = filt('lowpass', [[t, 3200], [t + 2.4, 420]], 0.9), g = env([[t, 0], [t + 0.012, 0.95], [t + 0.9, 0.50], [t + 2.7, 0.002], [t + 2.8, 0]]);
+        AM.concat([69, 76]).forEach(function (m, q) { var s = pan(q % 2 ? 0.5 : -0.5), ng = c.createGain(); ng.gain.value = q > 3 ? 0.10 : 0.15; if (s) { ng.connect(s); s.connect(f); } else ng.connect(f); [-8, 7].forEach(function (ct) { osc('sawtooth', hz(m), t, t + 2.82, ng, ct); }); });
+        f.connect(g); lead(g, 0.5);
+      }]
+    };
+    var list = {};
+    for (var name in cue) { if (only && only.indexOf(name) < 0) continue; cue[name][1](t0 + cue[name][0]); list[name] = cue[name][0]; }
+    return list;
+  }
+
+  ACI.score = {
+    FULL: FULL, BLUE: BLUE, build: build,
+    /* the finished tape as an AudioBuffer (null if this browser can't) */
+    render: function (T, cb) {
+      try {
+        var O = window.OfflineAudioContext || window.webkitOfflineAudioContext, SR = 44100, c = new O(2, Math.ceil((T.arr + 3.6) * SR), SR);
+        build(c, c.destination, T, 0);
+        c.oncomplete = function (e) { cb(e.renderedBuffer); };
+        var p = c.startRendering(); if (p && p.catch) p.catch(function () { cb(null); });
+      } catch (e) { cb(null); }
+    }
+  };
 })();
 
 /* ============================================================
-   THE COLD OPEN. A dark room, a television, one tape.
-   The house script owns the curtain (#boot): it decides when the page
-   is dismissed and how skipping works. This only paints on it, and the
-   plain blue screen stays up until there is a finished frame to show.
+   THE PICTURE (ACI.reelOne). A dark room, a television, one tape.
+   Only draws: given a second of the film and a second of standby, it paints
+   that frame, and nothing in it remembers the one before. When to start,
+   what is heard and who may leave are the show's business, further down.
+
+   The move, in one breath: the blue boot screen is the television's own
+   (the camera starts on the glass and backs away), and it ends by going back
+   in through the same glass, onto the real page.
    ============================================================ */
 (function () {
   'use strict';
-  var ACI = window.ACI, boot = document.getElementById('boot');
-  if (!ACI || !ACI.GL || !ACI.kit || !boot || boot.classList.contains('out')) return;
-  if (ACI.rm() || !ACI.GL.supported()) return;
-  var GL = ACI.GL, K = ACI.kit, M = GL.m4, root = document.documentElement;
-  var END = 3.85, SLAM = 1.88, OPEN = 2.62;
-  /* ?bt=2.1 holds the film on one frame (capture rig only) */
-  var fz = GL.force && /[?&]bt=([0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
-  var born = performance.now();
-  /* the house's hard stop: the plain curtain's own length until there is a
-     film to show, then roll() extends it by one showing */
-  window.ACI_BOOT_MS = fz !== null ? 1e9 : GL.force ? 9000 : 1800;
+  var ACI = window.ACI;
+  if (!ACI || !ACI.GL || !ACI.kit || !ACI.score) return;
+  var GL = ACI.GL, K = ACI.kit, M = GL.m4, root = document.documentElement, T = ACI.score.FULL;
 
   var clamp = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; };
   var seg = function (t, a, b) { return clamp((t - a) / (b - a)); };
   var io = function (x) { return x * x * (3 - 2 * x); };
+  /* same shape, but the acceleration starts and ends at nothing too: every
+     move that has to look heavy uses this one */
+  var io5 = function (x) { return x * x * x * (x * (x * 6 - 15) + 10); };
   var out3 = function (x) { return 1 - Math.pow(1 - x, 3); };
   var mix = function (a, b, t) { return a + (b - a) * t; };
   var mix3 = function (a, b, t) { return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]; };
@@ -258,25 +508,46 @@
   var FS_TUBE = [
     'in vec2 v;out vec4 o;uniform vec4 uP;uniform float uTime,uAsp;uniform sampler2D uTex;uniform vec4 uQ;',
     'float rr(vec2 p,vec2 h,float r){vec2 d=abs(p)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
-    /* uP: x line width, y raster height, z tracking, w picture */
-    'vec3 pic(vec2 q){float hz=.40;vec3 c=mix(vec3(.90,.05,.62),vec3(.20,.02,.42),smoothstep(hz,1.,q.y));vec2 s=(q-vec2(.5,.56))*vec2(uAsp,1.);float r=length(s)/.27;',
-    ' float t=s.y/.54+.5;vec3 sc=mix(vec3(1.,.1,.6),vec3(1.,.82,.25),smoothstep(.15,.95,t));float cut=step(mix(0.,.55,smoothstep(.65,.0,t)),fract(t*8.));',
-    ' c+=vec3(1.,.15,.55)*exp(-max(r-1.,0.)*3.)*.4;c=mix(c,sc,smoothstep(1.02,.98,r)*cut);',
-    ' if(q.y<hz){float z=.06/(hz-q.y+.004);vec2 g=vec2((q.x-.5)*z*uAsp*5.,z*4.+uTime*1.6);vec2 f=fwidth(g);vec2 l=smoothstep(f*1.5+.04,f*.3,abs(fract(g-.5)-.5));c=mix(vec3(.05,.0,.13),vec3(.55,.02,.5),smoothstep(.1,.0,hz-q.y));c+=vec3(1.,.15,.95)*max(l.x,l.y)*.75;}return c;}',
+    /* uP: x line width, y raster height, z tracking, w picture
+       uS: x which caption page, y caption level, z how live the picture is, w raster level
+       uF: the picture is drawn in PAGE space, so that when the live page
+           fades up behind the glass its sun is already standing in this one:
+           x horizon, y sun height, z sun radius, w page heights per tube height */
+    'uniform vec4 uS,uF;',
+    'vec3 pic(vec2 q){vec2 p=vec2((q.x-.5)*uAsp,q.y-.5)*uF.w+vec2(0.,.5);float hz=uF.x,h=clamp((p.y-hz)/(1.-hz),0.,1.);',
+    ' vec3 c=mix(vec3(.98,.16,.50),vec3(.66,.03,.60),smoothstep(0.,.42,h));c=mix(c,vec3(.24,.02,.42),smoothstep(.36,.86,h));',
+    ' float cl=smoothstep(.42,.80,fbm(vec2(p.x*1.7+uTime*.02,p.y*4.6)));c=mix(c,mix(vec3(.86,.16,.52),vec3(.70,.13,.50),h),cl*.62*smoothstep(.12,.7,h));',
+    ' vec2 s=p-vec2(0.,uF.y);float r=length(s)/uF.z,t=clamp(s.y/uF.z*.5+.5,0.,1.);c+=vec3(1.,.18,.42)*exp(-max(r-1.,0.)*3.2)*.26;',
+    ' vec3 sc=mix(vec3(1.,.22,.42),vec3(1.,.62,.13),smoothstep(.10,.80,t));c=mix(c,sc,smoothstep(1.015,.985,r)*step(hz,p.y));',
+    ' float col=floor(p.x*46.),bh=hz+.05+.12*hash2(vec2(col,4.))*smoothstep(.05,.55,abs(p.x))*(.6+hash2(vec2(floor(p.x*13.),9.)));c=mix(c,mix(vec3(.62,.05,.42),vec3(.30,.02,.36),smoothstep(hz,bh,p.y)),step(p.y,bh)*.62);',
+    ' if(p.y<hz){float d=hz-p.y,z=.06/(d+.006);vec2 g=vec2(p.x*z*4.2,z*4.+uTime*1.1),f=fwidth(g),l=smoothstep(f*1.5+.03,f*.3,abs(fract(g-.5)-.5));',
+    '  float w=smoothstep(.10+d*2.6,.06+d*2.0,abs(p.x)-d*.35),wv=vnoise(vec2(p.x*22.,z*30.+uTime));vec3 road=mix(vec3(.98,.28,.42),vec3(1.,.46,.34),wv);',
+    '  c=mix(vec3(.17,.01,.17),road*(.78+.3*wv),w)*mix(1.,.72,smoothstep(0.,.28,d));c+=vec3(1.,.18,.72)*max(l.x,l.y)*.5*mix(.35,1.,w);}',
+    ' return c;}',
     'void main(){vec2 p=(v-.5)*uQ.xy;float d=rr(p,uQ.xy*.5,uQ.z);if(d>0.)discard;',
-    ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16);',
+    ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16*(1.-uS.z));',
     ' float row=floor(q.y*96.),bq=(fract(q.y*.8+uTime*.95)-.5)*5.,band=exp(-bq*bq);float tr=uP.z;',
     ' q.x+=(hash2(vec2(row,floor(uTime*30.)))-.5)*.16*tr*band+sin(q.y*30.+uTime*22.)*.006*tr;',
-    ' vec3 blue=vec3(.085,.010,.80);vec4 tx=texture(uTex,q);blue=mix(blue,vec3(.96,.95,1.),tx.a);',
+    ' vec3 blue=vec3(.085,.010,.80);vec2 tq=vec2(q.x,(clamp(q.y,.01,.99)+2.-uS.x)/3.);blue=mix(blue,vec3(.96,.95,1.)*mix(1.75,1.,uS.w),texture(uTex,tq).a*uS.y);',
     ' float wipe=smoothstep(uP.w*1.25-.2,uP.w*1.25,1.-q.y+(hash2(vec2(row,3.))-.5)*.16);vec3 c=mix(pic(q),blue,uP.w<=0.?1.:wipe);',
     ' float sn=hash2(floor(q*vec2(170.,96.))+floor(uTime*28.)*7.);c=mix(c,vec3(.52,.48,.60)*sn+.05,tr*(.18+.68*band)*step(.28,hash2(vec2(row*.5,floor(uTime*18.)))));',
     ' float y=abs(v.y-.5)*2.,x=abs(v.x-.5)*2.;float open=smoothstep(uP.y+.015,uP.y-.015,y);',
-    ' c*=open;float wide=smoothstep(uP.x+.02,uP.x-.12,x);',
+    ' c*=open*uS.w;float wide=smoothstep(uP.x+.02,uP.x-.12,x);',
     ' float ln=exp(-abs(y-uP.y)*mix(150.,30.,uP.y))*wide*(1.-smoothstep(.35,1.,uP.y));c+=vec3(.86,.90,1.)*ln*1.7;',
-    ' c*=.86+.14*sin(v.y*uQ.y*92.);c*=1.-dot(c0,c0)*.9;',
+    ' c*=1.-(1.-uS.z)*(.14-.14*sin(v.y*uQ.y*92.));c*=1.-dot(c0,c0)*.9*(1.-uS.z);',
     /* glass even when the tube is cold */
-    ' c+=vec3(.55,.40,.95)*.035*smoothstep(.1,1.,v.y+v.x*.35)+vec3(.02,.008,.04);c*=smoothstep(0.,-.05,d);',
+    ' c+=vec3(.55,.40,.95)*.035*smoothstep(.1,1.,v.y+v.x*.35)*(1.-uS.z)+vec3(.02,.008,.04)*(1.-uS.z);c*=smoothstep(0.,-.05,d);',
     ' o=vec4(c,1.);}'
+  ].join('\n');
+  /* The way out. Drawn last, multiplying what is already on the canvas: inside
+     the tube the film turns to nothing, and the page is simply there. An iris
+     with a wide soft edge, held inside whatever the page can cover (uL). */
+  var FS_IRIS = [
+    'in vec2 v;out vec4 o;uniform vec4 uQ,uL;uniform float uK;',
+    'float rr(vec2 p,vec2 h,float r){vec2 d=abs(p)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
+    'void main(){vec2 p=(v-.5)*uQ.xy;float m=smoothstep(0.,-.16,rr(p,uQ.xy*.5,uQ.z));',
+    ' vec2 e=uL.xy-abs(p);m*=smoothstep(0.,1.,min(e.x/uL.z,e.y/uL.w));',
+    ' float r=length(p/uQ.xy)*1.42;m*=smoothstep(0.,1.,uK*1.9-r*.9);o=vec4(0.,0.,0.,1.-m);}'
   ].join('\n');
   var VS_RECT = 'out vec2 v;uniform mat4 uVP;uniform vec4 uR;uniform float uZ,uMir;void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1);vec3 p=vec3(uR.xy+(v-.5)*uR.zw,uZ);if(uMir>0.)p.y=-p.y;gl_Position=uVP*vec4(p,1.);}';
   var FS_LCD = 'in vec2 v;out vec4 o;uniform sampler2D uTex;uniform float uRow,uOn;void main(){float a=texture(uTex,vec2(v.x,(v.y+uRow)/3.)).a;vec3 c=vec3(.0,.030,.045)+mix(vec3(0.,.9,1.),vec3(.45,1.,1.),a)*a*1.5*uOn;c*=.8+.2*sin(v.y*70.);o=vec4(c,1.);}';
@@ -297,78 +568,48 @@
   var VS_DOT = [
     'in vec4 s;out vec2 v;out vec3 vC;uniform mat4 uVP;uniform vec3 uX,uY;uniform float uTime,uAge,uOn;',
     'void main(){v=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 p,c;float z;',
-    /* the first 90 are sparks off the slot, the rest is dust in the light */
-    ' if(gl_InstanceID<90){float a=(s.x-.5)*2.9,sp=1.8+6.4*s.y*s.y;vec3 vel=vec3(sin(a)*sp,1.0+s.z*5.6,.9+s.w*5.6);float t=max(uAge,0.),k=(1.-exp(-t*2.2))/2.2;',
-    '  p=vec3(-.85+(s.x-.5)*2.1,.55,1.25)+vel*k+vec3(0.,-4.6*t*t,0.);p.y=abs(p.y);float life=1.-t/(.35+.6*s.w);z=.038*step(0.,uAge)*max(life,0.);c=mix(vec3(1.,.2,.75),vec3(1.,.86,.62),max(life,0.))*3.*max(life,0.);',
+    /* the first 130 are sparks off the slot, the rest is dust in the light */
+    ' if(gl_InstanceID<130){float a=(s.x-.5)*2.9,sp=1.8+6.4*s.y*s.y;vec3 vel=vec3(sin(a)*sp,1.0+s.z*5.6,.9+s.w*5.6);float t=max(uAge,0.),k=(1.-exp(-t*2.2))/2.2;',
+    '  p=vec3(-.85+(s.x-.5)*2.1,.55,1.25)+vel*k+vec3(0.,-4.6*t*t,0.);p.y=abs(p.y);float life=1.-t/(.35+.6*s.w);z=.038*step(0.,uAge)*max(life,0.);c=mix(vec3(1.,.2,.75),vec3(1.,.86,.62),max(life,0.))*3.*max(life,0.)*uOn;',
     '  vec3 dir=normalize(vel+vec3(0.,-9.2*t,0.));p+=dir*(v.y*.10*max(life,0.)*(1.-t));p+=uX*v.x*z+uY*v.y*z;',
     ' }else{p=vec3((s.x-.5)*11.,fract(s.y+uTime*.02*(s.w-.4))*6.,mix(-3.,8.5,s.z));p.x+=sin(uTime*.5+s.w*30.)*.25;z=mix(.010,.034,s.w*s.w);c=mix(vec3(1.,.3,.85),vec3(.35,.75,1.),s.x)*.42*uOn;p+=(uX*v.x+uY*v.y)*z;}',
     ' vC=c;gl_Position=uVP*vec4(p,1.);}'
   ].join('\n');
   var FS_DOT = 'in vec2 v;in vec3 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC*exp(-r*2.6)*step(r,1.),0.);}';
 
-  var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT]];
-  K.fonts(function () {
-    if (!boot.isConnected || boot.classList.contains('out')) return;
-    var cv = document.createElement('canvas'), film = null;
-    cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
-    boot.insertBefore(cv, boot.firstChild);
-    var gl = GL.create(cv, { onLost: function () { film = null; quit(); } });
-    if (!gl) { quit(); return; }
-    /* A slow compiler has already used up the visitor's patience: the blue
-       screen was the intro, so do not start a film on top of it. */
-    var late = function () { return performance.now() - born > 1800 && !GL.force; };
-    GL.warm(gl, GL.POST.concat(LIST), function () {
-      /* skipped, lost or timed out while the shaders were cooking */
-      if (!boot.isConnected || boot.classList.contains('out') || gl.isContextLost() || late()) { quit(); return; }
-      try { film = shoot(gl, cv); } catch (e) { if (GL.force) console.error('boot', e); film = null; }
-      if (film && !late()) roll(); else quit();
-    });
-    function roll() {
-      var t = 0, last = 0, n = 0, slow = 0, asked = false;
-      ACI.addTask(function (now) {
-        if (!film) return false;
-        /* gone, or fading because someone pressed a key: strike the set */
-        if (!boot.isConnected) { strike(); return false; }
-        var dt = last ? (now - last) / 1000 : 0; last = now;
-        t = fz !== null ? fz : t + Math.min(dt, 0.1);
-        n++; if (n > 3 && dt > 0.11) slow++;
-        film(t, dt);
-        if (n === 1) {
-          root.classList.add('gl-boot');
-          /* the picture gets its full length however long the shaders took */
-          if (fz === null) window.ACI_BOOT_MS = performance.now() - born + 4400;
-        }
+  var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT], [VS_RECT, FS_IRIS]];
+  ACI.reelOne = function (boot, ready, bad) {
+    K.fonts(function () {
+      var cv = document.createElement('canvas'), gl = null, dead = false;
+      function strike() {
+        if (dead) return; dead = true;
+        ACI.claim('boot', false);
+        if (cv.parentNode) cv.parentNode.removeChild(cv);
+        var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+        cv.width = cv.height = 1;
+      }
+      function fail(e) { if (dead) return; if (e && GL.force) console.error('boot', e); strike(); bad(); }
+      if (!boot.isConnected || boot.classList.contains('out')) return;
+      cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
+      boot.insertBefore(cv, boot.firstChild);
+      /* alpha: the glass becomes a real hole at the end, not a picture of one */
+      gl = GL.create(cv, { alpha: true, onLost: function () { fail(); } });
+      if (!gl) { fail(); return; }
+      GL.warm(gl, GL.POST.concat(LIST), function () {
+        if (dead) return;
+        if (!boot.isConnected || boot.classList.contains('out')) { strike(); return; }
+        var film; try { film = shoot(gl, cv); film.draw(0, 0, 0); } catch (e) { fail(e); return; }
+        film.strike = strike;
+        root.classList.add('gl-boot');
         /* nobody can see the world until the glass opens: let it rest until then */
-        if (n === 1) ACI.claim('boot', true); else if (t > OPEN - 0.3) ACI.claim('boot', false);
-        if (t > SLAM + 0.06) boot.classList.add('bt-play');
-        /* a slideshow is not a cold open; let them in */
-        if (!asked && fz === null && (t >= END || ACI.rm() || (slow > 6 && !GL.force))) { asked = true; dismiss(); }
+        ACI.claim('boot', true);
+        ready(film);
       });
-    }
-    function dismiss() {
-      if (ACI.endBoot) ACI.endBoot();
-      else boot.dispatchEvent(new Event('pointerdown'));
-    }
-    /* never got a picture: hand the curtain back to the blue screen */
-    function quit() {
-      ACI.claim('boot', false);
-      root.classList.remove('gl-boot'); boot.style.clipPath = '';
-      if (cv.parentNode) cv.parentNode.removeChild(cv);
-      film = null;
-      var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
-      window.ACI_BOOT_MS = Math.max(1800, performance.now() - born);
-      if (performance.now() - born > 1800) dismiss();
-    }
-    function strike() {
-      ACI.claim('boot', false);
-      film = null; root.classList.remove('gl-boot');
-      var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
-      cv.width = cv.height = 1;
-    }
-  });
+    });
+  };
 
   function shoot(gl, cv) {
-    var made = LIST.map(function (d) { return GL.prog(gl, d[0], d[1]); }), pLit = made[0], pTube = made[1], pLcd = made[2], pRoom = made[3], pDot = made[4];
+    var made = LIST.map(function (d) { return GL.prog(gl, d[0], d[1]); }), pLit = made[0], pTube = made[1], pLcd = made[2], pRoom = made[3], pDot = made[4], pIris = made[5];
     var post = GL.post(gl), va = gl.createVertexArray(), I4 = M.ident();
     var PLA = { c: [0.15, 0.125, 0.23], m: 0.12, r: 0.30 }, CHR = { c: [0.92, 0.92, 0.98], m: 1, r: 0.10 }, GUN = { c: [0.30, 0.28, 0.40], m: 0.85, r: 0.30 };
     var SHL = { c: [0.045, 0.036, 0.075], m: 0.1, r: 0.24, k: 1 }, DRK = { c: [0.012, 0.008, 0.022], m: 0, r: 0.9 };
@@ -407,7 +648,7 @@
       return h.mesh(gl, pLit);
     }
     var mReel = [reel(0.46), reel(0.33)];
-    var rnd = GL.mulberry(1986), d = new Float32Array(170 * 4);
+    var rnd = GL.mulberry(1986), d = new Float32Array(230 * 4);
     for (i = 0; i < d.length; i++) d[i] = rnd();
     var mDot = GL.mesh(gl, pDot, { s: { data: d, size: 4, div: 1 } });
 
@@ -427,10 +668,19 @@
       g.fillStyle = 'rgba(190,180,230,.75)'; g.font = '30px VT323'; g.textAlign = 'left'; g.fillText('VHS  T-120', 50, 590);
       g.textAlign = 'right'; g.fillText('SP  HI-FI', 1150, 590);
     }));
-    var tOsd = K.tex(gl, K.paper(1024, 768, function (g) {
-      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '92px VT323'; g.fillText('CH 01', 96, 160);
-      g.textAlign = 'center'; g.font = '104px VT323'; g.fillText('INSERT TAPE', 512, 420);
-      g.textAlign = 'right'; g.font = '64px VT323'; g.fillText('ACI VIDEO', 928, 676);
+    /* three captions, one above the other: standby, waiting, swallowing */
+    var tOsd = K.tex(gl, K.paper(1024, 2304, function (g) {
+      function page(i, fn) { g.save(); g.translate(0, i * 768); fn(); g.restore(); }
+      function corners() { g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.font = '84px VT323'; g.fillText('CH 01', 96, 150); g.textAlign = 'right'; g.font = '64px VT323'; g.fillText('ACI VIDEO', 928, 676); }
+      g.fillStyle = '#fff';
+      page(0, function () {
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        g.beginPath(); g.moveTo(452, 176); g.lineTo(600, 262); g.lineTo(452, 348); g.closePath(); g.fill();
+        g.font = '176px VT323'; g.fillText('PRESS PLAY', 512, 520);
+        g.font = '68px VT323'; g.fillText('SOUND ON', 512, 616);
+      });
+      page(1, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('INSERT TAPE', 512, 424); });
+      page(2, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('LOADING', 512, 424); });
     }));
     var tLcd = K.tex(gl, K.paper(512, 420, function (g) {
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '118px VT323';
@@ -439,60 +689,107 @@
 
     var hSet = new Float32Array([SLOT[0], SLOT[1], SLOT[2] / 2 + 0.01, SLOT[3] / 2 + 0.01, LCD[0], LCD[1], LCD[2] / 2 + 0.01, LCD[3] / 2 + 0.01]);
     var hTape = new Float32Array(WL.concat(WR));
-    /* outline of the tube, for cutting the real curtain with */
-    var edge = [];
-    for (var q = 0; q < 4; q++) for (i = 0; i <= 5; i++) {
-      var a = (q + i / 5) * Math.PI / 2, rx = TUBE[2] / 2 - TUBE[5], ry = TUBE[3] / 2 - TUBE[5];
-      edge.push([(q === 0 || q === 3 ? rx : -rx) + Math.cos(a) * TUBE[5], (q < 2 ? ry : -ry) + Math.sin(a) * TUBE[5]]);
-    }
 
-    /* Where the tape is at time t. Four moves: out of the dark spinning,
-       square to camera for a read, tip flat, straight down the throat. */
-    function pose(t, wide) {
-      var hold = wide ? [0.55, 2.45, 6.9] : [1.5, 2.55, 11.2], z0 = SLOT[0], p, rx, ry, rz;
-      var a = out3(seg(t, 0.28, 1.10)), b = io(seg(t, 1.42, 1.78)), c = Math.pow(seg(t, 1.76, SLAM), 2);
-      p = mix3(wide ? [4.6, 5.4, 9.5] : [5.4, 7.5, 13.5], hold, a);
-      p[1] += Math.sin(t * 2.6) * 0.03;
-      p = mix3(p, [z0, SLOT[1], 2.55], b); p[1] += Math.sin(b * Math.PI) * 0.5;
-      p = mix3(p, [z0, SLOT[1], 0.60], c);
-      rx = (1 - a) * 5.6 - b * Math.PI / 2; ry = (1 - a) * -7.2 + (1 - b) * Math.sin(t * 2.1) * 0.10; rz = (1 - a) * 3.2;
+    /* Where the tape is at t. It never stops for a corner: hover, one lazy
+       turn into the light, square up and be read, tip, hang back for half a
+       beat, and then it goes in. Each leg starts and ends at rest (io5), and
+       the legs overlap a little so it never quite parks. */
+    var MOUTH = 2.36, BITE = 0.93, HOME = 0.55;
+    function pose(t, s, wide, half, yaw) {
+      var hov = wide ? [Math.min(2.65, half - 1.35), 2.80, 4.0] : [0.15, 6.15, 3.2], hold = wide ? [0.45, 2.45, 6.9] : [0, 2.55, 11.2];
+      var a = io5(seg(t, 0.42, 2.42)), b = io5(seg(t, 2.70, 3.60)), wait = io5(seg(t, 3.50, 3.72)), c = Math.pow(seg(t, 3.70, T.slam), 2.2), e = io(seg(t, T.pull, T.seat - 0.03));
+      var live = 1 - b, p = mix3(hov, hold, a);
+      /* it hangs on the camera's line, not the set's, or the slow orbit would
+         carry it out of a narrow frame */
+      p[0] += Math.sin(yaw) * (p[2] - 0.9);
+      /* standby's drift is under everything until the tape has a job to do */
+      p[0] += Math.sin(s * 0.47) * 0.09 * live; p[1] += (Math.sin(s * 0.93) * 0.10 * mix(1, 0.35, a) + Math.sin(a * Math.PI) * 0.35) * live;
+      p[2] += io(seg(t, 2.2, 3.0)) * 0.22;
+      p = mix3(p, [SLOT[0], SLOT[1], MOUTH], b); p[1] += Math.sin(b * Math.PI) * 0.42;
+      p[2] += wait * 0.24;
+      p[2] = mix(p[2], BITE, c); p[2] = mix(p[2], HOME, e); p[1] -= 0.035 * io(seg(t, T.seat - 0.03, T.seat + 0.03));
+      /* knocked, not stopped: a small rattle in the slot after the hit */
+      var k = t > T.slam ? Math.exp(-(t - T.slam) * 13) : 0; p[2] += Math.sin((t - T.slam) * 62) * 0.045 * k;
+      var rx = (0.16 + Math.sin(s * 0.41) * 0.10) * (1 - a) + Math.sin(s * 0.8) * 0.02 * live - b * Math.PI / 2;
+      var ry = mix(-0.38 + Math.sin(s * 0.52) * 0.72, -Math.PI * 2, a) + Math.sin(s * 0.7) * 0.05 * a * live, rz = -0.13 * (1 - a) + Math.sin((t - T.slam) * 47) * 0.02 * k;
       return M.chain(M.trans(p[0], p[1], p[2]), M.rotX(rx), M.rotY(ry), M.rotZ(rz), M.scale(0.72, 0.72, 0.72));
     }
 
-    return function (t) {
+    /* ---- the camera, as numbers, so its curves can be checked without it ---- */
+    var F = 0.62, TN = Math.tan(F / 2), PUSH = 4.62;
+    function shot(t, s, asp) {
+      var fit = Math.max(7.0, 6.1 / asp) / 2 / TN, wide = asp > 1;
+      /* out of the glass at the top of standby */
+      var back = io5(seg(s, 0.10, 2.3)), near = Math.min(TUBE[3], TUBE[2] / asp) * 0.80 / 2 / TN;
+      var set = io5(seg(t, 0.2, PUSH)), far = fit * mix(1.04 + 0.012 * Math.sin(s * 0.31), 0.965, set);
+      /* and back in. The dolly works in log space, so what grows on screen is
+         the exponent: from rest, gathering all the way through the glass. The
+         stop happens a beat later, behind the page, where nobody can see it */
+      var u = seg(t, PUSH, T.arr + 0.7), v = Math.pow(u, 2.5), k = Math.pow((T.arr - PUSH) / (T.arr + 0.7 - PUSH), 2.5);
+      var dist = Math.exp(mix(Math.log(near), Math.log(far), back) + (Math.log(3.25) - Math.log(fit * 0.965)) * v / k);
+      return { wide: wide, dist: dist, back: back, yaw: (0.17 + Math.sin(s * 0.29) * 0.10) * back * (1 - io5(seg(t, 0.1, PUSH + 0.7))), aim: Math.max(1 - back, io5(seg(t, T.slam + 0.2, PUSH + 1.0))), v: u * u };
+    }
+
+    /* The page behind the glass is shrunk to the size of the glass and grows
+       with it, so it reads as what is ON the television. It lets go of the
+       tube as it nears full size and settles there: the soft landing. */
+    var layer = null, stuck = false;
+    function live(s, off) {
+      if (!layer && !off) layer = root.classList.contains('gl-world') ? document.getElementById('wdCanvas') : scrollY < 40 ? document.getElementById('top') : null;
+      if (!layer) return;
+      if (off || s >= 0.9995) { if (stuck) { layer.style.transform = layer.style.transformOrigin = layer.style.willChange = ''; stuck = false; } return; }
+      if (!stuck) { stuck = true; layer.style.willChange = 'transform'; layer.style.transformOrigin = '50% ' + innerHeight / 2 + 'px'; }
+      layer.style.transform = 'scale(' + s.toFixed(4) + ')';
+    }
+
+    var film = { live: live, shot: shot, pose: pose };
+    function fitD(asp) { return Math.max(7.0, 6.1 / asp) / 2 / TN; }
+    film.draw = function (t, s, dt) {
       var W = innerWidth, H = innerHeight, k = Math.min(GL.coarse ? 1.25 : 1.5, devicePixelRatio || 1, Math.sqrt((GL.coarse ? 1.0e6 : 1.9e6) / (W * H)));
       var w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k)), asp = w / h, wide = asp > 1;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       /* ---- the timeline ---- */
-      var line = out3(seg(t, 0.06, 0.24)), rast = io(seg(t, 0.24, 0.46)), track = seg(t, SLAM + 0.02, SLAM + 0.14) * (1 - 0.72 * seg(t, 2.3, 2.6)), pict = seg(t, 2.02, 2.42);
-      var push = seg(t, 2.42, END - 0.04); push = push * push * (0.55 + 0.45 * push);
-      var hit = t > SLAM ? Math.exp(-(t - SLAM) * 9) : 0, lamp = io(seg(t, 0.16, 0.62));
-      var crt = mix3(mix3([0.04 * line, 0.04 * line, 0.06 * line], [0.20, 0.10, 1.25], rast), [1.05, 0.12, 0.62], pict);
+      /* pressing Play is a power key too: the standby raster folds to a line,
+         and the tube comes up properly on the first downbeat */
+      var on = t > 0 ? 1 : 0, fold = io(seg(t, 0, 0.13)), open = io(seg(t, T.power, T.power + 0.34));
+      var line = 1 - 0.55 * fold + 0.55 * out3(seg(t, 0.13, T.power)), rast = on ? Math.max(1 - fold, open) : 1;
+      var gl_ = T.glow(t), breath = 0.5 + 0.5 * Math.sin(s * 1.9);
+      var track = T.tear(t), pict = seg(t, T.play + 0.03, T.play + 0.72);
+      var hit = t > T.slam ? Math.exp(-(t - T.slam) * 8) : 0, lamp = mix(0.84 + 0.05 * breath, 1, io(seg(t, T.power, 1.5)));
+      var level = mix(mix(0.74, 0.84, breath), 1, seg(t, 0.12, T.power)), intro = 1 - io(seg(s, 0.2, 1.6));
+      level = Math.max(level, intro);
+      var crt = mix3([0.20 * level * rast, 0.10 * level * rast, 1.25 * level * rast], [1.05, 0.12, 0.62], pict).map(function (x) { return x * (0.92 + 0.22 * gl_) * (1 - 0.35 * track); });
       /* ---- camera ---- */
-      var f = 0.62, tn = Math.tan(f / 2), fit = Math.max(7.0, 6.1 / asp) / 2 / tn, near = 0.30;
-      var ease = io(seg(t, 0, 2.4)), yaw = mix(0.26, 0.0, ease), look = mix3([0, 2.42, 0.9], [TUBE[0], TUBE[1], TUBE[4]], io(seg(t, 2.1, 2.7)));
-      /* the dolly accelerates in log space so the glass grows evenly, then arrives all at once */
-      var dist = Math.exp(mix(Math.log(fit * mix(1.10, 0.97, ease)), Math.log(near), push));
-      var sh = hit * 0.075, eye = [look[0] + Math.sin(yaw) * dist + Math.sin(t * 91) * sh, look[1] + mix(0.55, 0, io(seg(t, 1.9, 2.7))) + Math.sin(t * 77) * sh, look[2] + Math.cos(yaw) * dist];
+      var f = F, tn = TN, cam = shot(t, s, asp), dist = cam.dist, yaw = cam.yaw, push = cam.v;
+      var look = mix3([0, 2.42, 0.9], [TUBE[0], TUBE[1], TUBE[4]], cam.aim);
+      /* the hit is felt through the floor: down first, then a dying wobble */
+      var sh = t > T.slam ? 0.085 * Math.exp(-(t - T.slam) * 7) : 0;
+      var eye = [look[0] + Math.sin(yaw) * dist + Math.sin((t - T.slam) * 51) * sh * 0.5, look[1] + 0.55 * (1 - cam.aim) - Math.sin((t - T.slam) * 43) * sh, look[2] + Math.cos(yaw) * dist];
       var VW = M.look(eye, look), VP = M.mul(M.persp(f, asp, 0.08, 60), VW);
       var uX = [VW[0], VW[4], VW[8]], uY = [VW[1], VW[5], VW[9]], uZ = [VW[2], VW[6], VW[10]];
-      var rig = [0.14 + 0.72 * lamp, 0.10 + 1.15 * lamp, 0.10 + 1.1 * lamp, 0.7 * lamp];
-      var Tm = pose(t, wide), R = [M.mul(Tm, M.mul(M.trans(-1.02, 0.10, 0.02), M.rotZ(-t * 2.6))), M.mul(Tm, M.mul(M.trans(1.02, 0.10, 0.02), M.rotZ(-t * 3.7)))];
+      var beat = 0.9 + 0.2 * gl_ * on, rig = [0.14 + 0.72 * lamp, (0.10 + 1.15 * lamp) * beat, (0.10 + 1.1 * lamp) * beat, 0.7 * lamp];
+      var Tm = pose(t, s, wide, (fitD(asp) - 3.1) * tn * asp, yaw), spin = s * 0.5 + 5 * io5(seg(t, 0.42, 2.6)) + 9 * Math.pow(seg(t, T.seat, T.play + 1), 2);
+      var R = [M.mul(Tm, M.mul(M.trans(-1.02, 0.10, 0.02), M.rotZ(-spin))), M.mul(Tm, M.mul(M.trans(1.02, 0.10, 0.02), M.rotZ(-spin * 1.42)))];
+      /* ---- the page behind the glass ---- */
+      var ppu = H / (2 * tn * dist), cover = Math.max(TUBE[2] * ppu / W, TUBE[3] * ppu / H), pg = cover * mix(Math.pow(1 + Math.pow(cover, 8), -1 / 8), 1 / cover, io(seg(t, 6.75, T.arr - 0.1)));
+      var iris = io(seg(t, 5.92, 6.92)), calm = io(seg(t, 5.6, 6.7));
+      if (iris > 0) { if (!film.open) { film.open = true; ACI.claim('boot', false); } live(pg); }
 
+      var sunk = io(seg(asp, 0.5, 1.5));
       post.begin(w, h);
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      pTube.use().tex('uTex', 2, tOsd).set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uP: [line * 1.15, rast * 1.05, track, pict], uTime: t, uAsp: TUBE[2] / TUBE[3], uQ: [TUBE[2], TUBE[3], TUBE[5], 0] });
-      pLcd.use().tex('uTex', 3, tLcd).set({ uVP: VP, uR: LCD, uZ: 1.15, uRow: t > SLAM + 0.05 ? 0 : t > 1.76 ? 1 : 2, uOn: seg(t, 0.3, 0.5) });
-      pRoom.use().set({ uEye: eye, uX: uX, uY: uY, uZ: uZ, uTan: [tn * asp, tn], uCrt: crt, uOn: lamp, uTime: t });
+      pTube.use().tex('uTex', 2, tOsd).set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uP: [line * 1.15, rast * 1.05, track, pict], uTime: s, uS: [t < T.power - 0.02 ? 0 : t < T.slam + 0.05 ? 1 : 2, 1 - intro, calm, level * (0.94 + 0.10 * gl_)], uF: [mix(0.283, 0.272, sunk), mix(0.414, 0.369, sunk), mix(0.133, 0.214, sunk), TUBE[3] * ppu / (H * pg)], uAsp: TUBE[2] / TUBE[3], uQ: [TUBE[2], TUBE[3], TUBE[5], 0] });
+      pLcd.use().tex('uTex', 3, tLcd).set({ uVP: VP, uR: LCD, uZ: 1.15, uRow: t > T.play ? 0 : t > T.slam + 0.04 ? 1 : 2, uOn: t > T.slam && t < T.play ? 0.55 + 0.45 * Math.cos((t - T.slam) * 10.68) : 1 });
+      pRoom.use().set({ uEye: eye, uX: uX, uY: uY, uZ: uZ, uTan: [tn * asp, tn], uCrt: crt, uOn: lamp * beat, uTime: s });
       /* reflection first, wet floor glazed over it, then a clean depth buffer
          for the real set: the floor never has to know what is standing on it */
       for (var mir = 1; mir >= 0; mir--) {
         pTube.use().set({ uMir: mir }); gl.bindVertexArray(va); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         pLcd.use().set({ uMir: mir }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        pLit.use().tex('uTex', 0, tTape).set({ uVP: VP, uM: I4, uMir: mir, uTime: 0, uEye: mir ? [eye[0], -eye[1], eye[2]] : eye, uCrt: crt, uRig: rig, uHit: hit * 1.6, uGa: [lamp * 1.6, 0.25 + lamp * 0.9 + hit, 0, 0], uPan: [0, -50, 1, 1], uFz: 1.195 });
+        pLit.use().tex('uTex', 0, tTape).set({ uVP: VP, uM: I4, uMir: mir, uTime: 0, uEye: mir ? [eye[0], -eye[1], eye[2]] : eye, uCrt: crt, uRig: rig, uHit: hit * 1.6, uGa: [1.6, 0.25 + lamp * (0.55 + 0.75 * gl_) + hit, 0, 0], uPan: [0, -50, 1, 1], uFz: 1.195 });
         gl.uniform4fv(pLit.u('uH[0]'), hSet); mSet.draw();
-        if (t > 0.28 && t < 2.6) {
+        if (t < T.seat + 0.4) {
           gl.uniform4fv(pLit.u('uH[0]'), hTape);
           pLit.set({ uM: Tm, uPan: [0, 0, 3.0, 1.65], uFz: 0.2 }); mTape.draw();
           for (i = 0; i < 2; i++) { pLit.set({ uM: R[i] }); mReel[i].draw(); }
@@ -507,21 +804,308 @@
       gl.depthMask(false);
       pRoom.use().set({ uFloor: 0 }); gl.depthRange(1, 1); GL.quad(gl); gl.depthRange(0, 1);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      pDot.use().set({ uVP: VP, uX: uX, uY: uY, uTime: t, uAge: t - SLAM, uOn: lamp }); mDot.draw(gl.TRIANGLE_STRIP, 170, 4);
+      pDot.use().set({ uVP: VP, uX: uX, uY: uY, uTime: s, uAge: t - T.slam, uOn: lamp * (0.8 + 0.5 * gl_) }); mDot.draw(gl.TRIANGLE_STRIP, 230, 4);
       gl.disable(gl.BLEND); gl.depthMask(true);
       /* the fly-through leaves warp streaks at the rim and a hot tube edge */
-      post.end({ bloom: 0.50, thresh: 0.82, aberr: 0.005 + hit * 0.016 + push * 0.03, vig: 0.75, grain: 0.035, t: t });
+      post.end({ bloom: 0.50 - 0.2 * calm, thresh: 0.82, aberr: 0.005 + hit * 0.016 + track * 0.006 + push * 0.018, vig: mix(0.75, 0.30, calm) * mix(1, 0.4, intro), grain: 0.035, t: s });
 
-      /* ---- cut the curtain along the glass: the page behind IS the picture ---- */
-      var op = io(seg(t, OPEN, OPEN + 0.20));
-      if (op > 0) {
-        var path = 'M0 0H' + W + 'V' + H + 'H0Z';
-        for (i = 0; i < edge.length; i++) {
-          var c = M.pt(VP, [TUBE[0] + edge[i][0] * 0.985, TUBE[1] + edge[i][1] * 0.985 * op, TUBE[4]]);
-          path += (i ? 'L' : 'M') + ((c[0] / c[3] * 0.5 + 0.5) * W).toFixed(1) + ' ' + ((0.5 - c[1] / c[3] * 0.5) * H).toFixed(1);
-        }
-        boot.style.clipPath = 'path(evenodd,"' + path + 'Z")';
+      /* ---- the glass opens ---- */
+      if (iris > 0) {
+        var slack = (1 - pg) * 0.62 + 0.0001;
+        gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+        pIris.use().set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uMir: 0, uQ: [TUBE[2], TUBE[3], TUBE[5], 0], uL: [W * pg / 2 / ppu, H * pg / 2 / ppu, W * slack / ppu, H * slack / ppu], uK: iris });
+        gl.bindVertexArray(va); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disable(gl.BLEND);
       }
     };
+    return film;
   }
+})();
+
+/* ============================================================
+   THE SHOW. Runs the curtain from first paint to the live page:
+
+     warm   blue screen while the film is being developed (or refused)
+     stand  standby: everything lit, waiting for somebody to press Play
+     roll   the film, on its clock, with or without its score
+     done   curtain down
+
+   Browsers will not make a sound before a real press, so the press is the
+   show: standby exists to earn it. Nobody has to: after WAIT seconds the film
+   rolls silent, and a tap at any point brings the score in at that second.
+   Skip and Escape leave at once from anywhere, and the house's own deadline
+   (ACI.holdBoot) lifts the curtain even if everything in here dies.
+
+   Two pictures share these controls: the 3D room below, and the plain blue
+   screen for browsers without WebGL. Reduced motion gets a still card.
+   ============================================================ */
+(function () {
+  'use strict';
+  var ACI = window.ACI = window.ACI || {}, boot = document.getElementById('boot'), root = document.documentElement;
+
+  /* The way back in: once per session is right for a door, not for a film. */
+  (function () {
+    var by = document.getElementById('rewBtn');
+    if (!by || !by.parentNode) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'rewind bt-again'; b.textContent = '\u25B6 Replay Intro';
+    b.addEventListener('click', function () {
+      try { sessionStorage.removeItem('aci_boot'); } catch (e) {}
+      /* top of the tape: no #channel left in the address, and no browser
+         putting the old scroll position back (handed back to it on arrival) */
+      try { history.replaceState(history.state, '', location.pathname + location.search); history.scrollRestoration = 'manual'; } catch (e) {}
+      root.style.scrollBehavior = 'auto'; window.scrollTo(0, 0);
+      location.reload();
+    });
+    by.parentNode.insertBefore(b, by.nextSibling);
+    addEventListener('load', function () { setTimeout(function () { try { history.scrollRestoration = 'auto'; } catch (e) {} }, 400); });
+  })();
+
+  if (!boot || !boot.isConnected || boot.classList.contains('out') || !ACI.endBoot) return;
+  ACI.bootShow = true;
+
+  var GL = ACI.GL, S = ACI.score, RM = !!(ACI.rm && ACI.rm());
+  var stage = document.getElementById('bootPlay'), skip = document.getElementById('bootSkip'), note = document.getElementById('bootNote'), stat = document.getElementById('bootStatus');
+  var TOUCH = !!(GL && GL.coarse), WAIT = 7, PATIENCE = GL && GL.force ? 60000 : 2600;
+  /* ?bt=2.1 holds the film on one second, ?bt=-3 holds standby (capture rig) */
+  var fz = GL && GL.force && /[?&]bt=(-?[0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
+
+  var T = S.FULL, state = 'warm', film = null, want = false, born = performance.now();
+  var idle = 0, t = 0, last = 0;             /* seconds of standby, seconds of film */
+  var A = null, reel = {}, src = null, vol = null, zero = 0, loud = 0, dry = 0, handed = false, stalled = 0;
+
+  function up() { return boot.isConnected && !boot.classList.contains('out'); }
+  function hold(ms) { if (ACI.holdBoot) ACI.holdBoot(ms); }
+  function say(text, label) { if (note) note.textContent = text; if (label) stage.setAttribute('aria-label', label); }
+  function radioWanted() { return ACI.store.get('aci_audio') !== '0'; }
+
+  /* ---------------- sound ---------------- */
+  /* Developed during standby, off the main thread; one take per cut. */
+  function develop(sheet, key) {
+    if (reel[key] !== undefined) return;
+    reel[key] = null;
+    S.render(sheet, function (b) { reel[key] = b || false; });
+  }
+  /* Only ever called from inside a press: this is what unlocks the audio. */
+  function arm() {
+    want = true;
+    try { A = A || ACI.wake(); if (A) A.ctx.resume(); } catch (e) { A = null; }
+  }
+  function lag() { var c = A.ctx, l = c.outputLatency || c.baseLatency || 0; return l > 0 && l < 0.4 ? l : 0; }
+  /* Put the needle down at the current second of the film. */
+  function drop() {
+    var c = A.ctx, buf = reel[T === S.FULL ? 'full' : 'blue'];
+    if (!buf || c.state !== 'running' || src) return;
+    var at = c.currentTime + 0.03, off = t + 0.03 + lag();
+    if (off > T.arr - 0.2) return;
+    vol = c.createGain(); vol.gain.setValueAtTime(0, at);
+    vol.gain.linearRampToValueAtTime(LEVEL, at + (off < 0.25 ? 0.004 : 0.18)); /* mid-film it swells in rather than bursting in */
+    src = c.createBufferSource(); src.buffer = buf; src.connect(vol); vol.connect(A.bus); src.start(at, off);
+    zero = at - off; loud = performance.now();
+    src.onended = function () { try { vol.disconnect(); } catch (e) {} };
+  }
+  /* Through the shared bus the score sits level with the records it leads into. */
+  var LEVEL = 0.85;
+  function hush() {
+    if (!src || handed) return;
+    var c = A.ctx, g = vol.gain, n = c.currentTime;
+    if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(n); else { g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); }
+    g.setTargetAtTime(0, n, 0.055);
+    try { src.stop(n + 0.4); } catch (e) {}
+    rest(700);
+  }
+  /* Radio off and nobody else playing: let the audio hardware sleep. */
+  function rest(ms) {
+    setTimeout(function () { if (A && !ACI.radio.on() && !ACI.claimed && !document.hidden) try { A.ctx.suspend(); } catch (e) {} }, ms);
+  }
+  /* The record's first beat is booked on the audio clock while the film is
+     still running, so no frame, however late, can move it. */
+  function hand() {
+    handed = true;
+    if (!want || !A) return;
+    if (!radioWanted()) { rest(5000); return; }
+    if (src) ACI.radio.cue(zero + T.arr); else ACI.radio.set(true);
+  }
+
+  /* ---------------- clock ---------------- */
+  /* With a score, the film IS the audio clock: a slow machine drops frames and
+     never drifts. currentTime moves in steps on some phones, so it steers a
+     smooth clock instead of being one. Without a score it is a stopwatch. */
+  function tick(dt) {
+    var nt = t + Math.min(dt, 0.5);
+    if (src && !handed || src && t < T.arr + 1) {
+      if (A.ctx.state === 'running') {
+        var heard = A.ctx.currentTime - lag() - zero, e = heard - nt; stalled = 0;
+        nt += Math.abs(e) > 0.04 || dt > 0.045 ? e : e * 0.2; /* nothing smooth to protect at a slow frame rate */
+      } else if ((stalled += dt) < 0.6) nt = t; /* interrupted: wait for it, briefly */
+    }
+    t = Math.max(t, nt);
+  }
+
+  /* ---------------- states ---------------- */
+  function standby() {
+    if (state !== 'warm' || !up()) return;
+    state = 'stand'; idle = 0; hold((WAIT + 14) * 1000);
+    if (want) { roll(); return; }
+    boot.classList.add('bt-stand');
+    if (stat) stat.textContent = RM ? 'Ready' : 'Standby';
+    say(RM ? 'Sound on' : (TOUCH ? 'Tap anywhere' : 'Click anywhere or hit Enter') + ' \u00B7 Sound on', RM ? 'Press play. Opens the site with sound.' : 'Press play. Rolls the intro, sound on.');
+  }
+  function roll() {
+    if (state !== 'stand' || !up()) return;
+    if (RM) { card(); return; }
+    state = 'roll'; t = 0; dry = 0; hold((T.arr + 5) * 1000);
+    boot.classList.remove('bt-stand'); boot.classList.add('bt-roll');
+    if (stat) stat.textContent = 'Loading';
+    caption();
+  }
+  function caption() {
+    if (want) say(TOUCH ? 'Tap to skip' : 'Any key to skip', 'Intro playing. Press to skip.');
+    else say(TOUCH ? 'Tap for sound' : 'Click for sound', 'Intro playing silent. Press for sound.');
+    boot.classList.toggle('bt-mute', !want);
+  }
+  /* Reduced motion: no film to score, so just the last bar of it under a still
+     card, and the record on its beat. */
+  function card() {
+    state = 'roll'; t = T.at(4); hold(6000); boot.classList.remove('bt-stand'); boot.classList.add('bt-play');
+    if (stat) stat.textContent = 'Play';
+    say('', 'Opening. Press to skip.');
+  }
+  function leave(skipped) {
+    if (state === 'done') return;
+    state = 'done';
+    if (skipped) hush();
+    if (film && film.live) film.live(1, true);
+    boot.classList.add(skipped ? 'bt-cut' : 'bt-end');
+    ACI.endBoot();
+    land(skipped);
+    setTimeout(strike, 700);
+  }
+  /* the hero takes its place: once, on the downbeat, or at once on a skip */
+  var landed = false;
+  function land() {
+    if (landed) return; landed = true;
+    root.classList.remove('bt-on');
+    if (RM) return;
+    root.classList.add('bt-land');
+    setTimeout(function () { root.classList.remove('bt-land'); }, 2200);
+  }
+  function strike() { if (film) { var f = film; film = null; f.strike(); } root.classList.remove('gl-boot'); }
+
+  /* ---------------- presses ---------------- */
+  /* One rule per state, and a moment's grace so a double click is not a skip */
+  function press() {
+    if (state === 'warm') { arm(); if (stat) stat.textContent = 'Loading'; boot.classList.add('bt-want'); return; }
+    if (state === 'stand') { arm(); roll(); return; }
+    if (state !== 'roll') return;
+    if (!want) { arm(); loud = performance.now(); caption(); if (handed) hand(); return; } /* too late for the score is not too late for the record */
+    if (performance.now() - Math.max(loud, pressed) > 700) leave(true);
+  }
+  var ours = false, keyT = -1e9, pressed = -1e9;
+  function act(isSkip) { if (isSkip) leave(true); else { var n = performance.now(); press(); if (state !== 'done' && n - pressed > 700) pressed = n; } }
+  /* Pointers act on click, the one event every browser counts as a gesture.
+     Capture on the window: nothing on the page behind may hear any of it. */
+  addEventListener('pointerdown', function (e) {
+    ours = up(); if (!ours) return;
+    e.stopPropagation(); if (!boot.contains(e.target)) e.preventDefault();
+  }, true);
+  addEventListener('click', function (e) {
+    var u = up(); if (!u && !(ours && e.detail)) return;
+    ours = false; e.preventDefault(); e.stopPropagation();
+    /* a key press on a focused button also arrives here as a click */
+    if (u && !(e.detail === 0 && performance.now() - keyT < 1200)) act(!!(e.target.closest && e.target.closest('#bootSkip')));
+  }, true);
+  addEventListener('keydown', function (e) {
+    if (!up() || e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, go = k === 'Enter' || k === ' ' || k === 'Spacebar', scroll = /^(Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(k);
+    if (go || scroll) e.preventDefault(); /* Space also pages the document */
+    /* nothing behind the curtain can be seen, so nothing there takes focus */
+    if (k === 'Tab') { e.preventDefault(); (document.activeElement === stage ? skip : stage).focus(); return; }
+    if (e.repeat || /^(Shift|CapsLock|F\d+)$/.test(k)) return;
+    if (k === 'Escape') { leave(true); return; }
+    if (go) { keyT = performance.now(); act(e.target === skip); return; }
+    /* "any key" is only an offer while there is something to interrupt */
+    if (state === 'roll' && want) act(false);
+  }, true);
+  /* The page behind must still be at the top when we get there */
+  ['wheel', 'touchmove'].forEach(function (n) { boot.addEventListener(n, function (e) { if (up() && e.cancelable) e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('visibilitychange', function () {
+    /* the house suspends the shared context with the tab, and only wakes it for the radio */
+    if (!document.hidden) { last = 0; if (src && state === 'roll') try { A.ctx.resume(); } catch (e) {} }
+  });
+  if (ACI.on) ACI.on('fx', function () { if (state !== 'done' && ACI.rm() && !RM) leave(true); });
+
+  /* ---------------- the loop ---------------- */
+  var pace = 0; /* smoothed frame time: a slideshow is not a cold open */
+  function frame(now) {
+    if (state === 'done') return false;
+    if (!up()) { state = 'done'; hush(); land(); setTimeout(strike, 700); return false; } /* the house's deadline got there first */
+    var dt = last ? (now - last) / 1000 : 0; last = now;
+    if (state === 'stand') {
+      idle += Math.min(dt, 0.25);
+      if (film) {
+        film.draw(0, idle, dt);
+        if (idle > 0.5) pace += (dt - pace) * 0.12;
+        if (pace > 0.11 && !GL.force) flat();
+      }
+      if (idle > WAIT) { if (RM) leave(false); else roll(); }
+    } else if (state === 'roll') {
+      if (want && A && !src) drop();
+      /* the opening key click is worth holding the first frame for, not long */
+      if (t === 0 && want && A && !src && dry < 0.3) { dry += dt; dt = 0; }
+      idle += Math.min(dt, 0.25);
+      tick(dt);
+      if (!handed && t > T.arr - 0.6) hand();
+      if (film) film.draw(t, idle, dt); else blue(t);
+      if (t > T.play) boot.classList.add('bt-play');
+      if (t > T.arr - 1.1) boot.classList.add('bt-hush');
+      if (film && t > T.arr - 0.14) land();
+      if (t >= T.arr + (film ? 0.08 : 0)) { leave(false); return false; }
+    }
+  }
+  /* The blue screen's film: the tape goes in, the picture tears, it plays. */
+  function blue(t) {
+    var hit = t > T.slam ? Math.exp(-(t - T.slam) * 8) : 0;
+    stage.style.setProperty('--tear', T.tear(t).toFixed(3));
+    stage.style.setProperty('--glow', T.glow(t).toFixed(3));
+    stage.style.setProperty('--kick', (hit * Math.cos((t - T.slam) * 60)).toFixed(3));
+    if (stat && t > T.slam) stat.textContent = t > T.play ? 'Play' : t > T.seat ? 'Tracking...' : 'Loading';
+  }
+  function flat() { /* back to the blue screen, mid-standby, without a cut in what is on offer */
+    strike(); T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue');
+  }
+
+  /* ---------------- opening the doors ---------------- */
+  if (fz !== null) hold(1e9); else hold(PATIENCE + 12000);
+  if (!RM) root.classList.add('bt-on');
+  var can = !RM && ACI.reelOne && GL && GL.supported();
+  if (!can) { T = S.BLUE; develop(S.BLUE, 'blue'); if (!RM) boot.classList.add('bt-blue'); standby(); }
+  else {
+    var settled = false, plain = function () { /* no picture in time: the blue screen was always a show of its own */
+      if (settled) return; settled = true;
+      T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue'); standby();
+    };
+    setTimeout(plain, PATIENCE);
+    ACI.reelOne(boot, function (f) {
+      if (settled || !up()) { f.strike(); return; }
+      settled = true; film = f; develop(S.FULL, 'full');
+      if (fz !== null) {
+        ACI.addTask(function () {
+          if (!film) return false;
+          var v = window.__bt === undefined ? fz : window.__bt, tt = Math.max(0, v);
+          film.draw(tt, v < 0 ? -v : 8 + v, 0.016);
+          boot.classList.toggle('bt-stand', v < 0); boot.classList.toggle('bt-play', v > T.play); boot.classList.toggle('bt-hush', v > T.arr - 1.1);
+          root.classList.toggle('bt-on', v < T.arr - 0.14); boot.style.opacity = v > T.arr + 0.08 ? 0 : '';
+        });
+        return;
+      }
+      standby();
+    }, function () { /* never developed, or the context was lost */
+      if (!settled) plain();
+      else if (state === 'stand') flat();
+      else if (state === 'roll') { film = null; root.classList.remove('gl-boot'); leave(true); }
+    });
+  }
+  if (fz === null) ACI.addTask(frame);
+  if (GL && GL.force) ACI.cold = { get t() { return t; }, get state() { return state; }, get src() { return src; }, get zero() { return zero; }, get want() { return want; }, get film() { return film; }, get A() { return A; }, lag: function () { return lag(); } };
 })();
