@@ -22,29 +22,3 @@ html.gl-drive #carHit {
   position: fixed; inset: auto; left: 0; top: 0; width: 200px; height: 100px;
   z-index: 30; transform: translate(-999px, 0);
 }
-
-/* COPY OVER A REAL WORLD: a soft pool of ink behind each card, wide
-   enough that its edge never reads as a box */
-html.gl-drive .scene::after {
-  content: ''; position: absolute; z-index: 0; inset: -90px -150px -90px -190px;
-  background: radial-gradient(closest-side, rgba(8,1,26,.74), rgba(8,1,26,.56) 45%, rgba(8,1,26,.22) 74%, transparent);
-  pointer-events: none;
-}
-html.gl-drive .scene.scene-right::after { inset: -90px -190px -90px -150px; }
-html.gl-drive .scene.center::after {
-  inset: -60px -130px;
-  background: radial-gradient(closest-side, rgba(110,0,74,.34), rgba(110,0,74,.2) 55%, transparent);
-}
-html.gl-drive .scene::before { opacity: .04; }
-@media (max-width: 700px) {
-  /* portrait: the picture is up top, the page sinks into the dark below */
-  html.gl-drive .scene::after,
-  html.gl-drive .scene.scene-right::after {
-    inset: -70px -40px -170px;
-    background: linear-gradient(180deg, transparent, rgba(8,1,26,.60) 80px, rgba(8,1,26,.82) 55%, rgba(8,1,26,.9));
-  }
-  html.gl-drive .scene.center::after {
-    inset: -50px -40px -230px;
-    background: linear-gradient(180deg, transparent, rgba(24,2,48,.5) 90px, rgba(24,2,48,.62) 60%, rgba(24,2,48,.3));
-  }
-}

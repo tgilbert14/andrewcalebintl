@@ -1,204 +1,323 @@
-/* ---------- Hero content ---------- */
-.hero-content { position: relative; z-index: 2; max-width: 1080px; }
+/* ---------- Hero content ----------
+   Two clusters. The name and its line own the sky. Under them, at the
+   vanishing point where the sun meets the road, stands the Play key
+   (.hero-play), and on the water under it its title card, the offer and
+   one quiet row. No boxes anywhere: the lettering carries its own edge.
+   The child order is the reading order (the cold open's stagger in
+   src/fx/boot.css names the children by number), so the split is one
+   auto margin, on the key. */
+.hero-content {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center;
+  width: 100%; max-width: min(1400px, 92vw);
+  min-height: calc(100vh - var(--hero-top) - var(--hero-bot));
+  min-height: calc(100svh - var(--hero-top) - var(--hero-bot));
+}
 .hero-eyebrow {
   font-family: var(--font-osd);
-  font-size: clamp(15px, 1.6vw, 19px);
-  letter-spacing: .42em;
-  color: var(--signal-cyan);
+  font-size: var(--fs-osd-l);
+  letter-spacing: var(--ls-wide);
+  color: var(--c-info);
   text-transform: uppercase;
-  text-shadow: 0 0 10px rgba(43,240,230,.55), 2px 2px 0 rgba(0,0,0,.8);
-  margin-bottom: 18px;
+  text-shadow: var(--edge), 0 0 12px rgba(0,242,255,.5);
+  margin-bottom: 14px;
 }
 .hero-h1 {
   position: relative;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(2.35rem, 8.6vw, 6.1rem);
+  font-size: var(--fs-h1);
   letter-spacing: .02em;
   line-height: 1.02;
   text-wrap: balance;
 }
-
 .hero-script {
   font-family: var(--font-script);
-  font-size: clamp(2.5rem, 7.4vw, 4.9rem);
+  font-size: clamp(2.5rem, 6vw, 6.8rem);
   font-weight: 400;
-  /* a lit tube: near-white gas, the colour in the glow. Flat magenta sank
-     into the magenta sky behind it. */
-  color: #ffe3fb;
+  /* the lit tube (--tube), run hotter: it has a whole sky to stand out from */
+  color: var(--tube-ink);
   transform: rotate(-4deg);
   margin-top: -.42em;
   margin-bottom: .1em;
-  text-shadow:
-    0 0 3px #ff6bff,
-    0 0 9px #ff00e6,
-    0 0 20px rgba(255,0,214,.95),
-    0 0 46px rgba(255,0,214,.6),
-    3px 4px 2px rgba(40,0,62,.95);
+  text-shadow: var(--tube), 0 0 20px rgba(255,0,214,.9), 0 0 46px rgba(255,0,214,.6), 3px 4px 2px rgba(40,0,62,.95);
   line-height: 1.2;
 }
+/* The promise, in the machine's own lettering: white, wide, and close under
+   the name. A display use of the OSD face, so it scales with the title. */
 .hero-tagline {
-  display: inline-block;
   font-family: var(--font-osd);
-  font-size: clamp(19px, 2.5vw, 27px);
-  letter-spacing: .28em;
-  color: var(--osd-amber);
+  font-size: clamp(var(--fs-osd-l), 1.75vw, 30px);
+  line-height: 1.2;
+  letter-spacing: .34em; margin-right: -.34em; /* the last letter's tracking would push it off centre */
+  color: var(--c-copy);
   text-transform: uppercase;
-  text-shadow: 0 0 12px rgba(255,204,0,.85), 0 0 30px rgba(255,204,0,.4), 2px 2px 0 rgba(0,0,0,.85);
-  padding: 6px 18px 4px;
-  border: 1px solid rgba(255,204,0,.7);
-  border-left-width: 6px;
-  border-right-width: 6px;
-  margin: 10px 0 20px;
-  background: rgba(18,2,48,.55);
-  box-shadow: 0 0 18px rgba(255,204,0,.2);
+  /* a dark halo, not a white one: over the sky the glow was eating the letters it was meant to lift */
+  text-shadow: var(--halo), 0 0 6px var(--c-ink), 0 0 30px rgba(8,1,24,.85);
+  margin-top: 8px;
 }
+/* The Play key (src/shared/playkey.css draws it, src/fx/show.css decides
+   whether it is on offer). The auto margin is the clear sky between the
+   name and the key: everything from here down stands at the foot of the
+   frame, which puts the medallion on the horizon. --pk-d is its diameter
+   and has to be set on the button itself. The light it throws reaches a
+   diameter past it on every side, so nothing between here and the edge of
+   the hero may clip. */
+.hero-play { display: flex; justify-content: center; margin-top: auto; padding-top: 22px; }
+/* the gap under the medallion is what its keyboard focus ring needs (a tenth of the diameter, and the ring) */
+.hero .pk { --pk-d: clamp(120px, 18vh, 164px); --pk-gap: calc(var(--pk-d) * .1 + 5px); }
+/* The offer: two lines of about sixty characters, under the key's title
+   card. Never one long line: 58ch of this face is where it breaks in two. */
 .hero-sub {
-  max-width: 56ch;
-  margin: 0 auto 34px;
-  color: #ffffff;
-  font-size: clamp(1.02rem, 1.3vw, 1.15rem);
-  text-shadow: 0 2px 12px rgba(18,2,48,.9);
-  background: rgba(18,2,48,.5);
-  padding: 10px 18px;
-  border-radius: 4px;
+  max-width: 58ch;
+  margin: 14px 0 12px;
+  color: var(--c-copy);
+  font-size: var(--fs-lead); line-height: 1.5;
+  text-wrap: balance;
+  text-shadow: var(--halo);
+  position: relative;
 }
-.hero-ctas { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
-/* One key, four colours. Solid keys carry the display face: the thin OSD
-   lettering cannot hold its own on a field of neon. */
+/* Dusk on the water, under the lower cluster only: a feathered shade with no
+   edge to read as a plate. The sun's reflection is the brightest thing on
+   the page, and the lead line has to hold 4.5:1 while crossing it. It
+   reaches up under the key's title card and down under the quiet row, and
+   paints beneath the key, whose medallion carries a shade of its own. */
+.hero-sub::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  inset: -120px -24% -110px;
+  background: radial-gradient(ellipse closest-side at 50% 52%, rgba(8,1,24,.72), rgba(8,1,24,.58) 48%, rgba(8,1,24,.3) 74%, transparent);
+}
+/* One quiet row under the offer: the ask, and the way down. */
+.hero-ctas { display: flex; gap: 6px 20px; justify-content: center; align-items: center; flex-wrap: wrap; }
+/* Make Contact here is the small key, 44 tall. While the Play key has the
+   floor it is drawn in white outline (src/fx/show.css); it is amber where
+   there is no Play key, and again once the tape has been played. */
+.hero-ctas .btn { min-height: var(--h-key); padding: 0 20px; font-size: .8125rem; }
+/* The way down, and (where the tour cannot run) the way to the map: one
+   word each in the machine's lettering. The arrow down is the only thing
+   on the row that moves. */
+.hero-side {
+  display: inline-flex; align-items: center; gap: .6em; min-height: var(--h-key); padding: 2px 10px 0;
+  font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--c-copy); text-decoration: none; text-shadow: var(--halo);
+}
+.hero-side span { color: var(--c-info); }
+.hero-down span { animation: cuebob 1.8s ease-in-out infinite; }
+@keyframes cuebob { 50% { translate: 0 4px; opacity: .55; } }
+.hero-side:hover { color: var(--c-info); }
+html.rm .hero-down span { animation: none; }
+
+/* ============================================================
+   KEYS. Two families on the page and one on the hardware.
+   CTA keys (.btn): the display face, 52 tall. Solid amber is the one thing
+   the page is asking for; every other member is the same key in outline,
+   told apart by the colour of its edge (--key).
+   OSD keys (.btn-key and kin, further down): the machine's own lettering,
+   44 tall, a one-pixel edge.
+   Hardware keys (deck transport, teletext pad, the remote): moulded, and
+   they travel when pressed.
+   ============================================================ */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-  min-height: 52px; padding: 4px 28px 2px;
-  font-family: var(--font-osd);
-  font-size: 20px; line-height: 1.2;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  border-radius: 6px;
+  min-height: var(--h-cta); padding: 0 28px;
+  font-family: var(--font-display); font-size: 1rem; line-height: 1.15;
+  letter-spacing: .06em;
+  text-transform: uppercase; text-decoration: none; text-align: center;
+  color: var(--c-copy); background: var(--c-glass);
+  border: 1px solid var(--key, rgba(255,255,255,.55));
+  border-radius: var(--r-key);
   cursor: pointer;
-  transition: box-shadow .18s ease, background-color .18s ease, color .18s ease;
+  transition: box-shadow .18s ease, background-color .18s ease, color .18s ease, border-color .18s ease, scale .08s ease, filter .08s ease;
 }
-.btn-primary {
-  font-family: var(--font-display); font-size: 16px; letter-spacing: .06em; padding-block: 0;
-  color: #14001f;
-  background: linear-gradient(180deg, #ff7bff, #ff3dff);
-  border: 1px solid #ff9dff;
-  box-shadow: 0 0 22px rgba(255,0,255,.55);
+.btn:hover { background: rgba(60,30,90,.72); box-shadow: 0 0 22px var(--key, rgba(255,255,255,.4)); }
+/* The ask. Nothing else on the page is filled amber. */
+.btn-primary, .btn-deploy {
+  color: var(--c-action-ink);
+  background: linear-gradient(180deg, #ffd84a, #ffb800);
+  border-color: #ffe27a;
+  box-shadow: var(--glow-amber);
   text-shadow: none;
 }
-.btn-primary:hover { box-shadow: 0 0 38px rgba(255,0,255,.85); background: #ffa6ff; }
-/* The house's own remote: press this one and sit down */
-.btn-show {
-  font-family: var(--font-display); font-size: 16px; letter-spacing: .06em; padding-block: 0;
-  color: var(--osd-amber); background: rgba(11,0,26,.86);
-  border: 1px solid var(--osd-amber);
-  box-shadow: 0 0 22px rgba(255,204,0,.35), inset 0 0 18px rgba(255,204,0,.12);
-}
-.btn-show:hover { background: var(--osd-amber); color: var(--void); box-shadow: 0 0 38px rgba(255,204,0,.6); }
-.sw-tri { border-left: 14px solid currentColor; border-block: 9px solid transparent; }
-.hero-side { margin-top: 24px; }
-.hero-side a {
-  display: inline-block; padding: 9px 14px 7px; border-radius: 6px;
-  font-family: var(--font-osd); font-size: 19px; line-height: 1.3; letter-spacing: .12em; text-transform: uppercase;
-  color: #ffb0ff; background: rgba(11,0,26,.72); text-decoration: none;
-}
-.hero-side a:hover { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
-.btn-ghost {
-  color: var(--signal-cyan);
-  background: rgba(11,0,26,.4);
-  border: 1px solid rgba(0,242,255,.65);
-}
-.btn-ghost:hover { box-shadow: 0 0 22px rgba(0,242,255,.4); background: rgba(0,242,255,.08); }
+.btn-primary:hover, .btn-deploy:hover { background: #ffe066; box-shadow: 0 0 38px rgba(255,204,0,.75); }
+.btn-ghost { --key: rgba(0,242,255,.65); }
 /* Side B door: pink so it reads as the other reel, same control grammar */
-.btn-flip {
-  color: var(--neon-pink);
-  background: rgba(11,0,26,.4);
-  border: 1px solid rgba(255,0,255,.65);
+.btn-flip { --key: rgba(255,0,255,.7); color: #ffb0ff; }
+
+/* Every key answers the finger before the result arrives. */
+.btn:active, .btn-rec:active, .btn-key:active, .copy-email:active, .footer .rewind:active,
+.hud .audio-btn:active, .desk-card:active, .gb-switch button:active, .gb-zoom button:active,
+.gb-rail button:active, .gb-go:active, .fd-tune:active, .fd-key:active, .fd-go:active,
+.sw-stop:active, .sw-ask:active, .bt-skip:active, .ar-keys button:active, .dk-rec:active {
+  scale: .97; filter: brightness(.84); transition-duration: .04s;
 }
-.btn-flip:hover { box-shadow: 0 0 22px rgba(255,0,255,.45); background: rgba(255,0,255,.08); }
-.btn-deploy {
-  font-family: var(--font-display); font-size: 16px; letter-spacing: .06em; padding-block: 0;
-  color: var(--void);
-  background: var(--osd-amber);
-  border: 1px solid var(--osd-amber);
-  box-shadow: 0 0 22px rgba(255,204,0,.45);
-  text-shadow: none;
-}
-.btn-deploy:hover { background: rgba(11,0,26,.6); color: var(--osd-amber); box-shadow: 0 0 26px rgba(255,204,0,.6); }
+html.rm .btn:active, html.rm .btn-rec:active, html.rm .btn-key:active, html.rm .hud .audio-btn:active { scale: none; }
 
 /* ============================================================
    SHARED SECTION FRAME
+   One header system for every channel: the tab in cyan, a large uppercase
+   title, and the kicker beside it (under it on a narrow screen). Between two
+   channels there is a beat of open film, in both the 3D and the painted
+   page, so the layout never moves when the world arrives. A nav stop puts
+   the section's top --land below the frame's top edge.
    ============================================================ */
 .channel {
   position: relative;
-  padding: clamp(56px, 7.4vw, 104px) 24px;
+  padding: var(--sec-pad) 24px;
   max-width: 1180px;
   margin: 0 auto;
+  scroll-margin-top: var(--land);
 }
+.channel + .channel { margin-top: var(--beat); }
+/* a plain anchor jump already stops short by the html scroll-padding */
+html:not(.js) .channel { scroll-margin-top: 0; }
 /* Sections receive programmatic focus after in-page nav (focus follows scroll
    for keyboard users); no ring on the section box itself. */
 .channel:focus, .hero:focus { outline: none; }
 .ch-tab {
-  display: inline-block;
+  display: block; width: max-content; max-width: 100%;
   font-family: var(--font-osd);
-  font-size: 17px; letter-spacing: .2em;
-  color: var(--osd-amber);
+  font-size: var(--fs-osd); line-height: 1.2; letter-spacing: .2em;
+  color: var(--c-info);
   text-transform: uppercase;
-  text-shadow: 2px 2px 0 rgba(0,0,0,.8);
-  margin-bottom: 12px;
+  text-shadow: var(--edge);
+  margin-bottom: 10px;
 }
 .section-title {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(1.5rem, 4vw, 2.5rem);
-  letter-spacing: .06em;
-  margin-bottom: 14px;
-  color: #ffffff;
-  text-shadow: -2px 0 rgba(255,0,255,.75), 2px 0 rgba(0,242,255,.75), 0 0 22px rgba(255,0,255,.35);
+  font-size: var(--fs-h2); line-height: var(--lh-head);
+  letter-spacing: var(--ls-head);
+  text-transform: uppercase;
+  margin-bottom: var(--head-gap);
+  color: var(--c-copy);
+  text-shadow: var(--fringe);
   text-wrap: balance;
 }
 .section-kicker {
-  color: rgba(244,246,255,.9);
+  color: var(--c-copy);
   max-width: 62ch;
-  margin-bottom: 34px;
+  margin-bottom: var(--head-gap);
+  text-shadow: var(--halo);
+}
+@media (min-width: 1000px) {
+  /* The header is a band: title on the left, kicker in a narrow column on
+     the right, sitting on the title's last line. Everything else in the
+     section runs the full width under it. */
+  .channel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: 56px; align-content: start; }
+  .channel > * { grid-column: 1 / -1; min-width: 0; }
+  .channel > .section-title { grid-column: 1; }
+  .channel > .section-kicker {
+    grid-column: 2; align-self: end;
+    padding-top: 12px; border-top: 1px solid var(--c-line);
+  }
 }
 
 /* ============================================================
-   CH 02 — ETHOS
+   CH 03 — THE WORK
+   The one section that is all lettering, set straight on the film. Four
+   capabilities as a ruled list down the left, each led by a neon numeral
+   and its house rule; the right of the frame is left to the moon. Then the
+   engagement as a timeline across the full width, and the ask.
    ============================================================ */
 .ethos-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 34px 48px;
-  margin-top: 12px;
+  display: grid; max-width: 700px;
+  border-bottom: 1px solid var(--c-line);
 }
 .ethos-item {
-  border-left: 3px solid var(--acc, rgba(0,242,255,.4));
-  padding: 12px 18px 14px 22px;
-  background: linear-gradient(90deg, rgba(10,2,28,.8), rgba(10,2,28,.62) 70%, rgba(10,2,28,.3));
+  position: relative;
+  padding: 16px 0 16px 108px;
+  border-top: 1px solid var(--c-line);
 }
-.ethos-item:nth-child(1) { --acc: var(--osd-amber); }
-.ethos-item:nth-child(2) { --acc: var(--neon-pink); }
-.ethos-item:nth-child(3) { --acc: var(--signal-cyan); }
-.ethos-item:nth-child(4) { --acc: #ffffff; }
+/* the house rule rides above the capability, in the machine's voice */
 .ethos-item .idx {
+  display: block; margin-bottom: 4px;
   font-family: var(--font-osd);
-  font-size: 16px; letter-spacing: .25em;
-  color: var(--acc, var(--signal-cyan));
-  text-shadow: 0 0 8px var(--acc, transparent);
-  display: block; margin-bottom: 8px;
+  font-size: var(--fs-osd); line-height: 1.2; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--c-info);
+  text-shadow: var(--edge);
 }
-.ethos-item:nth-child(2) .idx { color: #ff7bff; } /* pure magenta is under 3:1 on night */
+/* the numeral: a bent tube of neon, pink because it belongs to the place */
+.ethos-item .idx b {
+  position: absolute; left: 0; top: 18px;
+  font-family: var(--font-display); font-weight: 400;
+  font-size: 58px; line-height: 1; letter-spacing: 0;
+  color: #ff7bff;
+  filter: drop-shadow(0 0 7px rgba(255,0,255,.85)) drop-shadow(0 0 2px var(--c-ink));
+}
+@supports (-webkit-text-stroke: 1px #fff) {
+  .ethos-item .idx b { color: transparent; -webkit-text-stroke: 1.5px #ff8dff; }
+}
 .ethos-item h3 {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(1.02rem, 1.5vw, 1.22rem);
-  letter-spacing: .07em;
-  margin-bottom: 8px;
-  color: #ffffff;
-  text-shadow: 0 0 14px color-mix(in srgb, var(--acc, #00f2ff) 55%, transparent);
+  font-size: var(--fs-h3); line-height: var(--lh-h3);
+  letter-spacing: .04em; text-transform: uppercase;
+  margin-bottom: 6px;
+  color: var(--c-copy);
+  text-shadow: var(--halo);
 }
-.ethos-item p { color: rgba(244,246,255,.95); max-width: 44ch; }
+.ethos-item p { color: var(--c-copy); max-width: 54ch; text-shadow: var(--halo); }
+
+/* How an engagement runs: four stations on one line */
+.work-run { margin-top: 44px; }
+.work-h {
+  display: flex; align-items: center; gap: 18px;
+  font-family: var(--font-osd); font-weight: 400;
+  font-size: var(--fs-osd-l); line-height: 1.2; letter-spacing: .22em; text-transform: uppercase;
+  color: var(--c-info); text-shadow: var(--edge);
+  margin-bottom: 22px;
+}
+.work-steps {
+  position: relative; list-style: none; counter-reset: step;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 28px;
+}
+/* the line, and a lamp on it at each station */
+.work-steps::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 1px;
+  background: linear-gradient(90deg, var(--c-info), rgba(0,242,255,.25));
+}
+.work-steps li { counter-increment: step; position: relative; padding-top: 26px; }
+.work-steps li::before {
+  content: ''; position: absolute; left: 0; top: 0; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--c-ink); border: 2px solid var(--c-info); box-shadow: var(--glow-cyan);
+}
+.work-steps h4 {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: 1.125rem; line-height: var(--lh-h3); letter-spacing: .05em;
+  text-transform: uppercase; color: var(--c-copy); margin-bottom: 6px;
+  text-shadow: var(--halo);
+}
+.work-steps h4::before { content: counter(step) '. '; color: var(--c-info); }
+.work-steps p { color: var(--c-copy); max-width: 32ch; text-shadow: var(--halo); }
+.work-close {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px 36px; flex-wrap: wrap;
+  margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--c-line);
+}
+.work-terms {
+  font-family: var(--font-osd); font-size: var(--fs-osd-l); line-height: 1.3; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--c-copy); text-shadow: var(--edge);
+}
+.work-terms span { display: block; }
+.work-terms span + span { color: var(--c-info); }
+@media (max-width: 940px) {
+  .work-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .work-steps::before { display: none; }
+  .work-steps li { border-top: 1px solid rgba(0,242,255,.4); padding-top: 14px; }
+  .work-steps li::before { top: -6px; }
+}
+@media (max-width: 640px) {
+  .ethos-item { padding: 12px 0 12px 60px; }
+  .ethos-item .idx { font-size: var(--fs-osd-s); letter-spacing: .1em; margin-bottom: 2px; }
+  .ethos-item .idx b { font-size: 28px; top: 18px; }
+  .ethos-item h3 { font-size: 1.125rem; margin-bottom: 4px; }
+  .work-run { margin-top: 28px; }
+  .work-h { font-size: var(--fs-osd); letter-spacing: .14em; margin-bottom: 18px; }
+  .work-steps { gap: 18px 16px; }
+  .work-steps h4 { font-size: 1rem; margin-bottom: 4px; }
+  .work-close { margin-top: 24px; padding-top: 18px; }
+  .work-terms { font-size: var(--fs-osd); }
+}
+
 /* ============================================================
    CH 03 — CHANNELS (ventures grid)
    ============================================================ */
@@ -213,8 +332,8 @@
   background:
     radial-gradient(ellipse at 50% 120%, rgba(131,23,209,.4), transparent 60%),
     #2a0d52;
-  border: 1px solid color-mix(in srgb, var(--acc, var(--neon-pink)) 40%, transparent);
-  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--acc, var(--c-env)) 40%, transparent);
+  border-radius: var(--r-set);
   overflow: clip;
   padding: 16px 18px;
   display: flex; flex-direction: column; justify-content: flex-end;
@@ -235,9 +354,9 @@
 /* Glow reads as ambience, not affordance: the cards are exhibits, not links,
    so no lift and no tab stop. */
 .monitor:hover, .monitor:focus-within {
-  border-color: var(--acc, var(--neon-pink));
-  box-shadow: 0 0 0 1px var(--acc, var(--neon-pink)),
-              0 0 22px color-mix(in srgb, var(--acc, var(--neon-pink)) 45%, transparent);
+  border-color: var(--acc, var(--c-env));
+  box-shadow: 0 0 0 1px var(--acc, var(--c-env)),
+              0 0 22px color-mix(in srgb, var(--acc, var(--c-env)) 45%, transparent);
 }
 .monitor:hover::after, .monitor:focus-within::after { opacity: .1; }
 html.rm .monitor:hover::after { opacity: 0; }
@@ -246,31 +365,38 @@ html.rm .monitor:hover::after { opacity: 0; }
   position: absolute; top: 12px; left: 16px; right: 16px;
   display: flex; justify-content: space-between; align-items: baseline;
   font-family: var(--font-osd);
-  font-size: 16px; letter-spacing: .14em;
+  font-size: var(--fs-osd); letter-spacing: .14em;
   text-transform: uppercase;
   text-shadow: 2px 2px 0 rgba(0,0,0,.8);
 }
-.mon-head .ch { color: var(--osd-amber); }
+.mon-head .ch { color: var(--c-copy); }
 .badge {
-  padding: 1px 8px 0; border: 1px solid currentColor; font-size: 15px;
-  color: var(--acc-text, var(--acc, var(--chrome)));
-  background: rgba(11,0,26,.6);
+  padding: 1px 8px 0; border: 1px solid currentColor; border-radius: var(--r-chip); font-size: var(--fs-osd-s);
+  color: var(--acc-text, var(--acc, var(--c-copy)));
+  background: rgba(11,0,26,.86); /* dark enough that the dimmest badge ink reads over a lit tube behind it */
 }
-.badge-live { animation: osdblink 2.2s steps(1) infinite; }
-html.rm .badge-live { animation: none; }
-.badge-reserved { color: rgba(233,237,245,.55); }
+/* On the air: the words hold still, a lamp beside them does the blinking.
+   (The whole badge used to drop to 15% for half of every cycle.) */
+.badge-live::before {
+  content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%;
+  background: var(--red-rec); box-shadow: 0 0 8px var(--red-rec); vertical-align: .12em;
+  animation: osdblink 2.2s steps(1) infinite;
+}
+html.rm .badge-live::before { animation: none; }
+.badge-reserved { color: rgba(233,237,245,.62); }
 .mon-title {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(1.02rem, 1.5vw, 1.28rem);
+  font-size: 1.125rem; line-height: var(--lh-h3);
   letter-spacing: .08em;
-  color: #ffffff;
-  text-shadow: 0 0 12px color-mix(in srgb, var(--acc, #ff00ff) 55%, transparent);
+  color: var(--c-copy);
+  /* the tube's own colour, far out; dusk close in, because the title stands on a lit picture */
+  text-shadow: 0 0 2px var(--c-ink), 0 1px 5px var(--c-ink), 0 0 16px color-mix(in srgb, var(--acc, #ff00ff) 55%, transparent);
   margin-bottom: 6px;
   text-transform: uppercase;
 }
-.monitor.featured .mon-title { font-size: clamp(1.2rem, 2vw, 1.6rem); }
-.mon-desc { color: rgba(244,246,255,.95); font-size: .95rem; max-width: 52ch; }
+.monitor.featured .mon-title { font-size: var(--fs-h3); }
+.mon-desc { color: var(--c-copy); font-size: var(--fs-small); line-height: 1.5; max-width: 52ch; }
 .monitor.nosignal {
   background: var(--void);
   justify-content: center; align-items: center; text-align: center;
@@ -294,15 +420,17 @@ html.rm .monitor.nosignal .staticbg { animation: none; }
   letter-spacing: .3em; color: rgba(233,237,245,.9);
   z-index: 1;
 }
-.monitor.nosignal .mon-desc { z-index: 1; font-family: var(--font-osd); font-size: 16px; letter-spacing: .1em; color: rgba(244,246,255,.85); text-transform: uppercase; }
+.monitor.nosignal .mon-desc { z-index: 1; font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .1em; color: var(--c-copy-2); text-transform: uppercase; }
 
 /* ============================================================
    CH 04 — THE OPERATOR
    ============================================================ */
+/* Two objects, side by side: the feed and the file. The copy lives inside
+   the file, so nothing here needs a plate to be read over the street. */
 .operator-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 48px;
+  gap: 40px;
   align-items: start;
 }
 .feed {
@@ -312,7 +440,8 @@ html.rm .monitor.nosignal .staticbg { animation: none; }
     radial-gradient(ellipse at 50% 30%, rgba(106,0,168,.45), transparent 70%),
     var(--void);
   border: 1px solid rgba(176,38,255,.45);
-  border-radius: 8px;
+  border-radius: var(--r-set);
+  box-shadow: var(--lift);
   overflow: clip;
   display: flex; align-items: center; justify-content: center;
 }
@@ -345,7 +474,7 @@ html.rm .monitor.nosignal .staticbg { animation: none; }
 .feed.live .portrait.feed-a { opacity: 1; }
 .feed.live.altfeed .portrait.feed-b { opacity: 1; }
 .feed.live.tunable { cursor: pointer; }
-.feed:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+.feed:focus-visible { outline: 2px solid var(--c-info); outline-offset: 3px; }
 .feed.revealing .portrait.feed-a { animation: pflicker .95s steps(7, end) both; }
 .feed.revealing::after { animation: pnoise .95s steps(7, end) both; }
 @keyframes pflicker {
@@ -392,205 +521,278 @@ html.rm .feed.revealing .portrait.feed-a, html.rm .feed.revealing::after { anima
 html.rm .feed .vband { display: none; }
 html.rm .feed.drifting::after { animation: none; opacity: .07; }
 html.rm .feed .portrait { transition: none; }
-.feed .osd-top { position: absolute; top: 10px; left: 14px; font-size: 17px; z-index: 3; }
-.feed .osd-bottom { position: absolute; top: 10px; right: 14px; font-size: 16px; color: rgba(233,237,245,.7); z-index: 3; }
+.feed .osd-top { position: absolute; top: 10px; left: 14px; z-index: 3; }
+.feed .osd-bottom { position: absolute; top: 10px; right: 14px; color: var(--c-copy-2); z-index: 3; }
+/* a lower third: the caption crosses a white shirt, so it brings its own dusk with it */
 .feed .osd-classified {
-  position: absolute; bottom: 12px; left: 14px;
-  font-size: 16px; color: var(--signal-cyan);
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 30px 14px 12px;
+  background: linear-gradient(0deg, rgba(5,0,14,.92), rgba(5,0,14,.74) 52%, transparent);
+  color: var(--c-info);
   letter-spacing: .2em; z-index: 3;
 }
-.dossier p { margin-bottom: 16px; max-width: 58ch; color: rgba(244,246,255,.97); }
+/* The file: one moulded shell (the TV sets' own recipe), with the readout
+   and the freeze-frame as ruled rows inside it, not boxes of their own. */
+.dossier {
+  padding: 28px 32px 30px;
+  border-radius: var(--r-set);
+  background: var(--shell);
+  box-shadow: var(--shell-edge), var(--lift);
+}
+.dossier p { margin-bottom: 14px; max-width: 58ch; color: var(--c-copy); }
 .dossier .readout {
-  margin: 28px 0;
-  border: 1px solid rgba(255,204,0,.28);
-  padding: 14px 18px 10px;
+  margin: 22px 0 0;
+  border-top: 1px solid var(--c-line);
+  padding: 16px 0 14px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 24px;
   font-family: var(--font-osd);
-  font-size: 17px; letter-spacing: .1em;
+  font-size: var(--fs-osd); letter-spacing: .1em;
   text-transform: uppercase;
 }
-.dossier .readout span { color: rgba(255,204,0,.7); }
-.dossier .readout b { color: var(--osd-amber); font-weight: 400; }
-.freeze {
-  border-left: 4px solid var(--signal-cyan);
-  background: rgba(23,13,51,.6);
-  padding: 16px 22px;
-  margin-top: 8px;
-}
+.dossier .readout > div { display: flex; gap: .6em; min-width: 0; }
+.dossier .readout dt { color: var(--c-info); }
+.dossier .readout dd { color: var(--c-copy); }
+.freeze { border-top: 1px solid var(--c-line); padding: 16px 0 0; }
 .freeze .pausebar {
-  font-family: var(--font-osd); font-size: 15px;
-  letter-spacing: .25em; color: var(--signal-cyan);
+  font-family: var(--font-osd); font-size: var(--fs-osd-s);
+  letter-spacing: .25em; color: var(--c-info);
   display: block; margin-bottom: 6px;
   text-transform: uppercase;
 }
-.freeze q { font-size: 1.1rem; font-style: italic; color: var(--chrome); quotes: '"' '"'; }
+.freeze q { font-size: var(--fs-lead); line-height: 1.45; font-style: italic; color: var(--c-copy); quotes: '"' '"'; }
+.dossier .dossier-cta { margin: 24px 0 0; }
+/* A tap is answered inside a third of a second (the slow hand-off is kept
+   for the feed's own idle wander): a flash on the press, a short burst of
+   static, the other feed. */
+.feed.snap.drifting .vband { animation-duration: .9s; }
+.feed.snap.drifting::after { animation-duration: .9s, .5s; }
+.feed.snap .portrait { transition-duration: .28s; }
+.feed.hit .portrait { filter: brightness(1.35) contrast(1.15); }
+html.rm .feed.hit .portrait { filter: saturate(1.15) contrast(1.05); }
 
 /* ============================================================
-   CH 05 — CONTACT (cassette label)
+   CH 06 — CONTACT (the cassette)
+   One object with the weight of the TV sets: the same moulded shell, the
+   label strip across its top, the direct line down the left and the
+   recorder on the right. Square to the frame; nobody types on a slant.
    ============================================================ */
-.contact-wrap { display: flex; justify-content: center; }
 .tape-card {
-  width: min(660px, 100%);
-  background: linear-gradient(180deg, #4a1a75, #35105c);
-  color: var(--chrome);
-  border-radius: 8px;
-  transform: rotate(-1.4deg);
-  box-shadow: 0 34px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,0,255,.25), 0 0 34px rgba(255,0,255,.12);
+  background: var(--shell);
+  color: var(--c-copy);
+  border-radius: var(--r-set);
+  box-shadow: var(--shell-edge), var(--lift);
   overflow: clip;
 }
 .tape-card .strip {
   background: linear-gradient(90deg, #ff00ff, #ff6a00 55%, #ffcc00);
-  color: var(--void);
+  color: var(--c-ink);
   font-family: var(--font-osd);
-  font-size: 16px; letter-spacing: .22em;
+  font-size: var(--fs-osd); letter-spacing: .22em;
   text-transform: uppercase;
-  padding: 8px 18px 5px;
+  padding: 8px 20px 5px;
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   text-shadow: none;
 }
-.tape-card .inner { padding: 30px 34px 26px; }
+.tape-card .inner { padding: 28px 34px 22px; }
 .tape-card h3 {
   font-family: var(--font-script);
   font-weight: 400;
-  font-size: clamp(2.2rem, 5vw, 3rem);
-  color: var(--neon-pink);
-  text-shadow: 0 0 14px rgba(255,0,255,.6), 2px 2px 0 rgba(11,0,26,.8);
-  transform: rotate(-2deg);
-  margin-bottom: 6px;
+  font-size: clamp(2.4rem, 4.4vw, 3.4rem);
+  color: var(--tube-ink);
+  text-shadow: var(--tube), 2px 3px 2px rgba(40,0,62,.95);
+  transform: rotate(-2deg); transform-origin: 0 100%;
+  margin-bottom: 10px;
   line-height: 1.15;
 }
-.tape-card .lines {
-  background: repeating-linear-gradient(180deg, transparent 0 30px, rgba(255,204,0,.32) 30px 31px);
-  padding-bottom: 8px;
-  margin-bottom: 22px;
-}
-.tape-card .lines p { color: rgba(233,237,245,.9); max-width: 52ch; margin-bottom: 10px; }
-.tape-card .email {
+.tape-card .lines { margin-bottom: 22px; display: flex; flex-direction: column; align-items: flex-start; }
+.tape-card .lines p { color: var(--c-copy); max-width: 46ch; margin-bottom: 18px; }
+.tape-card .email, .foot-cta .email {
   font-family: var(--font-osd);
-  font-size: clamp(17px, 2.4vw, 22px);
+  font-size: var(--fs-osd-l);
   letter-spacing: .04em;
-  color: var(--osd-amber);
-  text-decoration-color: rgba(255,204,0,.6);
+  color: var(--c-action);
+  text-decoration-color: rgba(255,204,0,.6); text-underline-offset: 4px;
   overflow-wrap: anywhere;
 }
-.copy-email {
-  background: none; cursor: pointer;
-  border: 1px solid rgba(0,242,255,.5);
-  color: var(--signal-cyan);
-  font-family: var(--font-osd); font-size: 15px;
-  letter-spacing: .12em; text-transform: uppercase;
-  padding: 3px 10px 1px; margin-left: 10px;
-  vertical-align: 2px;
-  transition: box-shadow .18s ease;
-}
-.copy-email:hover { box-shadow: 0 0 12px rgba(0,242,255,.4); }
+.tape-card .email { display: inline-block; padding: 8px 0; margin-bottom: 6px; }
 .tape-card .actions {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap;
 }
-.btn-rec {
-  display: inline-flex; align-items: center; gap: 10px;
-  font-family: var(--font-osd); font-size: 19px;
-  letter-spacing: .1em; text-transform: uppercase;
-  text-decoration: none;
-  color: var(--osd-amber); background: rgba(11,0,26,.7);
-  min-height: 48px; padding: 4px 24px 2px; border-radius: 6px;
-  border: 1px solid rgba(255,204,0,.65);
-  transition: box-shadow .18s ease;
+@media (min-width: 900px) {
+  html.js .tape-card .inner {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 44px;
+    grid-template-rows: auto 1fr; align-items: start;
+  }
+  html.js .tape-card .inner > .desk { grid-column: 2; grid-row: 1 / span 2; padding-left: 44px; border-left: 1px solid var(--c-line); }
+  /* the label's two ends: the invitation at the top, the direct line at the
+     foot, ruled off like the index card in a cassette case */
+  html.js .tape-card .lines { align-self: stretch; margin-bottom: 0; }
+  html.js .tape-card .lines .email { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--c-line); align-self: stretch; }
 }
+/* without the recorder the card is a label and a key: keep it letter-width */
+html:not(.js) .tape-card { max-width: 680px; }
+
+/* OSD keys: the machine's own lettering on a one-pixel edge. Copy, the web
+   mail keys, the fleet's switches. */
+.btn-key, .copy-email {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--h-key); padding: 3px 14px 0; border-radius: var(--r-chip);
+  font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1.1;
+  letter-spacing: .1em; text-transform: uppercase; text-decoration: none;
+  color: var(--c-copy); background: rgba(8,1,24,.55); cursor: pointer;
+  border: 1px solid rgba(0,242,255,.55);
+  transition: box-shadow .18s ease, border-color .18s ease, background-color .18s ease, scale .08s ease, filter .08s ease;
+}
+.btn-key:hover, .copy-email:hover { border-color: var(--c-info); background: rgba(0,242,255,.1); box-shadow: var(--glow-cyan); }
+.copy-email { vertical-align: middle; }
+/* The card's own ask: the cassette's Rec key, amber and filled like every
+   other primary, with what it does written on it. */
+.btn-rec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 14px;
+  min-height: 58px; padding: 4px 26px 2px; border-radius: var(--r-key);
+  font-family: var(--font-osd); letter-spacing: .1em; text-transform: uppercase; text-decoration: none;
+  color: var(--c-action-ink); background: linear-gradient(180deg, #ffd84a, #ffb800);
+  border: 1px solid #ffe27a; box-shadow: var(--glow-amber);
+  transition: box-shadow .18s ease, background-color .18s ease, scale .08s ease, filter .08s ease;
+}
+.btn-rec:hover { background: #ffe066; box-shadow: 0 0 38px rgba(255,204,0,.75); }
+/* a lamp in a dark socket: the socket holds still, the lamp blinks */
 .btn-rec .dot {
-  width: 11px; height: 11px; border-radius: 50%;
+  flex: none; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--c-action-ink);
+}
+.btn-rec .dot::after {
+  content: ''; width: 10px; height: 10px; border-radius: 50%;
   background: var(--red-rec); box-shadow: 0 0 8px rgba(255,43,43,.9);
   animation: osdblink 1.1s steps(1) infinite;
 }
-html.rm .btn-rec .dot { animation: none; }
-.btn-rec:hover { box-shadow: 0 0 0 2px var(--osd-amber), 0 0 24px rgba(255,204,0,.4); }
-/* ============================================================
-   FOOTER
-   ============================================================ */
-.footer {
-  margin-top: 40px;
-  border-top: 10px solid transparent;
-  border-image: repeating-linear-gradient(135deg,
-    #ffffff 0 12px, #ffcc00 12px 24px, #00f2ff 24px 36px, #00c853 36px 40px,
-    #ff00ff 40px 52px, #ff6a00 52px 64px, #b026ff 64px 76px) 10;
-  padding: 56px 24px 110px;
-  text-align: center;
+html.rm .btn-rec .dot::after { animation: none; }
+.btn-rec .rec-l { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; font-size: var(--fs-osd-l); }
+.btn-rec .rec-l small { font-size: var(--fs-osd-s); letter-spacing: .06em; color: rgba(26,11,0,.86); }
+/* The business ends here; a tape says so before the extras start */
+.bonus-div {
+  margin: 56px auto 0; padding-top: 18px; max-width: 660px; text-align: center;
+  border-top: 1px dashed rgba(0,242,255,.45);
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--c-copy); text-shadow: var(--edge);
 }
-.footer .cheat {
-  font-family: var(--font-osd);
-  font-size: clamp(16px, 2vw, 20px);
-  letter-spacing: .14em;
-  color: var(--osd-amber);
-  text-transform: uppercase;
-  text-shadow: 0 0 8px rgba(255,204,0,.5), 2px 2px 0 rgba(0,0,0,.8);
-  margin-bottom: 28px;
-}
-.footer .cheat b { white-space: nowrap; color: #ffffff; font-weight: 400; letter-spacing: .3em; text-shadow: -1px 0 var(--neon-pink), 1px 0 var(--signal-cyan); }
-.footer .rewind {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 6px;
-  background: none; cursor: pointer;
-  border: 1px solid rgba(255,204,0,.45);
-  color: var(--osd-amber);
-  font-family: var(--font-osd); font-size: 18px;
-  letter-spacing: .14em; text-transform: uppercase; line-height: 1.2;
-  padding: 4px 22px 2px;
-  margin: 0 5px 14px;
-  transition: background-color .18s ease, box-shadow .18s ease;
-}
-.footer .rewind:hover { background: rgba(255,204,0,.1); box-shadow: 0 0 18px rgba(255,204,0,.3); }
-/* Side B: same control grammar, pink so it reads as the other reel */
-.footer a.flip {
-  text-decoration: none;
-  color: #ffb0ff; border-color: rgba(255,0,255,.7);
-}
-.footer a.flip:hover { background: rgba(255,0,255,.1); box-shadow: 0 0 18px rgba(255,0,255,.3); }
-.tapenav a.sidea, .tapenav a.sideb {
-  padding: 2px 8px 0;
-  border: 1px solid currentColor;
-  background: rgba(11,0,26,.58);
-}
-.tapenav a.sidea { color: var(--signal-cyan); }
-.tapenav a.sideb {
-  color: var(--neon-pink);
-  box-shadow: 0 0 12px rgba(255,0,255,.16);
-}
-.tapenav a.sideb:hover {
-  color: #ff5fff; background: rgba(255,0,255,.09);
-  box-shadow: 0 0 18px rgba(255,0,255,.32);
-}
-/* end of tape: the way back lights up, and stays readable while it does */
-.footer p { color: rgba(244,246,255,.85); font-size: .92rem; margin-bottom: 6px; }
-.footer .signoff {
-  font-family: var(--font-osd);
-  font-size: 20px; letter-spacing: .3em;
-  color: #ff8dff;
-  text-transform: uppercase;
-  text-shadow: 0 0 12px rgba(255,61,166,.6);
-  margin: 14px 0 10px;
-}
-.footer .legal { font-size: .8rem; color: rgba(244,246,255,.6); }
+.bonus-div span { display: block; color: var(--c-info); letter-spacing: var(--ls-wide); margin-bottom: 2px; }
 
 /* ============================================================
-   CH 02 — OPERATIONS FLEET TRACKER
-   Color law: magenta = land/hubs/pings, cyan = data/flights/labels,
-   yellow = cargo/sea/log timestamps, white = vehicles + OSD accents.
+   FOOTER — the sign-off
+   Side A ends the way a tape does: the ask, the two transport keys, the
+   signature, the small print, and the cheat code as the last line anyone
+   finds. No rule across the top: the dawn runs straight through.
+   ============================================================ */
+.footer {
+  position: relative;
+  /* the finale's clear frame: the flown world signs off in this gap, the
+     painted page raises its sun in it. The same room either way. */
+  margin-top: 46vh;
+  padding: 64px 24px 118px;
+  text-align: center;
+}
+.foot-cta { max-width: 880px; margin: 0 auto 34px; }
+.footer .foot-kicker {
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: var(--ls-wide); text-transform: uppercase;
+  color: var(--c-info); text-shadow: var(--edge); margin-bottom: 14px;
+}
+.footer .foot-line {
+  font-family: var(--font-display); font-size: clamp(1.5rem, 3.4vw, 2.75rem); line-height: 1.12; letter-spacing: var(--ls-head);
+  text-transform: uppercase;
+  color: var(--c-copy); text-wrap: balance; margin-bottom: 16px;
+  text-shadow: var(--fringe);
+}
+.footer .foot-sub { font-size: var(--fs-lead); color: var(--c-copy); text-shadow: var(--halo); margin-bottom: 26px; }
+.foot-cta .btn { margin-bottom: 8px; }
+.foot-cta .email { display: block; width: max-content; max-width: 100%; margin: 0 auto; padding: 10px 0; text-shadow: var(--edge); }
+/* the two transport keys: OSD keys, neutral, with Side B in the other reel's pink */
+.footer .rewind {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--h-key); padding: 3px 20px 0; margin: 0 5px 12px; border-radius: var(--r-chip);
+  font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1.1;
+  letter-spacing: .14em; text-transform: uppercase; text-decoration: none;
+  /* a deeper ground than the other outlined keys: these stand on the sunrise */
+  color: var(--c-copy); background: rgba(8,1,24,.84); cursor: pointer;
+  border: 1px solid rgba(255,255,255,.4);
+  transition: background-color .18s ease, box-shadow .18s ease, border-color .18s ease, scale .08s ease, filter .08s ease;
+}
+.footer .rewind:hover { border-color: #fff; background: rgba(48,22,78,.9); }
+.footer a.flip { color: #ffb0ff; border-color: rgba(255,0,255,.7); }
+.footer a.flip:hover { border-color: #ff7bff; box-shadow: var(--glow-pink); }
+.footer p { color: var(--c-copy); margin-bottom: 6px; }
+/* the signature, in the hand that signed the title */
+.footer .signoff {
+  font-family: var(--font-script);
+  font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1.1;
+  color: var(--tube-ink);
+  text-shadow: var(--tube), 3px 4px 2px rgba(40,0,62,.95);
+  transform: rotate(-3deg);
+  margin: 26px 0 22px;
+}
+.footer .legal { font-size: var(--fs-small); color: var(--c-copy); text-shadow: var(--halo); }
+.footer .cheat {
+  max-width: 62ch; margin: 22px auto 0;
+  font-family: var(--font-osd);
+  font-size: var(--fs-osd-s); line-height: 1.4;
+  letter-spacing: .12em;
+  color: var(--c-copy-2);
+  text-transform: uppercase;
+  text-shadow: var(--edge);
+}
+.footer .cheat b { white-space: nowrap; color: var(--c-copy); font-weight: 400; letter-spacing: .3em; }
+/* The flown world raises its sun behind this card, so on a desk the card is
+   two clusters with the sun between them: the kicker and the line up in the
+   sky, then a window that takes whatever height the screen has to spare,
+   then the ask, the transport keys and the small print on the water, with
+   the cheat code on one line. On a short screen the window closes and the
+   whole card still fits the last frame. The painted page keeps the plain
+   stack: its sun stands in the gap above the card, not behind it. */
+@media (min-width: 900px) and (min-height: 700px) {
+  html.gl-world .footer { padding-top: 14px; padding-bottom: 64px; }
+  html.gl-world .footer .foot-kicker { margin-bottom: 10px; }
+  html.gl-world .footer .foot-line { margin-bottom: clamp(16px, calc(100vh - 742px), 260px); margin-bottom: clamp(16px, calc(100svh - 742px), 260px); }
+  html.gl-world .footer .foot-sub { margin-bottom: 18px; }
+  html.gl-world .foot-cta { margin-bottom: 22px; }
+  html.gl-world .footer .signoff { margin: 14px 0 12px; }
+  html.gl-world .footer .cheat { max-width: none; margin-top: 12px; }
+}
+
+/* ============================================================
+   CH 02 — FLEET SIMULATION
+   Color law: magenta = land/hubs/pings, cyan = data/flights/labels/log
+   times, yellow = cargo/sea, white = vehicles + OSD accents.
    ============================================================ */
 .fleet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .fleet-frame {
   position: relative;
   min-width: 720px;
-  border: 2px solid var(--neon-pink);
-  border-radius: 8px;
+  border: 1px solid rgba(255,0,255,.75);
+  border-radius: var(--r-set);
   background: var(--void);
-  box-shadow: 0 0 0 1px rgba(43,0,61,.9), 0 0 44px rgba(255,0,255,.14), inset 0 0 70px rgba(11,0,26,.7);
+  box-shadow: 0 0 44px rgba(255,0,255,.18), inset 0 0 70px rgba(11,0,26,.7), var(--lift);
   overflow: clip;
+}
+/* On a desk the frame is one height whatever is in it, the map or the planet
+   (src/fx/globe.css gives its stage the same number): what one screen has
+   left under the section header once the log and the key have their row
+   above the HUD's keys. The map keeps its own shape and scale and is centred
+   in that window, so a short screen trims the two polar edges and a tall one
+   leaves a band above and below (52vw keeps that band thin where the window
+   is tall and narrow). Nothing moves when the planet takes over, and a nav
+   stop lands on header, picture, log and key together. */
+.fleet-frame { --fleet-h: clamp(360px, min(calc(100vh - 400px), 52vw), 740px); }
+@supports (height: 100svh) { .fleet-frame { --fleet-h: clamp(360px, min(calc(100svh - 400px), 52vw), 740px); } }
+@media (min-width: 901px) {
+  html.js .fleet-frame { height: calc(var(--fleet-h) + 2px); }
+  html.js #fleetMap { translate: 0 calc((var(--fleet-h) - 100%) / 2); }
 }
 .fleet-frame .tick {
   position: absolute; width: 14px; height: 14px; z-index: 4;
-  border: 2px solid var(--signal-cyan);
+  border: 2px solid var(--c-info);
   pointer-events: none;
 }
 .fleet-frame .tick.tl2 { top: 4px; left: 4px; border-right: 0; border-bottom: 0; }
@@ -600,42 +802,54 @@ html.rm .btn-rec .dot { animation: none; }
 #fleetMap { display: block; width: 100%; height: auto; }
 .fleet-osd {
   position: absolute; z-index: 3; pointer-events: none;
-  font-family: var(--font-osd); font-size: 16px;
-  letter-spacing: .12em; text-transform: uppercase;
-  color: var(--osd-amber);
-  text-shadow: 0 0 6px rgba(255,204,0,.5), 2px 2px 0 rgba(0,0,0,.9);
+  font-family: var(--font-osd); font-size: var(--fs-osd);
+  letter-spacing: var(--ls-osd); text-transform: uppercase;
+  color: var(--c-copy);
+  text-shadow: var(--edge);
 }
 .fleet-osd.tl { top: 10px; left: 14px; }
 .fleet-osd.tr { top: 10px; right: 14px; }
 .fleet-osd.bl { bottom: 10px; left: 14px; }
-.fleet-osd.br { bottom: 10px; right: 14px; }
+/* Where the map can be wider than the screen and pans under a thumb, the
+   label that says this is a simulation rides the screen's edge, not the
+   map's. It is in flow and stuck to the left of the scroller, then lifted
+   back over the map by the map's own height (46% of the frame's width), so
+   the frame is no taller for it. */
+@media (max-width: 900px) {
+  html:not(.gl-globe) .fleet-osd.tl {
+    position: sticky; left: 14px; width: max-content; height: 20px; line-height: 20px;
+    margin: calc(-46% + 14px) 0 calc(46% - 34px);
+  }
+}
+/* a phone has no pointer to read a position from, and no room for two labels on one row */
+@media (max-width: 620px) { .fleet-osd.tr { display: none; } }
 #fleetTip {
   position: absolute; z-index: 6; pointer-events: none;
   background: rgba(11,0,26,.94);
-  border: 1px solid var(--signal-cyan);
-  box-shadow: 0 0 14px rgba(0,242,255,.35);
+  border: 1px solid var(--c-info); border-radius: var(--r-chip);
+  box-shadow: var(--glow-cyan);
   padding: 7px 12px 5px;
-  font-family: var(--font-osd); font-size: 16px;
+  font-family: var(--font-osd); font-size: var(--fs-osd);
   letter-spacing: .06em; text-transform: uppercase;
   white-space: nowrap; line-height: 1.35;
 }
-#fleetTip .t1 { color: var(--osd-amber); display: block; }
-#fleetTip .t2 { color: var(--signal-cyan); display: block; }
+#fleetTip .t1 { color: var(--c-copy); display: block; }
+#fleetTip .t2 { color: var(--c-info); display: block; }
 #fleetTip .t3 { color: #ff7bff; display: block; }
 .fleet-log {
   margin: 18px 0 0;
-  border: 1px solid rgba(0,242,255,.4);
-  background: rgba(26,5,64,.55);
+  border: 1px solid rgba(0,242,255,.4); border-radius: var(--r-chip);
+  background: rgba(8,1,24,.78);
   padding: 12px 16px 10px;
-  font-family: var(--font-osd); font-size: 17px;
+  font-family: var(--font-osd); font-size: var(--fs-osd);
   letter-spacing: .06em; text-transform: uppercase;
   height: calc(5 * 1.5em + 22px);
   overflow: hidden;
   overflow-anchor: none;
 }
 .fleet-log .ll { display: block; line-height: 1.5; transition: opacity .5s ease; }
-.fleet-log .ll .t { color: var(--osd-amber); }
-.fleet-log .ll .v { color: var(--signal-cyan); }
+.fleet-log .ll .t { color: var(--c-info); }
+.fleet-log .ll .v { color: var(--c-info); }
 .fleet-log .ll .h { color: #ff7bff; }
 .fleet-log .ll.old { opacity: .7; } /* .35 failed 4.5:1 contrast on all three hues */
 .fleet-foot { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; margin-top: 18px; }
@@ -646,9 +860,9 @@ html.rm .btn-rec .dot { animation: none; }
   display: none;
   text-align: center;
   margin-top: 8px;
-  font-family: var(--font-osd); font-size: 15px;
+  font-family: var(--font-osd); font-size: var(--fs-osd-s);
   letter-spacing: .18em; text-transform: uppercase;
-  color: rgba(255,204,0,.75);
+  color: var(--c-copy-2); text-shadow: var(--edge);
 }
 
 /* Map SVG layers */
@@ -680,8 +894,10 @@ html.rm .btn-rec .dot { animation: none; }
 .m-hub-inner { fill: #ffffff; }
 .m-hub-label { fill: #ffffff; opacity: 1; font-family: var(--font-osd); font-size: 12px; letter-spacing: 1px; text-shadow: 0 0 6px rgba(0,242,255,.8); pointer-events: none; }
 .m-hub-hit { fill: transparent; cursor: pointer; pointer-events: all; }
+/* the map is drawn at 72% on a phone: a hub's hit circle is sized so it is still a 44px target there */
+@media (pointer: coarse), (max-width: 640px) { .m-hub-hit { r: 31px; } }
 .m-hub-hit:focus { outline: none; }
-.m-hub-hit:focus-visible { stroke: var(--signal-cyan); stroke-width: 1.5; }
+.m-hub-hit:focus-visible { stroke: var(--c-info); stroke-width: 1.5; }
 .m-ping {
   fill: none; stroke: #ff00ff; stroke-width: 1.5;
   transform-box: fill-box; transform-origin: center;
@@ -751,93 +967,123 @@ html:not(.js) .desk { display: none; }
 html:not(.js) .tt-panel { display: none; }
 html:not(.js) .rc-js { display: none; }
 html:not(.js) .boot { display: none; }
-html:not(.js) .fleet-actions { display: none; }
 html:not(.js) #fxBtn, html:not(.js) #audioBtn,
 html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
-.desk { margin-top: 4px; }
 .desk-class {
-  border: 1px solid rgba(255,204,0,.35);
-  padding: 12px 14px 10px; margin-bottom: 18px;
-  display: flex; gap: 10px; flex-wrap: wrap;
+  border: 1px solid var(--c-line); border-radius: var(--r-chip);
+  padding: 12px 14px 12px; margin-bottom: 18px;
+  display: flex; gap: 8px; flex-wrap: wrap;
 }
 .desk-class legend {
-  font-family: var(--font-osd); font-size: 16px;
-  letter-spacing: .18em; text-transform: uppercase;
-  color: var(--osd-amber); padding: 0 8px;
+  font-family: var(--font-osd); font-size: var(--fs-osd);
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--c-info); padding: 0 8px;
 }
 .desk-class label { cursor: pointer; position: relative; }
 .desk-class input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .desk-class span {
-  display: inline-block;
-  font-family: var(--font-osd); font-size: 16px;
-  letter-spacing: .14em; text-transform: uppercase;
-  color: var(--chrome);
-  border: 1px solid rgba(233,237,245,.35);
-  padding: 5px 12px 2px;
-  transition: background .15s ease, color .15s ease;
+  display: inline-flex; align-items: center; min-height: var(--h-key);
+  font-family: var(--font-osd); font-size: var(--fs-osd);
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--c-copy);
+  border: 1px solid rgba(255,255,255,.35); border-radius: var(--r-chip);
+  padding: 3px 14px 0;
+  transition: background .15s ease, color .15s ease, scale .08s ease;
 }
-.desk-class input:checked + span { color: var(--void); background: var(--osd-amber); border-color: var(--osd-amber); }
-.desk-class input:focus-visible + span { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+.desk-class label:active span { scale: .97; }
+/* chosen is a state, not an ask: cyan, as every lit switch on the page */
+.desk-class input:checked + span { color: var(--c-ink); background: var(--c-info); border-color: var(--c-info); }
+.desk-class input:focus-visible + span { outline: 2px solid #fff; outline-offset: 3px; }
 .desk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .desk-field {
   display: block;
-  font-family: var(--font-osd); font-size: 15px;
+  font-family: var(--font-osd); font-size: var(--fs-osd);
   letter-spacing: .14em; text-transform: uppercase;
-  color: rgba(233,237,245,.75);
+  color: var(--c-info);
   margin-bottom: 14px;
 }
+.desk-msgfield label { display: block; }
 .desk-field input, .desk-field textarea {
   display: block; width: 100%; margin-top: 6px;
-  background: rgba(11,0,26,.7); color: var(--osd-amber);
-  border: 1px solid rgba(255,204,0,.4); border-radius: 2px;
-  font-family: var(--font-osd); font-size: 18px; letter-spacing: .05em;
-  padding: 8px 10px 6px;
+  background: rgba(8,1,24,.72); color: var(--c-copy);
+  border: 1px solid rgba(255,255,255,.3); border-radius: var(--r-chip);
+  font-family: var(--font-osd); font-size: var(--fs-osd-l); letter-spacing: .04em;
+  padding: 8px 12px 6px;
 }
+.desk-field input { min-height: var(--h-key); }
 .desk-field input:focus-visible, .desk-field textarea:focus-visible {
-  outline: 2px solid var(--signal-cyan); outline-offset: 2px;
+  outline: 2px solid var(--c-info); outline-offset: 2px;
 }
-.desk-field textarea { resize: vertical; min-height: 110px; line-height: 1.4; text-transform: none; }
-.desk ::placeholder { color: rgba(255,204,0,.6); opacity: 1; }
+/* ruled like the card in a cassette case, and the rules scroll with the words */
+.desk-field textarea {
+  resize: vertical; min-height: 122px; line-height: 28px; text-transform: none; padding-top: 5px;
+  background-image: repeating-linear-gradient(180deg, transparent 0 27px, rgba(255,255,255,.16) 27px 28px);
+  background-attachment: local; background-origin: content-box; background-clip: content-box;
+}
+/* a short laptop: three ruled lines, so the ways out below clear the HUD's keys */
+@media (min-width: 901px) and (max-height: 800px) { .desk-field textarea { min-height: 0; height: 88px; } }
+.desk ::placeholder { color: rgba(233,237,245,.62); opacity: 1; }
+.desk-more { margin: 0 0 8px; }
+.desk-more > summary {
+  display: flex; align-items: center; gap: 10px; min-height: var(--h-key); cursor: pointer; list-style: none;
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--c-copy);
+}
+.desk-more > summary::-webkit-details-marker { display: none; }
+.desk-more > summary::before { content: '+'; width: 1em; text-align: center; font-size: var(--fs-osd-l); line-height: 1; color: var(--c-info); }
+.desk-more[open] > summary::before { content: '\2212'; }
+.desk-more > summary span { font-size: var(--fs-osd-s); letter-spacing: .08em; color: var(--c-copy-2); border: 1px solid currentColor; border-radius: var(--r-chip); padding: 1px 7px 0; }
+.desk-more[open] > summary { margin-bottom: 8px; }
 .desk-deck { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 10px; }
 .desk-reels { width: 150px; height: auto; }
 .desk-vu { width: 90px; height: auto; }
 #deskTapeL, #deskTapeR { transform-box: fill-box; transform-origin: center; }
-.desk-tapecount { font-size: 16px; line-height: 1.5; }
+.desk-tapecount { font-size: var(--fs-osd); line-height: 1.4; text-shadow: none; }
 .desk-status {
-  font-family: var(--font-osd); font-size: 16px;
+  font-family: var(--font-osd); font-size: var(--fs-osd);
   letter-spacing: .1em; text-transform: uppercase;
-  color: rgba(0,242,255,.85);
+  color: var(--c-info);
   min-height: 1.4em; margin-bottom: 12px;
 }
-.desk-status.hot { color: var(--osd-amber); }
-.btn-key {
-  background: rgba(11,0,26,.5); cursor: pointer;
-  border: 1px solid rgba(0,242,255,.5); color: var(--signal-cyan);
-  font-family: var(--font-osd); font-size: 16px;
-  letter-spacing: .06em; text-transform: uppercase;
-  min-height: 48px; padding: 4px 14px 2px; border-radius: 6px;
-  transition: box-shadow .18s ease;
+.desk-status.hot { color: var(--c-copy); }
+.desk .actions { flex-direction: column; align-items: stretch; gap: 14px; }
+.desk-web { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.desk-web .btn-key { padding-inline: 11px; letter-spacing: .06em; }
+.desk-web-l {
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--c-copy-2); margin-right: 4px;
 }
-.btn-key:hover { box-shadow: 0 0 14px rgba(0,242,255,.4); }
+.desk-fine { margin-top: 10px; font-size: var(--fs-small); line-height: 1.5; color: var(--c-copy-2); }
+.desk-card {
+  background: none; border: 0; padding: 12px 0; cursor: pointer; font: inherit;
+  color: var(--c-info); text-decoration: underline; text-underline-offset: 3px;
+}
+.desk-card:focus-visible { outline: 2px solid var(--c-info); outline-offset: 2px; }
 
 /* ============================================================
    CH 07 — ACI TEXT (teletext service)
+   A set and its handset. On a wide screen the handset stands beside the
+   screen and follows the reader down a long page; on anything narrower it
+   sits above the screen, so the keys and the page they change are always
+   in the same view.
    ============================================================ */
-.tt-set { max-width: 780px; margin: 0 auto; }
+.tt-set { display: flex; flex-direction: column; gap: 14px; max-width: 780px; }
 .tt-screen {
   position: relative;
   background: #050014;
-  border: 2px solid rgba(51,255,51,.18);
-  border-radius: 10px;
+  border: 1px solid rgba(51,255,51,.3);
+  border-radius: var(--r-tube);
   padding: clamp(14px, 3vw, 26px) clamp(16px, 4vw, 40px) clamp(18px, 3vw, 30px);
   font-family: var(--font-osd);
-  font-size: clamp(16px, 2.3vw, 21px);
+  font-size: clamp(16px, 2.3vw, 21px); /* a display: the page is 40 columns whatever the screen */
   line-height: 1.35;
   letter-spacing: .04em;
   text-transform: uppercase;
-  box-shadow: inset 0 0 70px rgba(20,0,200,.22), 0 24px 60px rgba(0,0,0,.55);
+  box-shadow: inset 0 0 70px rgba(20,0,200,.22), 0 0 0 9px #180628, 0 0 0 10px rgba(214,160,255,.16), var(--lift);
+  margin: 10px; /* room for the moulding drawn in the shadow */
   text-shadow: 1px 0 rgba(255,0,60,.22), -1px 0 rgba(0,120,255,.22);
 }
+.tt-screen:focus-visible { outline: 2px solid var(--c-info); outline-offset: 12px; }
 .tt-head {
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   color: #f4f4ff;
@@ -851,7 +1097,7 @@ html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
 .tt-page + .tt-page { margin-top: 40px; }
 .tt-set.live .tt-page + .tt-page { margin-top: 0; }
 .tt-set.live .tt-page[hidden] { display: none; }
-.tt-set.live .tt-screen { min-height: 29em; }
+.tt-set.live .tt-screen { min-height: 27em; }
 .tt-page p { margin-bottom: 12px; max-width: 100%; }
 .tt-dh { font-size: 2em; line-height: 1.05; margin-bottom: 12px; }
 .tt-y { color: #ffe400; }
@@ -871,6 +1117,8 @@ html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
   color: #f4f4ff; text-decoration: none; padding: 3px 0;
 }
 .tt-ix a:hover, .tt-ix a:focus-visible { color: #ffe400; }
+/* under a thumb each index row is a full key, on a tablet as on a phone */
+@media (pointer: coarse), (max-width: 640px) { .tt-ix a { min-height: var(--h-key); align-items: center; } }
 .tt-dots { flex: 1; border-bottom: 2px dotted rgba(51,255,51,.45); transform: translateY(-4px); }
 .tt-square {
   font-family: var(--font-osd); font-size: 1em;
@@ -885,30 +1133,39 @@ html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
 .tt-hubs .tt-hubrow .h { color: #f4f4ff; min-width: 9ch; }
 .tt-hubs .tt-hubrow .t { color: #ffe400; min-width: 6ch; font-variant-numeric: tabular-nums; }
 .tt-hubs .tt-hubrow .c { color: #00f2ff; }
+/* The handset: hardware, so it wears the deck's moulded keys. */
 .tt-panel {
-  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
-  justify-content: space-between; margin-top: 14px;
+  order: -1;
+  display: grid; gap: 10px; margin: 0 10px;
+  padding: 12px; border-radius: var(--r-set);
+  background: var(--shell); box-shadow: var(--shell-edge), 0 14px 30px -12px rgba(5,0,20,.8);
 }
-.tt-keys { display: grid; grid-template-columns: repeat(5, 46px); gap: 6px; }
-.tt-keys button {
-  height: 40px; cursor: pointer;
-  background: rgba(11,0,26,.7);
-  border: 1px solid rgba(51,255,51,.4); color: #33ff33;
-  font-family: var(--font-osd); font-size: 20px; padding-top: 3px;
+.tt-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.tt-keys button, .tt-fast button {
+  min-height: var(--h-key); cursor: pointer; border: 0; border-radius: var(--r-key);
+  font-family: var(--font-osd); line-height: 1; padding: 3px 4px 0;
+  color: var(--hw-ink);
+  box-shadow: 0 4px 0 var(--hw-edge), 0 6px 10px rgba(5,0,20,.6);
+  transition: translate .06s ease, box-shadow .06s ease, filter .12s ease;
 }
-.tt-keys button:hover { background: rgba(51,255,51,.12); }
-.tt-fast { display: flex; gap: 6px; flex-wrap: wrap; }
-.tt-fast button {
-  font-family: var(--font-osd); font-size: 15px;
-  letter-spacing: .08em; text-transform: uppercase;
-  cursor: pointer; border: none; color: #05000e;
-  padding: 9px 13px 5px;
+.tt-keys button { background: var(--hw-face); font-size: var(--fs-osd-l); }
+.tt-fast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tt-fast button { font-size: var(--fs-osd); letter-spacing: .06em; text-transform: uppercase; color: #05000e; --hw-edge: rgba(5,0,20,.75); }
+.tt-keys button:hover, .tt-fast button:hover { filter: brightness(1.1); }
+.tt-keys button:active, .tt-fast button:active { translate: 0 3px; box-shadow: 0 1px 0 var(--hw-edge), 0 2px 4px rgba(5,0,20,.6); }
+.tt-keys button:focus-visible, .tt-fast button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fk-r { background: linear-gradient(180deg, #ff7a7a, #ff2b2b 60%); }
+.fk-g { background: linear-gradient(180deg, #a4ffa4, #33ff33 60%); }
+.fk-y { background: linear-gradient(180deg, #fff39a, #ffe400 60%); }
+.fk-b { background: linear-gradient(180deg, #8ad4ff, #00a2ff 60%); }
+@media (min-width: 1000px) {
+  .tt-set { display: grid; grid-template-columns: minmax(0, 800px) 252px; gap: 32px; max-width: none; align-items: start; }
+  .tt-panel { order: 0; position: sticky; top: 76px; margin: 10px 0 0; padding: 16px; gap: 14px; }
+  .tt-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tt-keys button:last-child { grid-column: 2; }
+  .tt-fast { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.tt-fast button:hover { filter: brightness(1.15); }
-.fk-r { background: #ff2b2b; }
-.fk-g { background: #33ff33; }
-.fk-y { background: #ffe400; }
-.fk-b { background: #00a2ff; }
+html:not(.js) .tt-set { display: block; }
 /* Decoder row-paint: rows pop in scanline order on page flip */
 .tt-set.live .tt-page.flip > * {
   animation: ttrow .4s steps(2, end) both;
@@ -919,20 +1176,24 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
 
 /* ============================================================
    THE REMOTE (Popover API; top layer, no z-index war)
+   The one hand-held object on the page: black plastic, rubber keys that
+   travel. Never taller than the screen it is opened on.
    ============================================================ */
 #remote {
   /* Base display:none is the no-Popover fallback: engines without the
      API have no UA [popover] rule and drop the :popover-open rule as
      invalid, which would otherwise leave this panel stuck on screen. */
   display: none;
-  position: fixed; inset: auto 18px 76px auto; margin: 0;
-  width: 258px;
+  position: fixed; inset: auto 18px 62px auto; margin: 0;
+  width: 264px;
+  max-height: calc(100vh - 74px); max-height: calc(100dvh - 74px);
+  overflow-y: auto; overscroll-behavior: contain;
   background: linear-gradient(180deg, #1a1a24, #0c0c14);
   border: 1px solid rgba(233,237,245,.2);
-  border-radius: 14px;
+  border-radius: var(--r-set);
   padding: 14px;
-  color: var(--chrome);
-  box-shadow: 0 30px 70px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.08);
+  color: var(--c-copy);
+  box-shadow: var(--lift), inset 0 1px 0 rgba(255,255,255,.08);
   opacity: 1; transform: none;
   transition: opacity .22s ease, transform .22s ease,
     display .22s allow-discrete, overlay .22s allow-discrete;
@@ -947,51 +1208,75 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
 #remote::backdrop { background: rgba(5,0,14,.3); }
 .rc-brand {
   display: flex; justify-content: space-between; align-items: center;
-  font-family: var(--font-osd); font-size: 15px;
-  letter-spacing: .3em; text-transform: uppercase;
-  color: rgba(233,237,245,.6);
+  font-family: var(--font-osd); font-size: var(--fs-osd-s);
+  letter-spacing: var(--ls-wide); text-transform: uppercase;
+  color: var(--c-copy-2);
 }
-.rc-brand span:first-child { color: var(--neon-pink); }
+.rc-brand span:first-child { color: #ff7bff; }
 .rc-ir {
   width: 10px; height: 10px; border-radius: 50%;
   background: #2a0b0b; box-shadow: inset 0 0 4px #000;
 }
 .rc-ir.tx { background: var(--red-rec); box-shadow: 0 0 10px rgba(255,43,43,.9); }
 .rc-chans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.rc-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rc-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .rc-key {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; padding: 7px 2px 5px;
+  gap: 2px; min-height: var(--h-key); padding: 6px 2px 4px;
   background: #16161f;
-  border: 1px solid rgba(233,237,245,.18); border-radius: 8px;
-  cursor: pointer; text-decoration: none; color: var(--chrome);
+  border: 1px solid rgba(233,237,245,.18); border-radius: var(--r-key);
+  cursor: pointer; text-decoration: none; color: var(--c-copy);
   box-shadow: 0 2px 0 rgba(0,0,0,.6);
+  transition: translate .06s ease, box-shadow .06s ease, border-color .15s ease;
 }
-.rc-key b { font-family: var(--font-osd); font-size: 18px; font-weight: 400; color: var(--osd-amber); line-height: 1.1; }
-.rc-key i { font-style: normal; font-size: 10px; letter-spacing: .04em; white-space: nowrap; text-transform: uppercase; color: rgba(233,237,245,.78); }
-.rc-key:hover { border-color: var(--signal-cyan); }
-.rc-key:hover b { color: var(--signal-cyan); }
-.rc-key:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
-#remote .rc-show { padding: 10px 6px 7px; border-color: rgba(255,204,0,.55); }
-#remote .rc-show b { font-size: 19px; letter-spacing: .06em; text-transform: uppercase; }
+.rc-key b { font-family: var(--font-osd); font-size: var(--fs-osd-l); font-weight: 400; color: var(--c-copy); line-height: 1; }
+/* captions in the machine's own lettering: narrow enough to name five keys in a row at a size that can be read */
+.rc-key i { font-family: var(--font-osd); font-style: normal; font-size: var(--fs-osd-s); line-height: 1; letter-spacing: .02em; white-space: nowrap; text-transform: uppercase; color: var(--c-copy-2); }
+.rc-key:hover { border-color: var(--c-info); }
+.rc-key:hover b { color: var(--c-info); }
+.rc-key:active { translate: 0 2px; box-shadow: 0 0 0 rgba(0,0,0,.6); }
+.rc-key[aria-pressed="true"] { border-color: rgba(0,242,255,.6); }
+.rc-key[aria-pressed="true"] b { color: var(--c-info); }
+/* The one Play on the handset. It wears the Play key's own dome at its head
+   (.pk-dome, src/shared/playkey.css), so its name needs no triangle: the
+   dome on the left, the name in amber and the small print beside it. */
+#remote .rc-show {
+  grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 3px 10px;
+  padding: 9px 8px 8px; border-color: rgba(255,204,0,.6); text-align: left;
+}
+#remote .rc-show .pk-dome { grid-row: 1 / 3; }
+#remote .rc-show b { align-self: end; font-size: var(--fs-osd-l); letter-spacing: .03em; text-transform: uppercase; color: var(--c-action); }
+#remote .rc-show i { align-self: start; }
+/* The handset is narrow, so its small print is cut to fit the hand holding
+   it: a keyboard is told about P; a touch screen, which has no P, is told
+   it is hands free; where the handset lies wide there is room for both. */
+#remote .rc-show .rc-hf { display: none; }
+@media (hover: none) {
+  #remote .rc-show .rc-kb { display: none; }
+  #remote .rc-show .rc-hf { display: inline; }
+}
+@media (max-width: 640px), (max-height: 520px) { #remote .rc-show .rc-hf { display: inline; } }
 .rc-codes {
   display: flex; flex-direction: column; gap: 3px;
-  font-family: var(--font-osd); font-size: 14px;
+  font-family: var(--font-osd); font-size: var(--fs-osd-s);
   letter-spacing: .06em; text-transform: uppercase;
-  color: rgba(233,237,245,.5);
+  color: var(--c-copy-2);
   border-top: 1px solid rgba(233,237,245,.12); padding-top: 9px;
 }
-.rc-codes-t { color: var(--osd-amber); letter-spacing: .25em; }
-
-/* OSD burn-through must stay legible when the fixed HUD crosses
-   same-colored page content (the tape gauge over the fleet map's amber
-   corner label, the clock over the portrait caption): a 1px dark edge
-   under the glow — real OSDs carry an edge, that's why they read. */
-.hud .osd {
-  text-shadow:
-    1px 0 0 rgba(5,0,14,.95), -1px 0 0 rgba(5,0,14,.95),
-    0 1px 0 rgba(5,0,14,.95), 0 -1px 0 rgba(5,0,14,.95),
-    0 0 10px rgba(255,204,0,.6), 2px 2px 0 rgba(0,0,0,.85);
+.rc-codes-t { color: var(--c-info); letter-spacing: .25em; }
+/* A phone on its side, or any short window: the handset lies down. Two
+   columns, the small print left off, and it still scrolls if it must. It
+   keeps out of the notch and off the home bar, as the rest of the chrome does. */
+@media (max-height: 520px) {
+  #remote {
+    inset: auto max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) auto;
+    width: min(560px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-height: calc(100vh - 24px); max-height: calc(100dvh - 12px - max(12px, env(safe-area-inset-bottom, 0px)));
+  }
+  #remote:popover-open { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  #remote .rc-brand, #remote .rc-codes { display: none; }
+  #remote .rc-row { grid-template-columns: repeat(3, 1fr); }
+  #remote .rc-show { grid-column: 1 / -1; }
 }
 
 /* ============================================================
@@ -1004,7 +1289,8 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
    unsupporting browsers simply keep today's page. Scroll is never
    hijacked; these read position, they don't steer it.
    ============================================================ */
-.fx-nightfall, .fx-nightstars, .fx-moon { display: none; }
+/* (no painted moon here: the tape has one moon, CH 03's, in the 3D sky) */
+.fx-nightfall, .fx-nightstars { display: none; }
 @supports (animation-timeline: scroll()) {
   .fx-nightfall {
     display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -1043,23 +1329,6 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
   @keyframes nightstars {
     0%, 18% { opacity: 0; } 32% { opacity: .4; }
     60% { opacity: .7; } 100% { opacity: .95; }
-  }
-  /* The sun set in act one; something has to rise for act three */
-  .fx-moon {
-    display: block; position: fixed; top: 13vh; right: 9vw; z-index: -1; pointer-events: none;
-    width: clamp(44px, 5.5vw, 78px); aspect-ratio: 1; border-radius: 50%;
-    background: radial-gradient(circle at 38% 34%, #fdfeff 0%, #cfd8ec 55%, rgba(207,216,236,0) 72%);
-    box-shadow: 0 0 34px rgba(233,237,245,.28);
-    opacity: 0;
-    animation: moonrise 1s linear both;
-    animation-timeline: scroll(root);
-  }
-  /* The climb must be legible across the back half — hold until the
-     operator, then a real 17vh rise through teletext to the finale */
-  @keyframes moonrise {
-    0%, 50% { opacity: 0; translate: 0 17vh; }
-    72% { opacity: .8; }
-    100% { opacity: .9; translate: 0 0; }
   }
 }
 @supports (animation-timeline: view()) {
@@ -1103,7 +1372,7 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
   .channel > .section-kicker,
   .channel .fleet-wrap, .channel .fleet-log,
   .channel .contact-wrap, .channel .tt-set,
-  .channel .operator-grid > *,
+  .channel .operator-grid > *, .channel .work-run,
   .ethos-item, .monitor {
     animation: chrise 1s cubic-bezier(.2, .6, .25, 1) both;
     animation-timeline: view();
@@ -1126,7 +1395,7 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
   @keyframes chrise-map { from { opacity: 0; translate: 0 30px; filter: blur(5px) saturate(.6); } }
   /* The finale belongs to the scroll, not a one-shot JS flash: the
      footer stages itself, and the sign-off settles like a title card. */
-  .footer .cheat, .footer a.flip,
+  .footer .foot-cta, .footer a.flip,
   .footer .signoff, .footer .legal {
     animation: chrise 1s cubic-bezier(.2, .6, .25, 1) both;
     animation-timeline: view();
@@ -1137,20 +1406,20 @@ html.rm .tt-set.live .tt-page.flip > * { animation: none; }
      frame, and on a phone it wrapped and moved the end of the page */
   @keyframes signoff-settle { from { opacity: 0; scale: 1.16 1; } }
   /* Whatever holds the keyboard is lit, wherever on the screen it sits */
-  .channel :is(.fleet-wrap, .fleet-log, .contact-wrap, .tt-set, .operator-grid > *):focus-within,
-  .ethos-item:focus-within, .monitor:focus-within, .footer a.flip:focus-visible {
+  .channel :is(.fleet-wrap, .fleet-log, .contact-wrap, .tt-set, .operator-grid > *, .work-run):focus-within,
+  .ethos-item:focus-within, .monitor:focus-within, .footer .foot-cta:focus-within, .footer a.flip:focus-visible {
     opacity: 1 !important; translate: none !important; filter: none !important;
   }
 }
-html.rm .fx-nightfall, html.rm .fx-nightstars, html.rm .fx-moon { animation: none; }
+html.rm .fx-nightfall, html.rm .fx-nightstars { animation: none; }
 html.rm .hero-sun, html.rm .hero-sky::after { animation: none; }
-html.rm .footer .cheat, html.rm .footer a.flip,
+html.rm .footer .foot-cta, html.rm .footer a.flip,
 html.rm .footer .signoff, html.rm .footer .legal { animation: none; }
 html.rm .channel > .ch-tab, html.rm .channel > .section-title,
 html.rm .channel > .section-kicker,
 html.rm .channel .fleet-wrap, html.rm .channel .fleet-log,
 html.rm .channel .contact-wrap, html.rm .channel .tt-set,
-html.rm .channel .operator-grid > *,
+html.rm .channel .operator-grid > *, html.rm .channel .work-run,
 html.rm .ethos-item, html.rm .monitor { animation: none; }
 
 /* ============================================================
@@ -1184,151 +1453,328 @@ html.rm .tapegauge .tg-tape,
 html.rm .tapegauge .tg-spin { animation: none; }
 
 /* ============================================================
-   NAV, REBUILT — nine channels need one honest line. Glass bar with
-   its own ground so section copy never collides with it, sized to
-   sit between the PLAY and SP readouts.
+   CH 04 and the next-step keys inside the fx modules (their stylesheets
+   load after this one, so where a rule has to beat feeds.css it says
+   #channels)
    ============================================================ */
-.tapenav {
-  top: 8px; align-items: center;
-  gap: clamp(6px, 1.05vw, 18px);
-  padding: 5px 14px;
-  background: rgba(14,3,36,.72);
-  -webkit-backdrop-filter: blur(10px) saturate(1.5);
-  backdrop-filter: blur(10px) saturate(1.5);
-  border: 1px solid rgba(255,0,255,.28);
-  border-radius: 9px;
-  box-shadow: 0 0 22px rgba(255,0,255,.16), inset 0 1px 0 rgba(255,255,255,.08);
+.wall-ask {
+  margin-top: 22px; font-family: var(--font-osd); font-size: var(--fs-osd-l); letter-spacing: .1em;
+  text-transform: uppercase; color: var(--c-copy); text-shadow: var(--edge);
 }
-.tapenav a { white-space: nowrap; line-height: 1.35; letter-spacing: .07em; }
-@media (min-width: 641px) and (max-width: 1180px) {
-  /* The readouts yield: tape gauge first, then the nav scrolls */
-  .tapegauge { display: none; }
-  .tapenav { top: 44px; max-width: calc(100vw - 32px); overflow-x: auto; scrollbar-width: none; }
-  .tapenav::-webkit-scrollbar { display: none; }
-  .tapenav a { flex: none; }
+.wall-ask a { display: inline-block; padding: 10px 0; color: var(--c-action); text-underline-offset: 4px; }
+.gb-card .gb-go, .fd-view .fd-go {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: var(--h-key); padding: 3px 16px 0; border-radius: var(--r-chip);
+  font: 400 var(--fs-osd-l)/1.1 var(--font-osd); letter-spacing: .08em; text-transform: uppercase;
+  text-decoration: none; text-shadow: none;
+  color: var(--c-action-ink); background: var(--c-action); border: 1px solid #ffe27a;
+  box-shadow: var(--glow-amber);
+  transition: background-color .18s ease, scale .08s ease, filter .08s ease;
 }
-/* Copy that sits straight on the 3D world carries its own shade: a soft
-   ink halo plus a feathered ground, so no scene can wash it out. */
-html.gl-world .channel > .ch-tab { background: rgba(14,3,36,.78); padding: 3px 10px 1px; margin-left: -10px; border-radius: 4px; }
-html.gl-world .channel > .section-title { filter: drop-shadow(0 2px 10px rgba(8,1,24,.9)); }
-html.gl-world .channel > .section-kicker,
-html.gl-world .dossier > p,
-html.gl-world .ethos-item p {
-  color: #fff;
-  text-shadow: 0 0 3px rgba(8,1,24,1), 0 1px 8px rgba(8,1,24,1), 0 0 22px rgba(8,1,24,.95);
-}
-html.gl-world .channel > .section-kicker,
-html.gl-world .dossier > p {
-  background: radial-gradient(ellipse 62% 78% at 50% 50%, rgba(10,2,28,.72) 45%, transparent 100%);
-  margin-inline: -18px; padding-inline: 18px;
-}
-html.gl-world .dossier .readout, html.gl-world .dossier .freeze { background: rgba(14,3,36,.78); }
+.gb-card .gb-go { margin-top: 10px; font-size: var(--fs-osd); }
+.gb-card .gb-go[hidden] { display: none; }
+.fd-view .fd-go { display: inline-flex; margin-top: 14px; pointer-events: auto; }
+.gb-card .gb-go:hover, .fd-view .fd-go:hover { background: #ffe066; }
+.gb-card .gb-go:focus-visible, .fd-view .fd-go:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
-/* Anchored sections must land below the bar, not under it */
-.channel { scroll-margin-top: 40px; }
-/* The ticker and clock share the bottom edge with copy: ground them */
-.hud .tl, .hud .tr, .hud .bl, .hud .br {
-  background: rgba(14,3,36,.86); border-radius: 6px; padding: 3px 9px;
+/* ============================================================
+   THE PAINTED PAGE — what stands behind the tape when the flown world
+   cannot run (no WebGL, a lost context, the first moments before the first
+   frame). Pure CSS, static, nothing to compile: each channel opens on its
+   own horizon in its own colour, and the tape ends on a sunrise that
+   answers the hero's sunset. Everything here steps aside under gl-world.
+   ============================================================ */
+#fleet, #deck { --sky: #00f2ff; --sky-g: rgba(0,242,255,.2); }
+#ethos, #arcade { --sky: #ff3dff; --sky-g: rgba(255,0,255,.2); }
+#channels { --sky: #ffcc00; --sky-g: rgba(255,170,0,.17); }
+#operator { --sky: #c35cff; --sky-g: rgba(176,38,255,.26); }
+#contact { --sky: #ff8a2a; --sky-g: rgba(255,106,0,.2); }
+#text { --sky: #33ff33; --sky-g: rgba(51,255,51,.13); }
+html:not(.gl-world) .channel::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: 50%; width: 100vw; translate: -50% 0;
+  top: calc(var(--beat) * -.5); height: clamp(240px, 52vh, 520px);
+  background:
+    linear-gradient(90deg, transparent 4%, var(--sky) 30%, #fff 50%, var(--sky) 70%, transparent 96%) top / 100% 2px no-repeat,
+    radial-gradient(ellipse 52% 100% at 50% 0, var(--sky-g), transparent 72%);
 }
-.hud .audio-btn { white-space: nowrap; }
+/* CH 03 keeps the right of its frame for the moon, flown or painted */
+@media (min-width: 1000px) {
+  html:not(.gl-world) #ethos::after {
+    content: ''; position: absolute; z-index: -1; pointer-events: none;
+    right: 7%; top: 210px; width: clamp(130px, 15vw, 210px); aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 38% 34%, #fdfeff 0, #e2d4ff 46%, #b08df2 72%, #7a55c8 100%);
+    box-shadow: 0 0 60px rgba(190,150,255,.45), 0 0 160px rgba(176,38,255,.35);
+  }
+}
+/* the hero's own set already ends on a horizon */
+html:not(.gl-world) #fleet::before { top: 0; background-size: 0 0, auto; }
+html:not(.gl-world) .footer { clip-path: inset(-46vh 0 0 0); background: linear-gradient(180deg, #2c0a4a, #14031f 46%, #0b001a); }
+/* dawn, in the gap above the sign-off: the sky, and a sun half risen on the
+   footer's top edge with the sky showing through its bars */
+html:not(.gl-world) .footer::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: 0; right: 0; bottom: 100%; height: 46vh;
+  --sun: min(19vh, 24vw, 170px);
+  background:
+    linear-gradient(#ff7f24, #ff7f24) 50% calc(100% - var(--sun) * .10) / calc(var(--sun) * 2.2) calc(var(--sun) * .05) no-repeat,
+    linear-gradient(#ff5a6e, #ff5a6e) 50% calc(100% - var(--sun) * .25) / calc(var(--sun) * 2.2) calc(var(--sun) * .04) no-repeat,
+    linear-gradient(#f43a9c, #f43a9c) 50% calc(100% - var(--sun) * .40) / calc(var(--sun) * 2.2) calc(var(--sun) * .03) no-repeat,
+    radial-gradient(circle at 50% 100%, #fff6c9 0, #ffcc00 calc(var(--sun) * .42), #ff6a00 calc(var(--sun) * .76), #ff2d78 calc(var(--sun) - 1px), transparent var(--sun)),
+    radial-gradient(ellipse 60% 70% at 50% 100%, rgba(255,204,0,.4), transparent 70%),
+    linear-gradient(180deg, rgba(18,2,48,0) 0, rgba(58,15,94,.9) 30%, #8317d1 56%, #e01bb4 76%, #ff3d8f 88%, #ff7a1f 96%, #ffb52e 100%);
+}
+/* the horizon, and the grid running out from under it toward the reader */
+html:not(.gl-world) .footer::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: -60%; right: -60%; top: 0; height: 130%;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,64,255,.5) 0 2px, transparent 2px 84px),
+    repeating-linear-gradient(0deg, rgba(255,64,255,.42) 0 2px, transparent 2px 64px);
+  transform: perspective(360px) rotateX(63deg); transform-origin: 50% 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, rgba(0,0,0,.55) 30%, transparent 78%);
+  mask-image: linear-gradient(180deg, #000 0, rgba(0,0,0,.55) 30%, transparent 78%);
+}
+html:not(.gl-world) .foot-cta::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--c-info) 28%, #fff 50%, var(--c-info) 72%, transparent);
+  box-shadow: 0 0 18px rgba(0,242,255,.9), 0 0 50px rgba(0,242,255,.45);
+}
 
 /* ============================================================
    RESPONSIVE
    ============================================================ */
 @media (max-width: 940px) {
   .monitors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .operator-grid { grid-template-columns: 1fr; gap: 34px; }
+  .operator-grid { grid-template-columns: 1fr; gap: 28px; }
   .feed { max-width: 420px; }
-  .ethos-grid { grid-template-columns: 1fr; gap: 28px; }
 }
 @media (max-width: 640px) {
+  /* On a phone every screen between the hero and the desk is a screen of
+     thumb: sections close up, the beats shorten, and the header steps down
+     one size. */
+  :root {
+    --sec-pad: 32px; --beat: 9vh; --head-gap: 20px;
+    --fs-h2: clamp(1.75rem, 8vw, 2.25rem); --fs-lead: 1.0625rem; --fs-h3: 1.1875rem;
+  }
+  .channel { padding-inline: 20px; }
+  .ch-tab { letter-spacing: .14em; margin-bottom: 8px; }
   .monitors { grid-template-columns: 1fr; }
   .monitor.featured { grid-column: auto; }
   .monitor { aspect-ratio: auto; min-height: 150px; padding-top: 48px; }
   .hero-palm.right { display: none; }
-  .hud .br { gap: 8px; background: rgba(10,6,20,.8); padding: 5px 10px 4px; border-radius: 6px; border: 1px solid rgba(255,179,0,.18); }
-  .tapenav {
-    top: 10px; gap: 9px; padding: 5px 10px 4px;
-    background: rgba(10,6,20,.78);
-    border: 1px solid rgba(255,61,166,.2);
-    border-radius: 8px;
-    width: max-content; max-width: calc(100vw - 16px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tapenav::-webkit-scrollbar { display: none; }
-  .tapenav a { font-size: 15px; letter-spacing: .04em; flex: none; }
   .fleet-pan { display: block; }
-  .hero { padding-top: 92px; }
+
+  /* The hero on a phone: the name takes the width, the Play key stands
+     under it where a thumb rests, and its title card, the offer and the
+     quiet row sit above the HUD's own keys. */
+  .hero { --hero-top: 68px; --hero-bot: calc(74px + env(safe-area-inset-bottom, 0px)); padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
+  .hero-content { max-width: none; }
   /* two words, two lines: let the name have the width of the phone */
   .hero-h1 { font-size: clamp(2.35rem, 14.6vw, 5.4rem); line-height: .98; }
-  .hero-eyebrow { letter-spacing: .15em; margin-bottom: 14px; white-space: nowrap; font-size: clamp(13px, 3.9vw, 17px); }
-  /* The bar already says which channel is on. The lamp moves down beside the
-     keys, so the top of a phone belongs to the picture. */
-  .hud .tl { display: none; }
-  .hud .tr { top: auto; right: auto; bottom: 14px; left: 14px; min-height: 40px; padding: 8px 12px 0; }
+  .hero-eyebrow { letter-spacing: .15em; margin-bottom: 10px; white-space: nowrap; font-size: clamp(var(--fs-osd-s), 4.2vw, var(--fs-osd)); }
+  .hero-script { font-size: clamp(2.3rem, 13vw, 3.4rem); margin-top: -.34em; margin-bottom: 0; }
+  .hero-tagline { font-size: var(--fs-osd-l); letter-spacing: .16em; margin-right: -.16em; margin-top: 4px; }
+  .hero-play { padding-top: 14px; }
+  .hero .pk { --pk-d: clamp(88px, 13.5vh, 120px); --pk-gap: 13px; }
+  .hero-sub { font-size: 1rem; line-height: 1.4; margin: 10px 0 8px; }
+  .hero-sub::before { inset: -96px -6% -70px; }
+  .hero-ctas { gap: 4px 10px; }
+  .hero-side { padding-inline: 8px; letter-spacing: .16em; }
+  /* The press prints PLAY top left (src/shared/playkey.css), which on a
+     phone is where the eyebrow is: it gives way for as long as the stamp
+     is lit, as a station's caption does under a deck's own readout. */
+  body:has(> .pk-stamp.pk-lit) .hero-eyebrow { visibility: hidden; }
+  /* the row is one line on a phone: where the fleet link is standing in
+     (no script, or motion off) the way down is left to the bar */
+  html:not(.sw-can) .hero-down, html.rm .hero-down { display: none; }
+
+  .work-close .btn, .dossier-cta .btn, .foot-cta .btn, .fleet-actions .btn { width: 100%; }
+  .wall-ask { margin-top: 16px; font-size: var(--fs-osd); }
+
+  /* The wall: the venture on the air keeps its width; the four that are
+     warming up share a 2x2; the held frequency stays off a phone. */
+  #channels .monitor.nosignal { display: none; }
+  #channels .monitors.fd-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  #channels .fd-wall .monitor, #channels .fd-wall .monitor.featured { aspect-ratio: auto; }
+  #channels .fd-wall .monitor.featured { grid-column: 1 / -1; }
+  #channels .fd-wall .fd-copy { padding: 76px 12px 10px; }
+  #channels .fd-wall .featured .fd-copy { padding: 112px 16px 14px; }
+  /* a phone's tube is short and its copy stands two thirds of the way up
+     it: the dusk under the copy rises with it, the top third stays picture */
+  #channels .fd-wall .featured .fd-scrim {
+    background:
+      linear-gradient(180deg, rgba(12,1,36,.66), transparent 52px),
+      linear-gradient(0deg, rgba(13,1,38,.95) 0, rgba(13,1,38,.9) 46%, rgba(13,1,38,.7) 60%, transparent 78%);
+  }
+  #channels .fd-wall .mon-head { top: 11px; left: 12px; right: 12px; letter-spacing: .08em; }
+  /* a half-width tube has no room for number and badge side by side: they
+     stack, in the flow, so a badge that wraps on a small phone pushes the
+     title down instead of landing on it */
+  #channels .fd-gl .monitor:not(.featured) .fd-copy { padding-top: 11px; min-height: 184px; }
+  #channels .fd-gl .monitor:not(.featured) .mon-head {
+    position: static; flex-direction: column; align-items: flex-start; gap: 3px; margin: 0 0 auto; padding-bottom: 10px;
+  }
+  #channels .fd-gl .monitor:not(.featured) .badge { letter-spacing: .06em; }
+  #channels .fd-wall .monitor:not(.featured) .mon-title { font-size: .95rem; letter-spacing: .05em; overflow-wrap: anywhere; }
+  #channels .fd-wall .monitor:not(.featured) .fd-tune { margin-top: 6px; padding-inline: 11px 13px; }
+  /* with the viewer a tap away, the one-liner lives there */
+  #channels .fd-gl .monitor:not(.featured) .mon-desc { display: none; }
+  /* no viewer on this machine: the copy has to stay, so one column */
+  #channels .monitors.fd-wall:not(.fd-gl) { grid-template-columns: minmax(0, 1fr); }
+  #channels .fd-wall:not(.fd-gl) .monitor:not(.featured) .fd-copy { padding: 56px 16px 14px; }
+
+  .operator-grid { gap: 22px; }
+  .feed { aspect-ratio: 1 / 1; }
+  .dossier { padding: 20px 18px 22px; }
+  /* five short rows in two columns; the redaction gets a line to itself */
+  .dossier .readout { gap: 4px 12px; letter-spacing: .04em; }
+  .dossier .readout > div:last-child { grid-column: 1 / -1; }
+
   .tape-card .strip span:first-child { display: none; }
-  .tape-card .strip { letter-spacing: .08em; }
+  .tape-card .strip { letter-spacing: .08em; padding-inline: 16px; }
+  .tape-card .inner { padding: 22px 16px 20px; }
   .tape-card .actions > * { flex: 1 1 100%; justify-content: center; }
-  .footer .rewind { width: 100%; max-width: 330px; margin-inline: 0; letter-spacing: .04em; }
-  .hero-tagline { letter-spacing: .16em; }
-  .dossier .readout { grid-template-columns: 1fr; }
+  /* the address is one word: it steps down rather than break across two lines */
+  .tape-card .email, .foot-cta .email { font-size: clamp(var(--fs-osd), 5.2vw, var(--fs-osd-l)); letter-spacing: 0; }
+  .copy-email { margin-left: 0; }
+  .desk-row { grid-template-columns: 1fr; }
+  .desk-more > summary { letter-spacing: .04em; gap: 8px; }
+  .desk-web .btn-key { flex: 1 1 auto; }
+  .desk-web-l { flex: 1 1 100%; }
+  .bonus-div { margin-top: 40px; letter-spacing: .08em; }
+
+  .tt-screen { margin: 6px; box-shadow: inset 0 0 70px rgba(20,0,200,.22), 0 0 0 5px #180628, 0 0 0 6px rgba(214,160,255,.16), var(--lift); }
+  .tt-panel { margin: 0 6px; padding: 10px; }
+  .tt-fast button { letter-spacing: 0; }
+
+  /* the closing card closes up: on a phone it is taller than the screen it
+     ends on, and every pixel given back shows more of it in the last frame */
+  .footer { padding: 20px 20px calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .footer .foot-kicker { margin-bottom: 8px; }
+  .footer .foot-line { margin-bottom: 12px; }
+  .footer .foot-sub { margin-bottom: 16px; }
+  .foot-cta { margin-bottom: 18px; }
+  .footer .rewind { width: 100%; max-width: 330px; margin: 0 0 8px; letter-spacing: .06em; }
+  .footer .signoff { margin: 12px 0 10px; }
+  .footer .cheat { margin-top: 12px; letter-spacing: .06em; }
   #car { width: 300px; }
   #carLane { bottom: 6px; height: 95px; }
-  .hud .audio-btn { font-size: 15px; letter-spacing: .03em; padding: 6px 7px 5px; }
-  /* No room for the record's name on a phone, but the numbers station still
-     gets its line, above the keys (the :not([hidden]) guard covers
-     FM-off-mid-intercept, where the line hides while .itc lingers) */
-  .hud .np { display: none; }
-  .hud .np.itc:not([hidden]) { display: block; left: 14px; right: 14px; bottom: 66px; max-width: none; text-align: center; }
-  .fleet-log { font-size: 16px; }
-  .tapegauge { display: none; }
-  .desk-row { grid-template-columns: 1fr; }
-  .tt-keys { grid-template-columns: repeat(5, 1fr); width: 100%; }
-  .tt-panel { justify-content: flex-start; }
   #remote {
     inset: auto 0 0 0; width: 100%;
-    border-radius: 14px 14px 0 0;
+    max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px);
+    border-radius: var(--r-set) var(--r-set) 0 0;
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
+}
+/* a short phone: the key's title card and the offer close up, so the quiet
+   row still stands above the HUD's keys */
+@media (max-width: 640px) and (max-height: 700px) {
+  .hero-play { padding-top: 8px; }
+  .hero .pk { --pk-gap: 7px; }
+  .hero-sub { line-height: 1.34; margin: 7px 0 4px; }
+}
+/* a narrow phone: "Pick a Place", when it stands in, is two letters longer
+   than the way down, and the row is still one row */
+@media (max-width: 380px) {
+  .hero-ctas .btn { padding-inline: 16px; }
+  .hero-side { padding-inline: 6px; }
+}
+/* the smallest phones cannot seat two tubes side by side without breaking words */
+@media (max-width: 350px) {
+  #channels .monitors.fd-wall { grid-template-columns: minmax(0, 1fr); }
+  #channels .fd-gl .monitor:not(.featured) .fd-copy { min-height: 150px; }
+  #channels .fd-gl .monitor:not(.featured) .mon-head { flex-direction: row; align-items: baseline; justify-content: space-between; align-self: stretch; }
+  /* the ask and the way down still share their one row */
+  .hero-ctas .btn { padding-inline: 12px; letter-spacing: .03em; }
+  .hero-side { padding-inline: 4px; letter-spacing: .08em; }
+  /* 320 wide: the key's line stays one line and the offer three, so that
+     row still stands clear of the HUD's keys */
+  .hero .pk { --pk-d: 72px; }
+  .hero .pk-line { letter-spacing: .08em; margin-right: -.08em; }
+  .hero-sub { font-size: .9rem; }
+}
+/* Any phone on its side: there is width and no height, so the lower cluster
+   lies down. The offer keeps its two lines, and under it the Play key (a
+   lockup in a row at this height: src/shared/playkey.css) shares one line
+   with Make Contact. The way down is left to the bar. The children are
+   placed on a grid for this, so the offer can stand above the key while
+   the markup, and the keyboard, still reach the key first. */
+@media (max-height: 480px) {
+  .hero-content {
+    display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto auto 1fr auto;
+    justify-content: center; justify-items: center; align-content: start; column-gap: 26px;
+  }
+  .hero-content > * { grid-column: 1 / -1; }
+  .hero-sub { grid-row: 5; align-self: end; margin: 6px 0 8px; font-size: var(--fs-small); line-height: 1.4; }
+  .hero-sub::before { inset: -14px -10% -96px; }
+  .hero-play { grid-row: 6; grid-column: 1; margin: 0; padding: 0; }
+  .hero .pk { --pk-d: 64px; --pk-gap: 14px; --pk-title-size: 19px; --pk-line-size: 16px; }
+  .hero-ctas { grid-row: 6; grid-column: 2; align-self: center; flex-wrap: nowrap; }
+  .hero-down { display: none; }
+}
+/* A small phone on its side is narrow enough to get the phone hero, which is
+   built for a tall screen: it takes the lying-down sizes instead, so the name
+   and the keys are on the first screen, above the HUD row. */
+@media (max-width: 640px) and (max-height: 480px) {
+  .hero { --hero-top: 54px; --hero-bot: 66px; }
+  .hero-eyebrow { margin-bottom: 2px; }
+  .hero-h1 { font-size: min(7.4vw, 16vh); }
+  .hero-script { font-size: min(6vw, 12.5vh); margin-bottom: 0; }
+  .hero-tagline { font-size: var(--fs-osd); margin-top: 0; }
+  .hero-content { column-gap: 12px; }
+  .hero .pk { --pk-d: 56px; --pk-gap: 10px; --pk-title-size: 16px; --pk-line-size: 15px; }
+}
+/* the shortest of them (320 tall) gives the last few pixels too: nothing is dropped */
+@media (max-width: 640px) and (max-height: 340px) {
+  .hero-eyebrow { margin-bottom: 0; }
+  .hero-sub { margin: 2px 0 4px; line-height: 1.3; }
+}
+/* A phone on its side: no height to spare. The name and the keys still fit
+   one screen, the keys stand clear of the HUD row, and the sections close
+   up so each still lands as one frame. */
+@media (min-width: 641px) and (max-height: 480px) {
+  /* --land: the channel tab has to come out from under the bar, and there is no spare height to do it with padding */
+  :root { --sec-pad: 20px; --beat: 22vh; --head-gap: 14px; --fs-h2: clamp(1.75rem, 4.2vw, 2.5rem); --land: 34px; }
+  .hud .np:not(.itc) { display: none; }
+  .hud #fxBtn { display: none; } /* the Remote carries it; the row has two CTAs to clear */
+  .hero { --hero-top: 54px; --hero-bot: 66px; }
+  .hero-content { max-width: 820px; }
+  .hero-eyebrow { font-size: var(--fs-osd-s); margin-bottom: 2px; }
+  .hero-h1 { font-size: min(7.4vw, 16vh); }
+  .hero-script { font-size: min(6vw, 12.5vh); margin-bottom: 0; }
+  .hero-tagline { font-size: var(--fs-osd); margin-top: 0; }
+  .hero-sub { max-width: 78ch; }
+  /* There is width here and no height: the handset stands beside the screen
+     (on the left, clear of the HUD's keys) so a key press and its page are
+     in the same frame. */
+  .tt-set { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 14px; align-items: start; max-width: none; }
+  .tt-panel { order: -1; position: sticky; top: 56px; margin: 6px 0 0; padding: 10px; gap: 10px; }
+  .tt-keys { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .tt-keys button:last-child { grid-column: auto; }
+  .tt-fast { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tt-screen { margin: 6px 0; }
 }
 
 /* Reduced motion: the look survives fully static.
    These duplicate the html.rm rules so the OS setting works at the CSS level
    even when JS never runs (the .rm class also feeds the on-page FX toggle). */
-/* A phone on its side: no height to spare, so one row of chrome, and a hero
-   that still ends in its two keys above the fold. */
-@media (min-width: 641px) and (max-height: 480px) {
-  .hud .tl, .hud .np:not(.itc) { display: none; }
-  .tapenav { top: 8px; gap: 6px; max-width: calc(100vw - 164px); overflow-x: auto; scrollbar-width: none; }
-  .hud .tr { top: 8px; }
-  .hero { padding: 58px 20px 56px; }
-  .hero-content { max-width: 820px; }
-  .hero-eyebrow { font-size: 14px; margin-bottom: 4px; }
-  .hero-h1 { font-size: min(7.4vw, 16vh); }
-  .hero-script { font-size: min(6vw, 12.5vh); }
-  .hero-tagline { font-size: 17px; margin: 2px 0 8px; }
-  .hero-sub { max-width: 78ch; text-wrap: balance; font-size: .92rem; line-height: 1.4; padding: 5px 14px; margin-bottom: 10px; }
-  .hero-ctas .btn { min-height: 44px; font-size: 14px; }
-  .hero-side { display: none; } /* the bar above has the same key */
-}
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .boot .play, .boot .skip { animation: none; }
   .boot .track { display: none; }
   .hud .recdot,
   .hud .audio-btn.on .livedot,
   .hud .audio-btn.pulse { animation: none; }
   .hero-grid { animation: none; }
+  .hero-down span { animation: none; }
   .monitor:hover::after { opacity: 0; }
-  .badge-live { animation: none; }
+  .badge-live::before { animation: none; }
   .monitor.nosignal .staticbg { animation: none; }
   .feed.revealing .portrait.feed-a, .feed.revealing::after { animation: none; }
   .feed .vband { display: none; }
   .feed.drifting::after { animation: none; opacity: .07; }
   .feed .portrait { transition: none; }
-  .btn-rec .dot { animation: none; }
+  .btn-rec .dot::after { animation: none; }
   .m-sweep { display: none; }
   .m-route { animation: none; }
   .m-ping { animation: none; transform: scale(.8); opacity: .3; }
@@ -1340,15 +1786,45 @@ html.gl-world .dossier .readout, html.gl-world .dossier .freeze { background: rg
   .desk-class span { transition: none; }
   .nav-ink, .tapenav a, .hud #hudCh { transition: none; }
   .fx-chlabel, .fx-chlabel.on { transition: none; animation: none; transform: none; }
-  .fx-nightfall, .fx-nightstars, .fx-moon { animation: none; }
+  .fx-nightfall, .fx-nightstars { animation: none; }
   .hero-sun, .hero-sky::after { animation: none; }
-  .footer .cheat, .footer a.flip,
+  .footer .foot-cta, .footer a.flip,
   .footer .signoff, .footer .legal { animation: none; }
   .channel > .ch-tab, .channel > .section-title, .channel > .section-kicker,
   .channel .fleet-wrap, .channel .fleet-log, .channel .contact-wrap,
-  .channel .tt-set, .channel .operator-grid > *,
+  .channel .tt-set, .channel .operator-grid > *, .channel .work-run,
   .ethos-item, .monitor { animation: none; }
+  .btn:active, .btn-rec:active, .btn-key:active, .hud .audio-btn:active { scale: none; }
 }
 html.rm #remote { transition: none; }
 html.rm .desk-class span { transition: none; }
+
+/* Forced colours (Windows High Contrast): the system repaints fills and
+   drops shadows, so every edge that was drawn in light alone gets a real
+   one, and nothing that carries meaning is left to a background. */
+@media (forced-colors: active) {
+  .btn, .btn-rec, .btn-key, .copy-email, .hud .audio-btn, .footer .rewind, .rc-key,
+  .tt-keys button, .tt-fast button, .desk-class span, .tapenav a.sidea, .tapenav a.sideb, .tapenav a.navcta,
+  .gb-card .gb-go, .fd-view .fd-go { border: 1px solid ButtonText; forced-color-adjust: auto; background-color: ButtonFace; }
+  /* the painted set is decoration, and in two colours it is only in the way of the keys */
+  .hero-palm, .hero-gridwrap, .hero-sun, .hero-horizon, .hero-sub::before { display: none; }
+  .tapenav { border: 1px solid CanvasText; background: Canvas; }
+  .tapenav a.active { text-decoration: underline; }
+  .nav-ink { background: Highlight; }
+  .desk-class input:checked + span, .rc-key[aria-pressed="true"], .hud .audio-btn.on, .gb-switch button[aria-pressed="true"] {
+    forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
+  }
+  .rc-key[aria-pressed="true"] b { color: HighlightText; }
+  .tape-card, .dossier, .tt-panel, .tt-screen, .fleet-frame, #remote, .feed { border: 1px solid CanvasText; }
+  .section-title, .footer .signoff, .tape-card h3, .ethos-item .idx b { text-shadow: none; filter: none; color: CanvasText; -webkit-text-stroke: 0; }
+  /* the system backs every text run with an opaque plate; the script line
+     overlaps the name, so its plate would cut the H1 */
+  .hero-script { forced-color-adjust: none; background: none; color: CanvasText; text-shadow: none; }
+  .tapenav a.active { text-underline-offset: 4px; }
+  .recdot, .btn-rec .dot, .badge-live::before { forced-color-adjust: none; }
+  .page::before, .page::after { display: none; }
+  .work-steps li::before { border-color: CanvasText; }
+  /* the chrome title is drawn on a canvas: put the real lettering back */
+  .hero-h1 .chrome-text { color: CanvasText; -webkit-text-fill-color: CanvasText; background: none; }
+}
 </style>

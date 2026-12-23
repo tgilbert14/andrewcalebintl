@@ -22,6 +22,11 @@
   var COVER = 0.66;  /* page fully hidden: safe to change documents from here on */
   var REST = 1.52;   /* seated in the deck, other side up: safe to wait here */
   var SWELL = 0.68;  /* then the new picture opens */
+  /* The first turn of a session plays at full length. After that they know
+     the trick, and the same choreography runs RATE times faster (2.2 s
+     becomes about 1.3): it is the one shared clock that speeds up, so both
+     pages, the hop between them and the sounds all keep their places. */
+  var RATE = 1.7, rate = 1;
   var root = document.documentElement;
   /* This runs before <body>, so which side we are comes from the canonical link */
   var canon = document.querySelector('link[rel=canonical]');
@@ -141,10 +146,12 @@
     var k = [], N = n || Math.ceil((b - a) * 45);
     for (var i = 0; i <= N; i++) k.push(fn(a + (b - a) * i / N));
     var an = el.animate(k, { duration: (b - a) * 1000, fill: 'both', easing: 'linear' });
-    an.pause(); an.base = a; anims.push(an); return an;
+    an.pause(); an.base = a; an.playbackRate = rate; anims.push(an); return an;
   }
   function at(t) { anims.forEach(function (a) { a.currentTime = a.loop ? t * 1000 : (t - a.base) * 1000; }); }
-  function run(t) { at(t); anims.forEach(function (a) { a.play(); }); }
+  /* A page that joins at the rest is given the finished pose and stays in it:
+     play() on an animation that has ended would start the whole turn again. */
+  function run(t) { at(t); anims.forEach(function (a) { if (a.loop || t < REST) a.play(); }); }
 
   function mount(from, to, ink) {
     strike();
@@ -236,7 +243,7 @@
     });
     qa('.fl-hub').forEach(function (h) {
       var an = h.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + (dir * -360) + 'deg)' }], { duration: 2600, iterations: Infinity });
-      an.pause(); an.loop = 1; anims.push(an);
+      an.pause(); an.loop = 1; an.playbackRate = rate; anims.push(an);
     });
   }
   function glassOut(face) { /* leaving: the reels come up over the picture, then the picture prints */
@@ -260,25 +267,40 @@
     var b = document.getElementById('audioBtn');
     return !!(b && b.getAttribute('aria-pressed') === 'true');
   }
-  /* Its own small context: both pages score the same events on the same clock,
-     and the page's own graph is free to shut down underneath. */
+  /* Both pages score the same events on the same clock, through the house
+     desk (src/shared/desk.js): the machine's own key bus, so the flip sits
+     where every other key on the deck sits, under the same ceiling and the
+     same volume knob, and does not duck the record that is winding down.
+     Leaving, that is the page's desk, which is playing. Arriving, the page
+     has not made one (and may not be allowed to yet), so the flip brings a
+     desk of its own on a small context and takes it away afterwards. */
+  var LEVEL = 1.15; /* the clunk into the bay lands where the desk's own clunk does: docs/sound.md, "The flip" */
   function score(t0, stop) {
-    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    var c; try { c = deck = new AC(); } catch (e) { return; }
+    var DK = window.ACI && ACI.desk, D = DK && DK.live(), own = null, c;
+    if (!DK) { /* arriving, this runs in the head, before the desk's script: score it as soon as there is one */
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { score(t0, stop); }, { once: true });
+      return;
+    }
+    if (D && D.ctx.state === 'running') c = D.ctx;
+    else {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try { c = own = new AC(); D = DK.create(c, {}); } catch (e) { if (own) { try { own.close(); } catch (e2) {} } return; }
+    }
+    var out = c.createGain(), mine = deck = { ctx: own, out: out };
+    out.gain.value = LEVEL; out.connect(D.uiIn);
     function lay() {
-      if (c !== deck || c.state !== 'running') return;
-      var z = c.currentTime + 0.01 - t0(), out = c.createGain(); out.gain.value = 0.16; out.connect(c.destination);
-      var len = c.sampleRate, buf = c.createBuffer(1, len, len), d = buf.getChannelData(0); for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      if (mine !== deck || c.state !== 'running') return;
+      var z = c.currentTime + 0.01 - t0() / rate, buf = D.noise;
       var env = function (t, a, dur, v) { var g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a);
         /* hits ring off, movements swell and leave */
         if (a > 0.02) g.gain.linearRampToValueAtTime(0, t + dur); else g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(out); return g; };
       function hiss(t, dur, v, type, f0, f1, Q, a) {
-        if (z + t < c.currentTime) return; t += z;
+        t = z + t / rate; dur /= rate; if (t < c.currentTime) return;
         var s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = buf; s.loop = true; f.type = type; f.Q.value = Q || 0.8;
         f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f); f.connect(env(t, a || 0.002, dur, v)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
       }
       function tone(t, dur, v, type, f0, f1, lp, a) {
-        if (z + t < c.currentTime) return; t += z;
+        t = z + t / rate; dur /= rate; if (t < c.currentTime) return;
         var o = c.createOscillator(), f = c.createBiquadFilter(); o.type = type; f.type = 'lowpass'; f.frequency.value = lp || 4000;
         o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(f); f.connect(env(t, a || 0.002, dur, v)); o.start(t); o.stop(t + dur + 0.02);
       }
@@ -293,15 +315,22 @@
       tone(1.54, 0.6, 0.09, 'sawtooth', 34, 88, 320, 0.2); hiss(1.54, 0.7, 0.05, 'lowpass', 1500, 5200, 0.7, 0.3); /* motor, tape hiss */
     }
     if (c.state === 'running') lay(); else { var p = c.resume(); if (p && p.then) p.then(lay, function () {}); }
-    setTimeout(function () { if (c === deck) hush(); }, 3200);
+    setTimeout(function () { if (mine === deck) hush(); }, 3200);
   }
-  function hush() { var c = deck; deck = null; if (c) { try { c.close(); } catch (e) {} } }
+  /* unplug from the page's desk; a context the flip brought itself is closed */
+  function hush() {
+    var d = deck; deck = null;
+    if (!d) return;
+    try { d.out.disconnect(); } catch (e) {}
+    if (d.ctx) { try { d.ctx.close(); } catch (e) {} }
+  }
   /* No tape-stop wired in the house script? Its own FM switch fades the record
-     in a tenth of a second; put the listener's stored choice back afterwards,
-     because turning the tape over is not turning the radio off. */
+     in a tenth of a second; put the listener's stored choice back afterwards
+     (one radio, one key for both sides), because turning the tape over is not
+     turning the radio off. */
   var cut = false;
   function radio(on) {
-    var k = HERE === 'A' ? 'aci_audio' : 'acib_audio', was = ss.get(k), b = document.getElementById('audioBtn');
+    var k = 'aci_audio', was = ss.get(k), b = document.getElementById('audioBtn');
     try { if (HERE === 'A' && window.ACI && ACI.radio) ACI.radio.set(on); else if (b && playing() !== on) b.click(); } catch (e) {}
     if (was !== null) ss.set(k, was);
   }
@@ -315,6 +344,8 @@
     if (!basic || !ss.set(KEY, '-')) { location.href = href; return; }
     ss.del(KEY);
     try { [].forEach.call(document.querySelectorAll('[popover]:popover-open'), function (p) { p.hidePopover(); }); } catch (e) {}
+    var turns = +ss.get('aci_flips') || 0;
+    rate = turns > 0 ? RATE : 1;
     mount(HERE, to, ink); busy = true;
     if (window.ACI && ACI.claim) ACI.claim('flip', true);
     if (ink) A(fl, function (t) { return { opacity: cl(t / 0.2) }; }, 0, 0.2, 2);
@@ -331,11 +362,12 @@
          the scroll position by a landmark element, and measuring that on a
          shrunken page would make Back land a screen off. */
       letGo(); document.body.getBoundingClientRect();
-      ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000, ink: ink ? 1 : 0, snd: snd ? 1 : 0 }));
+      ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000 / rate, ink: ink ? 1 : 0, snd: snd ? 1 : 0, k: rate }));
+      ss.set('aci_flips', String(turns + 1));
       location.href = href;
       /* it never came: put the picture back rather than hold them hostage */
       giveUp = setTimeout(back, 12000);
-    }, (ink ? 0.21 : COVER) * 1000);
+    }, (ink ? 0.21 : COVER / rate) * 1000);
   }
   function letGo() { var f = fl; anims = anims.filter(function (a) { return f.contains(a.effect.target) || a.cancel(); }); }
   function back() {
@@ -377,8 +409,10 @@
       return;
     }
     if (HERE === 'A') ss.set('aci_boot', '1'); /* they have seen this tape go in already */
-    var ink = !!k.ink || !able || still(), t = Math.min(REST, Math.max(0, (Date.now() - k.at) / 1000)), born = performance.now();
-    if (!fl || ink !== fl.classList.contains('fl-ink')) cover(ink, t); else busy = true;
+    rate = k.k > 1 ? Math.min(3, +k.k) : 1; /* the leaving page set the tempo */
+    var ink = !!k.ink || !able || still(), t = Math.min(REST, Math.max(0, (Date.now() - k.at) / 1000 * rate)), born = performance.now();
+    if (!fl || ink !== fl.classList.contains('fl-ink')) cover(ink, t);
+    else { busy = true; anims.forEach(function (a) { a.playbackRate = rate; }); } /* laid down while prerendering, before the ticket could be read */
     if (!ink) run(t);
     var clock = ink ? function () { return 9; } : function () { return (anims[0].currentTime || 0) / 1000; };
     if (k.snd && !ink) score(clock, false);
@@ -395,9 +429,20 @@
       var end;
       if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
       else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
-      end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); };
+      end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); land(); };
       fl.style.pointerEvents = 'none'; /* the wheel is theirs again as soon as they can see */
     }
+  }
+  /* A link to a place on the page (Side B's Make Contact) is landed on by the
+     browser while the cover is on, and on a slow machine it can measure the
+     page mid-unfold, when the layers are shrunk, and stop half way. Land
+     again on the page as it is, unless somebody has taken hold of it. */
+  var held = false;
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, function (e) { if (e.isTrusted) held = true; }, { capture: true, passive: true }); });
+  function land() {
+    var id = location.hash.slice(1), el = HERE === 'A' && id && !held && document.getElementById(id);
+    if (!el) return;
+    var was = root.style.scrollBehavior; root.style.scrollBehavior = 'auto'; el.scrollIntoView(); root.style.scrollBehavior = was;
   }
   /* Showtime (src/fx/show.js) flipped the tape: Side B presses its own Play once
      the picture has stood a moment. One shot, and only while it is fresh. */
@@ -454,14 +499,19 @@
     document.addEventListener('prerenderingchange', function () { arrive(12); }, { once: true });
   } else if (basic) arrive(0);
 
-  /* ?fl=1.2 holds the flip at that second: leaving up to the rest, arriving after */
+  /* ?fl=1.2 holds the flip at that second: leaving up to the rest, arriving
+     after. A capture rig's switch, so it waits for the engine (which loads
+     after this script) to say that this is a rig; a visitor's link does nothing. */
   var pin = /[?&]fl=([\d.]+)/.exec(location.search);
   if (pin) addEventListener('load', function () {
-    window.ACI_FLIP = function (t) {
+    var G = window.ACI && ACI.GL;
+    if (!G || !G.debug) return;
+    var hold = function (t) {
       strike();
       if (t <= REST) { mount(HERE, THERE); glassOut('.fl-from'); stage(HERE, THERE); camera(true, 0, COVER); at(t); }
       else { cover(false, REST); unfold(); at(t); }
     };
-    ACI_FLIP(+pin[1]);
+    G.hook('flip', hold, 'ACI_FLIP');
+    hold(+pin[1]);
   });
 })();

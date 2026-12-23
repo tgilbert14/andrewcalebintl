@@ -16,7 +16,7 @@
     return { title: m[1], artist: m[2], bpm: t.bpm };
   });
   /* The dial is honest: every record sits at its own tempo. */
-  var LO = 86, HI = 116, LOCK = 1.1;
+  var LO = 80, HI = 122, LOCK = 1.1;
   var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
   var mix = function (a, b, t) { return a + (b - a) * t; };
   var smooth = function (a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -29,11 +29,12 @@
   /* ---------- the deck's state, shared by every renderer ---------- */
   var S = {
     on: false, rec: R.index(), power: 0, dial: TR[R.index()].bpm, dialTo: TR[R.index()].bpm, hold: false,
-    noise: 0, since: 0, until: 75, prog: 0.12, reel: [0, 0], vu: [0.06, 0.05], vv: [0, 0],
+    noise: 0, since: 0, prog: 0.12, reel: [0, 0], vu: [0.06, 0.05], vv: [0, 0],
     row: new Uint8Array(64), wave: new Uint8Array(256), kick: 9, cone: 0, swap: 0, press: [0, 0, 0, 0], tap: [0, 0, 0, 0],
-    bass: 0, high: 0, beat: 0, level: 0, t: 0
+    bass: 0, high: 0, beat: 0, level: 0, t: 0,
+    vol: R.vol(), tone: R.tone() /* where the box's knobs stand: the desk remembers them */
   };
-  var T0 = 0; /* when the current radio session began: records rotate every 75 s from here */
+  var T0 = 0; /* when the current radio session began */
 
   /* ---------- DOM ---------- */
   var elPlay = $('dkPlay'), elTune = $('dkTune'), recs = [];
@@ -43,7 +44,7 @@
     b.innerHTML = '<span class="dk-n" aria-hidden="true">' + (i + 1) + '</span><span class="dk-rt"></span><span class="dk-ra"></span><span class="dk-bpm">' + t.bpm + ' BPM</span>';
     b.querySelector('.dk-rt').textContent = t.title;
     b.querySelector('.dk-ra').textContent = t.artist;
-    b.addEventListener('click', function () { pick(i, true); });
+    b.addEventListener('click', function () { ACI.desk.ui('key'); pick(i, true); });
     $('dkRecs').appendChild(b); recs.push(b);
     var m = document.createElement('i');
     m.style.left = (t.bpm - LO) / (HI - LO) * 100 + '%';
@@ -54,8 +55,6 @@
     var on = R.on(), i = R.index(), n = performance.now() / 1000, t = TR[i];
     if (on !== S.on) { S.on = on; if (on) { T0 = S.since = n; } }
     if (i !== S.rec) { S.rec = i; S.swap = 1; T0 = S.since = n; S.fresh = true; }
-    /* the station changes records on its own clock, not from when you tuned */
-    S.until = T0 + (Math.floor((n - T0) / 75) + 1) * 75 + 4;
     if (!S.hold) { S.dialTo = t.bpm; elTune.value = t.bpm; }
     elTune.setAttribute('aria-valuetext', t.bpm + ' BPM, ' + t.title + ' by ' + t.artist);
     elPlay.classList.toggle('on', on);
@@ -86,11 +85,13 @@
        pointerdown (the house primer); its click must not stop it again */
     var from = pressed || performance.now() / 1000; pressed = 0;
     if (R.on() && T0 > from - 0.45) return;
+    if (R.on()) ACI.desk.ui('clunk'); /* heard before the set goes quiet */
     S.tap[R.on() ? 2 : 1] = 1; R.set(!R.on()); sync();
+    if (R.on()) ACI.desk.ui('clunk');
   }
   elPlay.addEventListener('click', toggle);
-  $('dkPrev').addEventListener('click', function () { S.tap[0] = 1; pick(R.index() + TR.length - 1); });
-  $('dkNext').addEventListener('click', function () { S.tap[3] = 1; pick(R.index() + 1); });
+  $('dkPrev').addEventListener('click', function () { S.tap[0] = 1; ACI.desk.ui('key'); pick(R.index() + TR.length - 1); });
+  $('dkNext').addEventListener('click', function () { S.tap[3] = 1; ACI.desk.ui('key'); pick(R.index() + 1); });
 
   /* Dragging off a station gives you what is really there: static. The
      record only changes once the needle finds a carrier. */
@@ -119,7 +120,7 @@
     var v = parseFloat(elTune.value), i = nearest(v), d = Math.abs(TR[i].bpm - v);
     S.hold = true; S.dialTo = v;
     hissTo(smooth(LOCK * 0.6, 2.4, d));
-    if (d < LOCK && i !== R.index()) { R.tune(i); sync(); }
+    if (d < LOCK && i !== R.index()) { R.tune(i); ACI.desk.ui('blip'); sync(); }
     once();
   });
   function settle() {
@@ -143,7 +144,7 @@
 
   /* ---------- the physics: one step, whoever is drawing ---------- */
   function step(dt, still) {
-    var A = ACI.audio(), n = performance.now() / 1000, i, k = function (r) { return still ? 1 : 1 - Math.exp(-dt * r); };
+    var A = ACI.audio(), i, k = function (r) { return still ? 1 : 1 - Math.exp(-dt * r); };
     S.t = still ? 3.2 : S.t + dt;
     S.power += ((S.on ? 1 : 0) - S.power) * k(5);
     S.dial += (S.dialTo - S.dial) * k(S.hold ? 22 : 6);
@@ -185,7 +186,8 @@
       if (S.vu[i] > 1.08) { S.vu[i] = 1.08; S.vv[i] *= -0.3; }
     }
     S.cone += ((A.on ? A.bass * 0.5 + A.beat * 0.5 : 0) - S.cone) * k(26);
-    if (S.on) S.prog += (clamp((n - S.since) / Math.max(5, S.until - S.since), 0.02, 0.98) - S.prog) * k(3);
+    /* the reels are honest too: the record's own place in its form, from the station */
+    if (S.on) S.prog += (clamp(R.progress(), 0.02, 0.98) - S.prog) * k(3);
     else if (S.swap) S.prog += (0.02 - S.prog) * k(6);
     if (!still && S.on) {
       /* constant tape speed: the emptier the reel, the faster it turns */
@@ -394,7 +396,7 @@
   var gen = 0;
   function build3d(done, bad) {
     var cv = $('dkGl'), lost = false;
-    var gl = GL.create(cv, { onLost: function () { lost = true; gen++; building = false; drop(); }, onRestored: function () {
+    var gl = GL.create(cv, { name: 'deck', onLost: function () { lost = true; gen++; building = false; drop(); }, onRestored: function () {
         /* the engine caches its quad on the context object, and that VAO died
            with the old generation */
         lost = false; gl.__q = null; three = null; gen++; building = false; prime();
@@ -408,12 +410,12 @@
     function job(fn) { return function () { if (my !== gen) return false; fn(); }; }
     GL.warm(gl, GL.POST.concat(names.map(function (k) { return src[k]; })), function () {
       K.slices(names.map(function (k) { return job(function () { P[k] = GL.prog(gl, src[k][0], src[k][1]); }); })
-        .concat(job(function () { P.post = GL.post(gl); })),
+        .concat(job(function () { P.post = GL.post(gl, { samples: 2 }); })), /* two samples: half the memory of four, and the stage is drawn at up to 2x */
       function () { if (my === gen) done(scene(cv, gl, P, function () { return lost || my !== gen; })); }, bad);
     });
   }
   function scene(cv, gl, P, gone) {
-    var pLit = P.lit, pFace = P.face, pTer = P.ter, pFlo = P.flo, pSky = P.sky, pDot = P.dot, post = P.post, gov = GL.governor({ px: GL.coarse ? 1.0e6 : 1.9e6 });
+    var pLit = P.lit, pFace = P.face, pTer = P.ter, pFlo = P.flo, pSky = P.sky, pDot = P.dot, post = P.post, gov = GL.governor('deck'); /* budgets live in GL.TIERS */
     var empty = gl.createVertexArray();
     var L = null, g = {}, tx = {}, W = 0, H = 0, cam = {}, holes = null;
     var eye = [0, 0, 14], yaw = 0, pit = 0, ty = 0, tp = 0;
@@ -693,7 +695,8 @@
       g.body.draw();
       L.spk.forEach(function (s, i) { pLit.set({ uM: place(s[0], s[1], ZF + S.cone * 0.085 * (i ? 1 : 0.94)) }); g.cone.draw(); });
       L.knob.forEach(function (n, i) {
-        var a = i === 3 ? -(S.dial - 101) * 0.155 : i === 0 ? -0.55 - 0.02 * S.beat : i === 1 ? -0.3 : 0.2;
+        /* every pointer sweeps the 270 degrees its printed scale does */
+        var a = 2.356 - 4.712 * (i === 3 ? (S.dial - LO) / (HI - LO) : i === 0 ? S.vol : (S.tone[i - 1] + 1) / 2);
         pLit.set({ uM: place(n[0], n[1], ZF + 0.01, a) }); (i === 0 || i === 3 ? g.kA : g.kB).draw();
       });
       for (var i = 0; i < 4; i++) { pLit.set({ uM: place(L.keys[0] + (i - 1.5) * L.keys[2], L.keys[1], ZF + 0.02 - S.press[i] * 0.10) }); g.key[i].draw(); }
@@ -728,12 +731,11 @@
       face(2, L.dial, ZF - 0.04, tx.dial, [(S.dial - LO) / (HI - LO), 0, 0, 0]);
     }
 
-    var lastRow = 0;
     function draw(dt, still) {
       if (gone() || !L) return;
       gov.fit(cv, W, H); gov.tick(dt * 1000);
       /* lowest resolution and still a slideshow: the flat deck is the better show */
-      if (gov.beaten() && !GL.force) { retired = true; gen++; drop(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return; }
+      if (gov.beaten() && !GL.force) { GL.note('deck', 'retired', 'beaten'); retired = true; gen++; drop(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return; }
       var w = cv.width, h = cv.height, asp = w / h;
       /* one row of history per ~50 ms, whatever the frame rate */
       frac += dt * 19;
@@ -766,7 +768,11 @@
       post.begin(w, h);
       gl.clearColor(0.05, 0.005, 0.12, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      var p = S.power, idle = 0.5 + 0.5 * Math.sin(S.t * 3.2);
+      /* Standby is the set most visitors meet first, so it is plugged in: lamps
+         and neon at a little under half, and Play is still a clear step up.
+         What says "playing" (reels, cones, needles, the beat) runs on S.power
+         and the music itself, and stays still until Play. */
+      var p = 0.45 + 0.55 * S.power, idle = 0.5 + 0.5 * Math.sin(S.t * 3.2);
       var rig = [0.80 + 0.10 * p, 0.62 + 0.30 * p + 0.22 * S.beat, 0.58 + 0.30 * p + 0.16 * S.beat, 0.95];
       var ga = [0.26 + p * (0.80 + S.cone * 1.5), 0.26 + p * (0.80 + S.cone * 1.5), p * 1.25 + (1 - p) * (0.45 + 1.0 * idle), p];
       var gb = [0.30 + 0.7 * p, 0.9 + 0.3 * p, 1, 0.5 + 1.6 * (p > 0.5 ? 1 : idle)];
@@ -823,11 +829,12 @@
         if (i >= 0 && i < 4) return ['prev', 'play', 'stop', 'next'][i];
       }
       if (Math.abs(x - L.bay[0]) < L.bay[2] / 2 && Math.abs(y - L.bay[1]) < L.bay[3] / 2) return 'tape';
+      for (i = 0; i < 3; i++) if (Math.hypot(x - L.knob[i][0], y - L.knob[i][1]) < L.knob[i][2] + 0.16) return ['vol', 'bass', 'treble'][i];
       return null;
     }
     resize();
     return {
-      draw: draw, resize: resize, hit: hit,
+      draw: draw, resize: resize, hit: hit, rest: function () { if (!gone()) post.dispose(); },
       aim: function (x, y) { ty = x; tp = y; }
     };
   }
@@ -888,7 +895,7 @@
     building = true;
     K.fonts(function () {
       build3d(function (v) { building = false; view = three = v; ACI.claim('deck', vis); once(); },
-        function (e) { building = false; if (GL.force && e) console.error('deck', e); });
+        function (e) { building = false; if (e) GL.oops('deck', e); });
     });
   }
   function frame(t) {
@@ -905,6 +912,10 @@
     if (ACI.rm()) { once(); return; }
     running = true; last = 0; ACI.addTask(frame);
   }
+  /* Eight seconds off screen and the 3D deck's post chain goes back to the GPU;
+     the next frame it draws rebuilds it. */
+  var restT = 0;
+  function rest() { clearTimeout(restT); if (!vis) restT = setTimeout(function () { if (!vis && three && three.rest) three.rest(); }, 8000); }
   /* One still frame: reduced motion, and any state change while parked */
   var queued = false;
   function once() {
@@ -913,7 +924,7 @@
     requestAnimationFrame(function () {
       queued = false;
       if (running) return;
-      if (ACI.rm() || !vis) { step(0.016, true); view.draw(0.016, true); }
+      if (ACI.rm() || !vis) { step(0.016, true); view.draw(0.016, true); rest(); }
       if (!ACI.rm()) go(); /* go() asks for a still when motion is off: that way lies a loop */
     });
   }
@@ -921,11 +932,11 @@
     new IntersectionObserver(function (es) {
       near = es[es.length - 1].isIntersecting;
       if (near) { prime(); once(); }
-    }, { rootMargin: '900px 0px' }).observe(stage);
+    }, { rootMargin: GL ? GL.NEAR : '900px 0px' }).observe(stage);
     new IntersectionObserver(function (es) {
       vis = es[es.length - 1].isIntersecting;
       ACI.claim('deck', vis && view !== flat);
-      go();
+      go(); rest();
     }).observe(stage);
   } catch (e) {}
   document.addEventListener('visibilitychange', go);
@@ -941,8 +952,49 @@
     if (vis && e.pointerType === 'mouse') view.aim((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
   }, { passive: true });
   function at(e) { return view.hit(e.offsetX / stage.clientWidth * 2 - 1, 1 - e.offsetY / stage.clientHeight * 2); }
-  $('dkGl').addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') this.style.cursor = at(e) ? 'pointer' : ''; });
+  $('dkGl').addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { var h = grab ? grab.name : at(e); this.style.cursor = KN[h] ? 'ns-resize' : h ? 'pointer' : ''; } });
+  /* The three knobs on the box are the three sliders in the panel: either
+     moves both, and the desk (src/shared/desk.js) keeps where they stand.
+     On the box they turn by dragging up and down with a mouse or a pen; a
+     finger on a phone is scrolling the page, so touch uses the sliders. */
+  var KN = { vol: $('dkVol'), bass: $('dkBass'), treble: $('dkTreble') }, grab = null;
+  function knobs(from) {
+    S.vol = R.vol(); S.tone = R.tone();
+    var db = function (v) { var d = Math.round(v * 8); return (d > 0 ? '+' : '') + d + ' dB'; };
+    [['vol', Math.round(S.vol * 100), Math.round(S.vol * 100) + '%'], ['bass', Math.round(S.tone[0] * 8), db(S.tone[0])], ['treble', Math.round(S.tone[1] * 8), db(S.tone[1])]].forEach(function (k) {
+      var el = KN[k[0]]; if (!el) return;
+      if (el !== from) el.value = k[1];
+      el.setAttribute('aria-valuetext', k[2]);
+      var o = el.parentNode.querySelector('output'); if (o) o.textContent = k[2];
+    });
+    once();
+  }
+  function turn(name, v) {
+    var was = name === 'vol' ? S.vol : S.tone[name === 'bass' ? 0 : 1];
+    if (name === 'vol') R.vol(v); else if (name === 'bass') R.tone(v, null); else R.tone(null, v);
+    knobs(KN[name] === document.activeElement ? KN[name] : null);
+    /* a detent every tenth of the way round */
+    var now = name === 'vol' ? S.vol : S.tone[name === 'bass' ? 0 : 1], q = name === 'vol' ? 10 : 4;
+    if (Math.round(was * q) !== Math.round(now * q)) ACI.desk.ui('tick');
+  }
+  ['vol', 'bass', 'treble'].forEach(function (name) {
+    if (KN[name]) KN[name].addEventListener('input', function () { turn(name, name === 'vol' ? this.value / 100 : this.value / 8); });
+  });
+  knobs();
+  $('dkGl').addEventListener('pointerdown', function (e) {
+    var h = e.pointerType === 'touch' ? null : at(e);
+    if (!KN[h]) return;
+    grab = { name: h, y: e.clientY, v: h === 'vol' ? S.vol : S.tone[h === 'bass' ? 0 : 1] };
+    try { this.setPointerCapture(e.pointerId); } catch (er) {}
+    e.preventDefault();
+  });
+  $('dkGl').addEventListener('pointermove', function (e) {
+    if (grab) turn(grab.name, grab.v + (grab.y - e.clientY) / 150 * (grab.name === 'vol' ? 1 : 2));
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { $('dkGl').addEventListener(ev, function () { if (grab) { grab = null; held = performance.now(); } }); });
+  var held = 0;
   $('dkGl').addEventListener('click', function (e) {
+    if (performance.now() - held < 250) return; /* letting go of a knob is not a press */
     var h = at(e);
     if (h === 'prev') $('dkPrev').click();
     else if (h === 'next') $('dkNext').click();

@@ -51,7 +51,7 @@
   var ENV = [
     'uniform float uT;uniform vec4 uAu;',
     'vec3 env(float e,float az){vec3 c=mix(vec3(1.,.84,.46),vec3(1.,.50,.52),smoothstep(0.,.13,e));c=mix(c,vec3(1.,.42,.92),smoothstep(.09,.26,e));c=mix(c,vec3(.62,.52,1.08),smoothstep(.22,.44,e));c=mix(c,vec3(.90,.98,1.12),smoothstep(.40,.66,e));',
-    ' vec3 g=mix(vec3(.13,.015,.27),vec3(.66,.14,.74),smoothstep(-.03,-.27,e));g=mix(g,vec3(1.,.82,.98),smoothstep(-.22,-.58,e));g+=vec3(1.,.42,.30)*.16*smoothstep(.55,1.,sin(e*46.+sin(az*7.+uT*1.1)*1.3))*smoothstep(-.05,-.2,e)*smoothstep(-.7,-.4,e);',
+    ' vec3 g=mix(vec3(.10,.012,.24),vec3(.34,.10,.70),smoothstep(-.03,-.27,e));g=mix(g,vec3(1.,.82,.98),smoothstep(-.22,-.58,e));g+=vec3(1.,.42,.30)*.16*smoothstep(.55,1.,sin(e*46.+sin(az*7.+uT*1.1)*1.3))*smoothstep(-.05,-.2,e)*smoothstep(-.7,-.4,e);',
     ' c=mix(g,c,smoothstep(-.012,.012,e));return c+vec3(1.25,1.05,.85)*exp(-abs(e)*46.);}\n'
   ].join('\n');
 
@@ -71,7 +71,7 @@
     ' c+=vec3(.75,.85,.95)*smoothstep(.016,.004,s.x)*(.45+.55*n.y);',
     ' float sw=E.x+(y-.5)*.34-uSw,b=exp(-sw*sw*34.);c+=vec3(1.,.95,.98)*b*(.30+.75*rim)*uK;c+=vec3(1.,.5,.8)*exp(-pow(sw+.36,2.)*120.)*.22*uK;',
     ' float m=max(c.r,max(c.g,c.b));c*=m>.86?(.86+.16*(1.-exp(-(m-.86)*1.7)))/m:1.;c+=max(m-1.1,0.)*.10;',
-    ' if(uMir.x>.5){float f=smoothstep(.62,.0,E.y)*(.55+.45*sin(E.y*64.+uT*3.));o=vec4(c*vec3(.95,.55,.95),0.)*a*f*.34*uW;return;}',
+    ' if(uMir.x>.5){float f=smoothstep(.34,.0,E.y)*(.55+.45*sin(E.y*64.+uT*3.));o=vec4(c*vec3(.95,.55,.95),0.)*a*f*.14*uW;return;}',
     /* what the letters do to the air round them: a dark seat, then light */
     ' float x=max(-d,0.);float seat=.50*exp(-x*26.);vec3 h=vec3(1.,.05,.85)*exp(-x*13.)*(.30+uAu.x*.60)+vec3(.15,.80,1.)*exp(-x*70.)*(.34+uAu.y*.25);h*=smoothstep(.30,.18,x);seat*=smoothstep(.30,.18,x);',
     ' o=vec4(mix(h,c,a),mix(seat,1.,a));}'
@@ -122,8 +122,10 @@
       return c;
     });
   }
-  /* exact distance to the outline, one letter per call: a phone does this
-     behind the curtain in slices nobody can feel */
+  /* exact distance to the outline, a band of rows of one letter per job: a
+     whole letter is a 40 ms task on a desk and four times that on a phone,
+     and the cold open is on screen while this runs (start() packs the bands
+     into slices) */
   function plan() {
     word = letters().map(function (c) {
       var l = c[c.length - 1];
@@ -135,14 +137,15 @@
     word.forEach(function (w) { w.tw = Math.ceil((w.w + PAD * 2) * PX); w.th = Math.ceil((CAP + PAD * 2) * PX); w.v0 = TH; TH += w.th; TW = Math.max(TW, w.tw); });
     field = new Float32Array(TW * TH).fill(-PAD);
     var jobs = [];
-    word.forEach(function (w) { w.ch.forEach(function (g) { jobs.push(function () { measure(w, g); }); }); });
+    word.forEach(function (w) { w.ch.forEach(function (g) { for (var y = 0; y < w.th; y += BAND) jobs.push(measure.bind(null, w, g, y)); }); });
     return jobs;
   }
-  function measure(w, g) {
-    var S = [], i, x, y;
+  var BAND = 24;
+  function measure(w, g, y0) {
+    var S = [], i, x, y, y1 = Math.min(w.th, y0 + BAND);
     g.loops.forEach(function (l) { l.forEach(function (p, i) { var q = l[(i + 1) % l.length], dx = q[0] - p[0], dy = q[1] - p[1]; S.push(p[0] + g.x, p[1], dx, dy, 1 / (dx * dx + dy * dy)); }); });
     var a = Math.max(0, Math.floor((g.x - .02) * PX)), b = Math.min(w.tw, Math.ceil((g.x + 1.02 + PAD * 2) * PX));
-    for (y = 0; y < w.th; y++) for (x = a; x < b; x++) {
+    for (y = y0; y < y1; y++) for (x = a; x < b; x++) {
       var px = (x + .5) / PX - PAD, py = (y + .5) / PX - PAD, m = 9, on = false;
       for (i = 0; i < S.length; i += 5) {
         var ex = px - S[i], ey = py - S[i + 1], dx = S[i + 2], dy = S[i + 3], t = (ex * dx + ey * dy) * S[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -267,20 +270,25 @@
 
   /* ---------- running it ---------- */
   function off() { root.classList.remove('gl-title'); }
-  function bail(e) { off(); if (gl && gl.isContextLost()) return; dead = true; rolling = false; if (e && window.console) console.warn('title: ' + (e.message || e)); }
+  function bail(e) { off(); if (gl && gl.isContextLost()) return; dead = true; rolling = false; if (e) GL.oops('title', e); GL.note('title', 'retired', e ? 'error' : ''); }
   function curtain() { var b = document.getElementById('boot'); return !!b && b.style.display !== 'none' && !b.classList.contains('out') && !root.classList.contains('bt-land'); }
   function photo() { try { if (draw(ACI.rm() || !T)) root.classList.add('gl-title'); } catch (e) { bail(e); } }
   /* one pass of light every seven seconds; the first as the name lands */
-  var EVERY = 7, gov = GL.governor({ min: .4 }), s0 = gov.scale(), lean = false, odd = false;
+  var EVERY = 7, lean = false, odd = false;
   function frame(t) {
     if (dead || !R || !seen || ACI.rm()) { rolling = false; return false; }
     if (document.hidden) { last = 0; return; }
     if (curtain()) { last = 0; T = 0; return; } /* the cold open has the GPU; the first frame is already standing */
+    if (ACI.cover) { last = 0; return; } /* something opaque fills the screen */
+    if (GL.tooSoon(t, last)) return; /* the frames a 120 Hz panel adds are heat here, not picture */
     if (ACI.claimed > 0 && ((t / 16 | 0) & 1)) return;
     /* a machine that is struggling gets a softer, half-rate name and the time back */
     if (lean && (odd = !odd)) return;
     var raw = last ? t - last : 0, d = last ? Math.min(.1, raw / 1000) : .016; last = t; T += d;
-    if (!lean && !(ACI.claimed > 0)) { gov.tick(raw); if (gov.scale() < s0 * .7) { lean = true; layout(); } }
+    /* The name is small and has no governor of its own; it follows the pictures
+       around it. Frame time alone can not say "struggling" (a 30 fps display cap
+       reads the same), so it asks what they settled at, and comes back when they do. */
+    if (lean !== (GL.strain() < (lean ? .9 : .7))) { lean = !lean; layout(); }
     if (pin !== null) T = pin;
     tx += (mx - tx) * (1 - Math.exp(-d * 4)); ty += (my - ty) * (1 - Math.exp(-d * 4));
     var s = ((T - .35 + EVERY) % EVERY) / 1.7; sweep = s < 1 ? -1.2 + (L.run + 2.4) * s * s * (3 - 2 * s) : -9;
@@ -298,11 +306,19 @@
     try { jobs = plan(); } catch (e) { bail(e); return; }
     jobs.push(pour, walls, function () {
       h1.appendChild(cv);
-      gl = GL.create(cv, { alpha: true, antialias: true, onLost: function () { off(); R = null; }, onRestored: function () { if (!dead) GL.warm(gl, SH, mount); } });
+      gl = GL.create(cv, { name: 'title', alpha: true, antialias: true, onLost: function () { off(); R = null; }, onRestored: function () { if (!dead) GL.warm(gl, SH, mount); } });
       if (!gl) { dead = true; cv.remove(); return; }
       GL.warm(gl, SH, mount);
     });
-    (function next() { try { jobs[i](); } catch (e) { bail(e); return; } if (++i < jobs.length) setTimeout(next, 0); })();
+    /* About 10 ms at a time: that fits between two frames of whatever is on
+       screen. If the timer itself comes back late the main thread is already
+       saturated, and finer slices would only make the title later. */
+    var asked = 0;
+    (function next() {
+      var t0 = performance.now(), budget = asked && t0 - asked > 50 ? 48 : 10;
+      try { do jobs[i](); while (++i < jobs.length && performance.now() - t0 < budget); } catch (e) { bail(e); return; }
+      if (i < jobs.length) { asked = performance.now(); setTimeout(next, 0); }
+    })();
   }
   var SH = [[FACE_VS, FACE_FS], [WALL_VS, WALL_FS], [STAR_VS, STAR_FS]];
 
@@ -314,8 +330,10 @@
   try { new ResizeObserver(function () { clearTimeout(rt); rt = setTimeout(function () { if (R && !dead) try { if (layout()) sync(); } catch (e) { bail(e); } }, 60); }).observe(h1); } catch (e) {}
   try { new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; if (seen) sync(); }, { rootMargin: '40px' }).observe(h1); } catch (e) {}
   ACI.on('fx', function () { tx = ty = mx = my = 0; sync(); });
-  if (GL.force) ACI.title = { at: function (v) { pin = v; }, look: function (x, y) { mx = tx = x; my = ty = y; } };
+  if (GL.force) ACI.title = { at: function (v) { pin = v; }, look: function (x, y) { mx = tx = x; my = ty = y; } }; GL.hook('title', ACI.title); /* one drawer for rig hooks: ACI.dbg */
 
-  var went = false, go = function () { if (!went) { went = true; start(); } };
+  /* Nobody reads the title until the cold open lands on it: wait for the
+     film's cue (ACI.onStage; at once when there is no curtain). */
+  var went = false, go = function () { if (!went) { went = true; (ACI.onStage || function (fn) { fn(); })(function () { GL.live(start); }); } }; /* GL.live: not while this page is only being prerendered */
   try { document.fonts.load("40px 'Audiowide'").then(go, go); } catch (e) { go(); }
 })();

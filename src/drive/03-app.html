@@ -65,9 +65,9 @@
     var x = clamp(T, 0, N + TAIL - 0.001) * PN, i = Math.floor(x);
     return (paceY[i] + (paceY[i + 1] - paceY[i]) * (x - i)) * vh;
   }
-  /* where a tracklist link lands: mid-scene, except the title card, which is
-     already leaving by then */
-  function stop(i) { return i ? i + 0.5 : 0.1; }
+  /* where a tracklist link lands: a third into the track, with its card
+     fully in and the set piece still ahead (the title card just off zero) */
+  function stop(i) { return i ? i + 0.3 : 0.1; }
   function tOf(y) {
     if (vh < 1) return 0; /* zero-size load: never divide by it */
     var v = y / vh, a = 0, b = paceY.length - 1;
@@ -76,13 +76,36 @@
     return (a + (v - paceY[a]) / (paceY[b] - paceY[a])) / PN;
   }
 
+  /* The track is laid on the viewport's height, so a new height is a new
+     ruler, and a scroll position kept in pixels would be another scene: a
+     phone turned on its side at the city would land in the desert. The tape
+     keeps its place in journey time; on the end card, which is past the
+     track, it keeps its distance from the card's top. The place is the one
+     the last frame read: by the time the resize is announced a phone's
+     browser may have shifted the scroll for the new window already. */
   function layout() {
+    var was = scrollY, moved = trackH > 1 && vh > 1 && innerHeight !== vh && was > 0 && vtForce < 0;
+    var keep = targetT, past = was - trackH;
     vh = innerHeight; laidW = innerWidth;
     /* the extra is room for the whiteout to finish before the card arrives */
     trackH = Math.round(yOf(N) + vh * 0.8);
     track.style.height = trackH + 'px';
+    if (moved) {
+      /* html { scroll-behavior: smooth } would animate the correction */
+      var se = document.documentElement.style, sb = se.scrollBehavior;
+      se.scrollBehavior = 'auto';
+      scrollTo(0, Math.round(past > 0 ? trackH + past : yOf(keep)));
+      se.scrollBehavior = sb;
+    }
     read();
   }
+  /* The last scroll position there is (the end card settled). Auto Drive
+     stops there and the dash comes back there, so it is measured again
+     whenever the page can have changed height: a new layout, a phone's URL
+     bar sliding (which changes the window and not the track), the fonts
+     arriving, and at each arrival in the light. */
+  var tapeEnd = 0;
+  function relaid() { tapeEnd = document.documentElement.scrollHeight - innerHeight; }
   var vtForce = -1; /* ?vt=N pins journey time without scrolling (capture rig) */
   function read() { targetT = vtForce >= 0 ? vtForce : tOf(scrollY); }
 
@@ -104,12 +127,13 @@
   function snap() { curX = targetT; velX = 0; curT = clamp(curX, 0, N); }
 
   /* URL-bar rule: on touch, a height-only resize must not rebuild the track
-     (it yanks the scroll position); the canvas backing store still resizes. */
+     (that rewrites the scroll position under a finger that is still
+     scrolling); the canvas backing store still resizes. */
   addEventListener('resize', function () {
-    if (COARSE && innerWidth === laidW) { resizeCanvas(); return; }
-    layout(); resizeCanvas();
+    if (COARSE && innerWidth === laidW) { resizeCanvas(); relaid(); return; }
+    layout(); resizeCanvas(); relaid();
   });
-  addEventListener('orientationchange', function () { layout(); resizeCanvas(); });
+  addEventListener('orientationchange', function () { layout(); resizeCanvas(); relaid(); });
 
   /* ============================================================
      THE WORLD — one canvas, everything procedural.
@@ -136,12 +160,14 @@
   function flat() {
     use3d = 0;
     root.classList.remove('gl-drive', 'gl-pending');
-    resizeCanvas();
+    resizeCanvas(); wake();
     if (car) { carOp = rearOp = -1; } /* force the DOM car to restate itself */
     lastStaticIx = -1;
   }
+  /* the logbook ?diag=1 reads (src/fx/00-gl.js): why this page is 3D or flat */
+  function note(what, why) { if (window.ACI && ACI.GL) ACI.GL.note('b3d', what, why); }
   function start3d() {
-    if (!B3D || !gl3d || !B3D.supported()) return;
+    if (!B3D || !gl3d || !B3D.supported()) { note('flat', !B3D || !gl3d ? 'no 3D set' : ACI.GL.why()); return; }
     use3d = 1;
     root.classList.add('gl-pending');
     /* two frames of sunset first: the page paints, then the shaders compile */
@@ -149,11 +175,11 @@
       var ok = false;
       try {
         ok = B3D.init(gl3d, {
-          onReady: function () { use3d = 2; lastDrawnT = -9; },
-          onFail: flat,
-          onLost: flat,
-          onRestored: function () { use3d = 2; root.classList.add('gl-drive'); lastDrawnT = -9; },
-          onRepaint: function () { lastDrawnT = -9; } /* sign faces arrived: postcards redraw */
+          onReady: function () { use3d = 2; lastDrawnT = -9; wake(); note('live'); },
+          onFail: function () { note('retired', 'would not build'); flat(); },
+          onLost: flat, /* (GL.create logs the loss itself) */
+          onRestored: function () { use3d = 2; root.classList.add('gl-drive'); lastDrawnT = -9; wake(); },
+          onRepaint: function () { lastDrawnT = -9; wake(); } /* sign faces arrived: postcards redraw */
         });
       } catch (e) {}
       if (!ok) flat();
@@ -165,15 +191,15 @@
     if (rm) { st3.d = T * B3D.KM; st3.place = T; }
     st3.tail = rm ? 0 : clamp((curX - N) / 0.3, 0, 1);
     var ok = false;
-    try { ok = B3D.render(T, time, st3); } catch (e) { if (window.console) console.error('B3D', e); }
-    if (!ok) { flat(); return; }
+    try { ok = B3D.render(T, time, st3); } catch (e) { if (window.ACI && ACI.GL) ACI.GL.oops('b3d', e); }
+    if (!ok) { note('retired', 'render failed'); flat(); return; }
     if (!root.classList.contains('gl-drive')) {
       root.classList.add('gl-drive'); root.classList.remove('gl-pending');
     }
   }
 
   function resizeCanvas() {
-    W = innerWidth; H = innerHeight;
+    W = innerWidth; H = innerHeight; wake();
     if (use3d) {
       /* the governor sizes that canvas itself. Its box is 100vh, which on a
          phone is taller than innerHeight while the URL bar shows: render for
@@ -202,7 +228,7 @@
         spriteTimer = setTimeout(function () {
           spriteW = W; spriteH = H;
           buildSprites();
-          lastDrawnT = -9; /* rm postcards repaint with the resized sprites */
+          lastDrawnT = -9; wake(); /* rm postcards repaint with the resized sprites */
         }, 150);
       }
     }
@@ -428,9 +454,14 @@
     ctx.globalAlpha = 1;
   }
 
+  /* Portrait: the side-on world stands in the top 58% of the frame and the
+     copy card stands on the dark verge below it (the layout contract the 3D
+     film keeps too). The finale is head-on and takes the whole frame back. */
+  function stageBase(T) { return W < H * 0.82 ? 0.58 + 0.34 * smooth((T - 4.45) / 0.4) : H < 480 ? 0.84 : 1; } /* never down behind a phone's dash */
   function render(T, time) {
-    var hor = H * (0.70 - 0.08 * smooth((T - 4.4) / 0.7)); /* horizon lifts for the finale stage */
-    var roadTop = H * 0.84;
+    var base = stageBase(T), port = W < H * 0.82;
+    var hor = H * base * (0.70 - 0.08 * smooth((T - 4.4) / 0.7)); /* horizon lifts for the finale stage */
+    var roadTop = H * base * 0.84, roadBot = H * base;
 
     /* SKY */
     var sky = skyAt(T);
@@ -461,8 +492,9 @@
     }
 
     /* CITY RAIN — a quiet moving scrim that makes the first departure feel
-       materially different from the clear coast that follows. */
-    var aRain = env(T, 0.55, 0.9, 1.75, 2.2);
+       materially different from the clear coast that follows. It comes in
+       with the towers (MID CITY below). */
+    var aRain = env(T, 0.75, 1.1, 1.75, 2.2);
     if (aRain > 0.01) {
       ctx.lineWidth = 1;
       for (i = 0; i < rain.length; i++) {
@@ -580,8 +612,10 @@
     var aFar = env(T, -0.5, 0, 2.0, 2.6);
     if (aFar > 0.01) drawLayerStrip(FAR, FAR_P, 0.07, hor + 2, '#0a0122', true, aFar * 0.9);
 
-    /* MID CITY (TRK 02) */
-    var aCity = env(T, 0.5, 0.95, 1.8, 2.35);
+    /* MID CITY (TRK 02). The city line is the end of TRK 01, where the 3D
+       film has it: the first track is the road, the dusk and the far
+       skyline, and the towers arrive as the track id changes. */
+    var aCity = env(T, 0.7, 1.15, 1.8, 2.35);
     if (aCity > 0.01) drawLayerStrip(MID, MID_P, 0.3, roadTop + 4, null, false, aCity);
 
     /* OCEAN (TRK 04) */
@@ -663,7 +697,7 @@
       var lxoff = worldX % LP;
       ctx.globalAlpha = aLamp;
       for (var lx = -lxoff; lx < W + LP; lx += LP) {
-        var topY = H * 0.38;
+        var topY = H * base * 0.38;
         ctx.strokeStyle = '#0a0120'; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(lx, roadTop + 10); ctx.lineTo(lx, topY); ctx.lineTo(lx + 46, topY + 8); ctx.stroke();
         ctx.drawImage(sprGlowAmber, lx + 46 - 26, topY + 8 - 26, 52, 52);
@@ -699,7 +733,8 @@
     var aRoad = env(T, -0.5, 0, 4.5, 4.95);
     if (aRoad > 0.01) {
       ctx.globalAlpha = aRoad;
-      var rg = ctx.createLinearGradient(0, roadTop, 0, H);
+      /* the gradient ends at the verge colour, so below roadBot it just runs on */
+      var rg = ctx.createLinearGradient(0, roadTop, 0, roadBot);
       rg.addColorStop(0, '#0b0120'); rg.addColorStop(0.12, '#08001a'); rg.addColorStop(1, '#05000e');
       ctx.fillStyle = rg;
       ctx.fillRect(0, roadTop, W, H - roadTop);
@@ -707,15 +742,15 @@
       ctx.fillRect(0, roadTop + 3, W, 2);
       var DP = 190, dxoff = (worldX * 1.35) % DP;
       ctx.fillStyle = 'rgba(255,204,0,.5)';
-      var laneY = roadTop + (H - roadTop) * 0.52;
+      var laneY = roadTop + (roadBot - roadTop) * 0.52;
       for (var dx = -dxoff; dx < W + DP; dx += DP) ctx.fillRect(dx, laneY, 86, 4);
-      /* wet neon reflection under the car */
-      var carX = W * 0.42;
+      /* wet neon reflection under the car, wherever the stylesheet parked it */
+      var carX = (port ? W * 0.5 : Math.max(W * 0.64, W * 0.05 + 340 + Math.min(235, W * 0.2))) - 30;
       var wg = ctx.createLinearGradient(carX - 160, 0, carX + 200, 0);
       wg.addColorStop(0, 'rgba(255,0,255,0)'); wg.addColorStop(0.4, 'rgba(255,0,255,.1)');
       wg.addColorStop(0.7, 'rgba(0,242,255,.1)'); wg.addColorStop(1, 'rgba(0,242,255,0)');
       ctx.fillStyle = wg;
-      ctx.fillRect(carX - 160, roadTop + 8, 360, H - roadTop - 8);
+      ctx.fillRect(carX - 160, roadTop + 8, 360, roadBot - roadTop - 8);
       ctx.globalAlpha = 1;
     }
 
@@ -759,65 +794,97 @@
   }
 
   /* ============================================================
-     COPY CHOREOGRAPHY + RAIL + HUD
+     COPY CHOREOGRAPHY + TRACKLIST + READ-OUT
      ============================================================ */
   var railLinks = $$('.rail a');
-  var hudTrk = $('#hudTrk'), hudCounter = $('#hudCounter'), hudTime = $('#hudTime');
-  var routeStatus = $('#routeStatus'), routeFill = $('#routeFill');
+  var hudTrk = $('#hudTrk');
   var dashMph = document.querySelector('#dashSpeed b');
   var sceneOps = scenes.map(function () { return -1; });
-  var activeIx = -1, lastCounter = '', lastProgress = -1, atEnd = false;
-  var STORY_TIMES = ['21:47', '22:13', '00:08', '02:26', '04:51', '05:58'];
-  var STORY_STATUS = ['WESTBOUND / THE CALL', 'CITY LIMITS / NO RSVP', 'PACIFIC / THE DEADLINE', 'COAST HWY / SIGNAL ACQUIRED', 'OFF-MAP / KEEP GOING', 'FIRST LIGHT / LINE OPEN'];
+  var railP = railLinks.map(function () { return -1; });
+  var activeIx = -1, atEnd = false, endIn = false, footOp = -1;
 
-  /* [first ink, fully in, starts to go, gone]. Neighbours share a sliver of
-     time while both are under a tenth, so the page never sits empty and two
-     blocks are never legible at once (on a phone they share one spot). */
-  var SHOW = [[-2, -1, 0.34, 0.68], [0.95, 1.30, 1.72, 2.04], [1.96, 2.30, 2.70, 3.03], [2.97, 3.30, 3.72, 4.04], [3.96, 4.30, 4.70, 5.03], [4.96, 5.26, 5.54, 5.80]];
-  /* which way the background slides past the lens as each one comes and
-     goes: the type is carried by the same pan as the street behind it.
-     The last one has no pan. It rises, like the thing behind it. */
-  var FROM = [0, -1, -1, 1, 1, 0], AWAY = [1, 1, -1, -1, 1, 0];
+  /* READ, THEN WATCH. [first ink, fully in, starts to go, gone] in journey
+     time. A card holds the first half of its track (about n+.06 to n+.56
+     once the tails of the fade are cut) and then the frame is the film's
+     alone: the set pieces climax between n+.58 and n+.94, so nobody is still
+     reading through the one thing the track was built around. The title is
+     up from the start; the finale's lettering goes before the whiteout. */
+  var SHOW = [[-2, -1, 0.38, 0.58], [1.03, 1.15, 1.46, 1.59], [2.03, 2.15, 2.46, 2.59], [3.03, 3.15, 3.46, 3.59], [4.03, 4.15, 4.46, 4.59], [5.03, 5.16, 5.55, 5.67]];
+  /* Postcards have no set piece to clear the frame for: one picture and its
+     caption for the whole track. The last still goes before the end card
+     scrolls up over it. */
+  var SHOW_RM = SHOW.map(function (s, i) { return i === N - 1 ? [4.99, 5.03, 5.58, 5.72] : [i ? i - 0.01 : -2, i ? i + 0.03 : -1, i + 0.95, i + 0.99]; });
+  /* The flat world has no set piece either, only the skyline rolling by, so
+     there the words keep the frame for most of the track. Track 5 still
+     leaves early: the static that crosses into the finale is its last third. */
+  var SHOW_FLAT = SHOW.map(function (s, i) { return i === N - 1 ? s : i === N - 2 ? [s[0], s[1], 4.50, 4.62] : [s[0], s[1], i + (i ? 0.80 : 0.62), i + (i ? 0.93 : 0.78)]; });
+  /* the finale's last line stands on the road band: it comes in once the car
+     has pulled out of that band toward the sun */
+  var FOOT = [5.27, 5.38];
   function choreo(T) {
     for (var i = 0; i < N; i++) {
-      var sh = SHOW[i], kin = smooth((T - sh[0]) / (sh[1] - sh[0])), kout = smooth((T - sh[2]) / (sh[3] - sh[2]));
+      var sh = (RM ? SHOW_RM : use3d ? SHOW : SHOW_FLAT)[i], kin = smooth((T - sh[0]) / (sh[1] - sh[0])), kout = smooth((T - sh[2]) / (sh[3] - sh[2]));
       var op = kin * (1 - kout);
       /* postcards want the card there, not halfway there. Moving, the last tenth
          goes: a drive parked on a border showed two cards as grey smudges */
       op = RM ? smooth(op * 2.2) : smooth((op - 0.12) / 0.88);
       var el = scenes[i];
       if (Math.abs(op - sceneOps[i]) > 0.002 || (op !== sceneOps[i] && (op === 0 || op === 1))) {
+        var was = sceneOps[i];
         sceneOps[i] = op;
+        /* opacity alone: a hidden card must stay in the accessibility tree, or
+           a screen reader goes from the title straight to the end card */
         el.style.opacity = op.toFixed(3);
-        el.style.visibility = op < 0.004 ? 'hidden' : 'visible';
-        el.classList.toggle('on', op > 0.5);
+        var on = op > 0.5;
+        if (on !== el.classList.contains('on')) {
+          el.classList.toggle('on', on);
+          /* ...so the one control inside a card leaves the tab order with it */
+          if (!i && playCue) playCue.tabIndex = on ? 0 : -1;
+        }
+        /* the Play key is the title card's: on offer while the card is up, at rest once it is dark */
+        if (!i && ((op > 0.5) !== (was > 0.5) || !op !== !was)) keyState();
       }
       if (op > 0 && !RM) {
-        var amt = W < 700 ? 14 : 34, dx = (FROM[i] * (1 - kin) + AWAY[i] * kout) * amt, dy = i === N - 1 ? (1 - kin) * 26 - kout * 30 : 0;
-        el.style.setProperty('--dx', dx.toFixed(1) + 'px'); el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+        /* a card comes up off the dash and lifts away; the last one only
+           rises, like the thing behind it */
+        var dy = i === N - 1 ? (1 - kin) * 26 - kout * 30 : (1 - kin) * 18 - kout * 12;
+        el.style.setProperty('--dy', dy.toFixed(1) + 'px');
       }
     }
-    var ix = clamp(Math.floor(T + 0.0001), 0, N - 1);
-    var progress = Math.round(clamp(T / N, 0, 1) * 200) / 200;
-    if (progress !== lastProgress && routeFill) {
-      lastProgress = progress;
-      routeFill.style.transform = 'scaleX(' + progress.toFixed(3) + ')';
+    var fo = RM ? 1 : smooth((T - FOOT[0]) / (FOOT[1] - FOOT[0]));
+    if (Math.abs(fo - footOp) > 0.004 || (fo !== footOp && (fo === 0 || fo === 1))) {
+      footOp = fo;
+      scenes[N - 1].style.setProperty('--foot', fo.toFixed(3));
     }
-    var endNow = T > 5.7; /* the light takes the instruments first: amber on white reads as dirt */
+    /* the tracklist is the progress bar: each segment fills with its own track */
+    for (var k = 0; k < railLinks.length; k++) {
+      var p = Math.round(clamp(T - k, 0, 1) * 250) / 250;
+      if (p !== railP[k]) { railP[k] = p; railLinks[k].style.setProperty('--p', p); }
+    }
+    var endNow = T > 5.7; /* the light takes the instruments first: read-outs on white read as dirt */
     if (endNow !== atEnd) {
       atEnd = endNow;
-      document.documentElement.classList.toggle('at-end', atEnd);
+      root.classList.toggle('at-end', atEnd);
+      if (atEnd) relaid();
     }
+    /* ...and the dash comes back when the page has run out: the end card
+       keeps room for it under its last line. Any sooner and it is a dark bar
+       across a white frame, or across the card's own keys where the card is
+       taller than the window (a phone on its side). */
+    var inNow = atEnd && vtForce < 0 && scrollY > tapeEnd - 16;
+    if (inNow !== endIn) {
+      endIn = inNow;
+      root.classList.toggle('end-in', endIn);
+    }
+    var ix = clamp(Math.floor(T + 0.0001), 0, N - 1);
     if (ix !== activeIx) {
       activeIx = ix;
-      railLinks.forEach(function (l, k) {
-        l.classList.toggle('active', k === ix);
-        if (k === ix) l.setAttribute('aria-current', 'true');
+      railLinks.forEach(function (l, k2) {
+        l.classList.toggle('active', k2 === ix);
+        if (k2 === ix) l.setAttribute('aria-current', 'true');
         else l.removeAttribute('aria-current');
       });
-      if (hudTrk) hudTrk.textContent = 'TRK 0' + (ix + 1);
-      if (hudTime) hudTime.textContent = STORY_TIMES[ix];
-      if (routeStatus) routeStatus.textContent = STORY_STATUS[ix];
+      if (hudTrk) hudTrk.textContent = scenes[ix].dataset.trk + ' \u00b7 ' + scenes[ix].dataset.name;
       if (AE.blip) AE.blip();
     }
   }
@@ -838,6 +905,13 @@
   });
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  /* causeway, downtown, expressway against the clock, coast road, open
+     desert, and easing off into first light: held mid-track, eased between */
+  var MPH = [34, 52, 104, 76, 128, 88];
+  function placeMph(T) {
+    var x = clamp(T - 0.5, 0, N - 1), i = Math.min(N - 2, Math.floor(x));
+    return MPH[i] + (MPH[i + 1] - MPH[i]) * smooth(x - i);
+  }
 
   /* ============================================================
      THE CAR — wheels follow the world, rear view owns the finale
@@ -857,7 +931,7 @@
     if (op > 0.01 && !RM) {
       var bob = Math.sin(time * 18) * 1.6;
       var lean = clamp(velPxs / 900, 0, 1) * 8;
-      car.style.transform = 'translateX(calc(-58% + ' + lean.toFixed(1) + 'px)) translateY(' + bob.toFixed(1) + 'px)';
+      car.style.transform = 'translateX(calc(-50% + ' + lean.toFixed(1) + 'px)) translateY(' + bob.toFixed(1) + 'px)';
       var d = worldX - lastWorldX;
       rot = (rot + d * 1.5) % 360;
       var rs = 'rotate(' + rot.toFixed(0) + ')';
@@ -876,8 +950,8 @@
       if (rop > 0.01) {
         var z = T <= 5.05 ? 1 : 1 + Math.pow((T - 5.05) / 0.8, 2.2) * 15;
         var s = 1 / z;
-        var hor = H * (0.70 - 0.08 * smooth((T - 4.4) / 0.7));
-        var bottomY = hor + (H - hor) * (0.05 + 0.84 / z);
+        var hor = H * stageBase(T) * (0.70 - 0.08 * smooth((T - 4.4) / 0.7));
+        var bottomY = hor + (H * stageBase(T) - hor) * (0.05 + 0.84 / z);
         var h0 = rearH || carRear.offsetHeight || 1;
         var sway = RM ? 0 : Math.sin(T * 6.3) * 22 * s;
         carRear.style.transform = 'translate(calc(-50% + ' + sway.toFixed(1) + 'px),' + (bottomY - h0).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
@@ -910,8 +984,26 @@
   var turboLeft = 0, idleSpeed = 85;
   var lastStaticIx = -1, skip3 = 0, lastPos = null, bornAt = performance.now();
 
+  /* With effects off this page is six postcards, and a postcard has no use
+     for sixty frames a second on a phone that asked for calm. The loop parks
+     once nothing has moved for half a second and is woken by anything that
+     can change the picture (wake(): scroll, resize, a key, a tap, the FX
+     switch, the 3D set arriving). A pulse once a second keeps anything slow
+     that reads the clock honest. */
+  var parked = false, linger = 30, pulseT = 0;
+  function wake() { linger = 30; unpark(); }
+  function unpark() {
+    if (!parked) return;
+    parked = false; clearTimeout(pulseT);
+    lastNow = performance.now(); requestAnimationFrame(frame);
+  }
+  ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'focusin'].forEach(function (k) { addEventListener(k, wake, { passive: true, capture: true }); });
+  addEventListener('pageshow', wake);
+  document.addEventListener('visibilitychange', wake);
+
   function frame(now) {
-    requestAnimationFrame(frame);
+    if (RM && use3d !== 1 && linger-- <= 0) { parked = true; linger = 0; pulseT = setTimeout(unpark, 1000); } /* this frame is the last until something stirs */
+    else requestAnimationFrame(frame);
     var rawDt = now - lastNow;
     var dt = clamp(rawDt / 1000, 0, 0.05);
     lastNow = now;
@@ -940,7 +1032,10 @@
     var v = dt > 0 ? Math.abs(y - lastY) / dt : 0;
     lastY = y;
     velSm += (v - velSm) * Math.min(1, dt * 7);
-    var mph = RM ? '--' : (turboLeft > 0 ? '88' : pad2(Math.min(88, Math.round(30 * (1 - smooth((curT - 5.7) / 0.25)) + velSm * 0.04))));
+    /* the speedo tells the story (a brief that gets shorter at speed cannot
+       read 30): a cruising speed for each place, plus whatever the scroll
+       adds, rolling off to rest as the light takes the frame */
+    var mph = RM ? '--' : (turboLeft > 0 ? '188' : pad2(Math.min(188, Math.round(placeMph(curT) * (1 - smooth((curT - 5.7) / 0.25)) + velSm * 0.04))));
     if (mph !== mphShown && dashMph) {
       mphShown = mph;
       dashMph.textContent = mph;
@@ -964,11 +1059,6 @@
     }
     foley(use3d === 2 && !RM ? B3D.cue : null);
 
-    /* tape counter follows the scroll */
-    var secs = Math.round(227 * clamp(curT / N, 0, 1));
-    var cnt = '0:' + pad2(Math.floor(secs / 60)) + ':' + pad2(secs % 60);
-    if (cnt !== lastCounter && hudCounter) { lastCounter = cnt; hudCounter.textContent = cnt; }
-
     if (RM) {
       /* static postcards: one painted frame per track. lastDrawnT === -9
          means the canvas was cleared (resize/rotate) and must repaint even
@@ -986,7 +1076,10 @@
         /* parked behind the end card nothing much moves: draw it, but lazily */
         if (curT < 5.995 || velX !== 0 || (skip3 = (skip3 + 1) % 4) === 0) draw3d(curT, time, false);
         B3D.tick(rawDt);
-        if (B3D.beaten()) { B3D.quit(); flat(); } /* smallest picture and still a slideshow */
+        if (B3D.beaten()) { /* smallest picture and still a slideshow */
+          note('retired', 'beaten'); ACI.GL.strike('b3d'); /* remembered, so Side A does not find this out again */
+          B3D.quit(); flat();
+        }
       } else if (!use3d) render(curT, time);
       if (!use3d) paintDrift(driftTent(curT));
     }
@@ -998,19 +1091,23 @@
   }
 
   /* ============================================================
-     NIGHT DRIVE FM — the Side A engine, taught to read the road.
-     One record; the arrangement follows the journey: each track of
-     the tape adds a layer, the finale lifts two semitones, and at
-     the end the tape runs out into the ocean.
+     NIGHT DRIVE FM: one record, and a band that watches the road.
+     The sound itself (master chain, drum kit, synths, reverbs, UI kit) is
+     the shared desk, src/shared/desk.js. This is the score for the film
+     and the car's own noise.
+     Six tracks of tape are six sections of one song at 146, felt at 73
+     wherever the drums play half time, so one place is eight bars at the
+     deck's own pace. The band changes section on a bar line, plays a fill
+     into it when it can see the border coming, and while the deck drives
+     it leans on the tempo by a few percent so that border and bar line
+     arrive together. Sound is opt-in.
+     Contract and measurements: docs/sound.md, "Side B".
      ============================================================ */
   var audioBtn = $('#audioBtn');
   var npTicker = $('#npTicker'), npText = $('#npText');
-  var audioCtx = null, masterGain = null, comp = null, musicBus = null, sfxBus = null, pumpBus = null;
-  var delaySend = null, delayNode = null, noiseBuf = null, hissGain = null;
-  var gateConv = null, gateG = null, wobbleG = null;
-  var wavesGain = null, wavesBuilt = false, roomLp = null;
-  var driftGain = null, lastDriftA = 0;
-  var radioTimer = null, radioStep = 0, radioNextT = 0;
+  var DESK = window.ACI && ACI.desk;
+  var desk = null, audioCtx = null, strip = null, sfxBus = null, noiseBuf = null;
+  var radioTimer = null, radioPaused = false, radioAuto = false, radioNextT = 0, steps = 0;
   var autoOnAt = -1;
   var tap = null, tapBins = null, bassAvg = 0;
   /* 0..1 low end, eased by the caller. With the radio off the set still
@@ -1025,726 +1122,894 @@
     return clamp(0.32 + (x - bassAvg) * 4, 0, 1);
   }
 
-  /* how many beats into the record we are, as heard: the tunnel lights and
-     the nitro run on it. Undefined with the radio off (the set keeps time). */
+  /* How many beats into the record we are, as heard: the tunnel lights and
+     the nitro run on it. Counted at 73, the pulse the drums spell out.
+     Undefined with the radio off (the set keeps its own time). */
   function beatsNow() {
     if (!AE.on || !radioTimer || !audioCtx || audioCtx.state !== 'running') return undefined;
-    var s16 = 15 / DRIVE.bpm;
-    return (radioStep - (radioNextT - audioCtx.currentTime) / s16) / 4;
+    return (steps - (radioNextT - audioCtx.currentTime) / spb) / 8;
   }
 
-  var sceneIx = 0, lift = false, liftPending = false, runout = false, runoutPending = false, lastTapeOut = -9;
-  var lastSea = -1, lastRoom = -1;
+  var sceneIx = 0, lift = false, runout = false;
+  var lastSea = -1, lastRoom = -1, lastDriftA = 0;
+  var freq = DESK ? DESK.freq : function () { return 440; };
+  function also(base, more) { var o = {}, k; for (k in base) o[k] = base[k]; for (k in more) o[k] = more[k]; return o; }
 
-  var NOTE_IDX = { 'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11 };
-  function freq(n) {
-    var m = /^([A-G]#?)(\d)$/.exec(n);
-    return 440 * Math.pow(2, ((NOTE_IDX[m[1]] + (parseInt(m[2], 10) + 1) * 12) - 69) / 12);
-  }
-  var LIFT = Math.pow(2, 2 / 12);
-  function fq(n) { return freq(n) * (lift ? LIFT : 1); }
-
-  /* The record. Same harmonic family as "Chrome Horizon" — this is the
-     station's flagship pressing — but every figure here is its own. */
-  var BASS = [0, 2, 4, 6, 8, 10, 12, 14];
+  /* ---------- the record ----------
+     Same alphabet as Side A's records (docs/sound.md, "A record"): sixteen
+     characters to a bar, or a list of bars taken in turn.
+       kick  x hit, o soft            snare x hit, g ghost
+       hat   x closed, c soft, o open  bass  r root, R octave, f fifth, s seventh, _ hold
+     A section is eight bars, a chord a bar. The tune it is all heading for
+     is the cold open's (E A C, then D falling through B home to A): two
+     notes of it ring over the title, The Signal whistles three, and First
+     Light, a whole tone up, plays it through and lets it land on a major
+     chord as the light takes the frame. */
+  var BPM = 146, SPB = 60 / BPM / 4, RUNOUT = 5.82;
   var DRIVE = {
-    title: '"NIGHT DRIVE" · A. Caleb & The Skywave Orchestra',
-    bpm: 104,
-    prog: ['Am7', 'Am7', 'Fmaj7', 'Fmaj7', 'Cmaj7', 'Cmaj7', 'Gadd9', 'Gadd9'],
+    title: '"NIGHT DRIVE" \u00b7 A. Caleb & The Skywave Orchestra',
+    bpm: BPM,
     chords: {
-      'Am7': { pad: ['A2', 'G3', 'C4', 'E4'], root: 'A1' },
-      'Fmaj7': { pad: ['F2', 'A3', 'C4', 'E4'], root: 'F1' },
-      'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2' },
-      'Gadd9': { pad: ['G2', 'B3', 'D4', 'A4'], root: 'G1' }
+      'Am9': { pad: ['A2', 'G3', 'B3', 'C4', 'E4'], root: 'A1', arp: ['A4', 'C5', 'E5', 'G5', 'B5', 'G5', 'E5', 'C5'] },
+      'Fmaj7': { pad: ['F2', 'A3', 'C4', 'E4'], root: 'F1', sev: 11, arp: ['F4', 'A4', 'C5', 'E5', 'A5', 'E5', 'C5', 'A4'] },
+      'Dm9': { pad: ['D3', 'A3', 'C4', 'E4', 'F4'], root: 'D2', arp: ['D4', 'F4', 'A4', 'C5', 'E5', 'C5', 'A4', 'F4'] },
+      'E7s': { pad: ['E2', 'A3', 'B3', 'D4', 'E4'], root: 'E2', arp: ['E4', 'A4', 'B4', 'D5', 'E5', 'D5', 'B4', 'A4'] },
+      'E7': { pad: ['E2', 'G#3', 'B3', 'D4', 'E4'], root: 'E2', arp: ['E4', 'G#4', 'B4', 'D5', 'E5', 'D5', 'B4', 'G#4'] },
+      'G': { pad: ['G2', 'B3', 'D4', 'A4'], root: 'G1', arp: ['G4', 'A4', 'B4', 'D5', 'G5', 'D5', 'B4', 'A4'] },
+      'C': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2', sev: 11, arp: ['C4', 'E4', 'G4', 'B4', 'C5', 'B4', 'G4', 'E4'] },
+      'F#7s': { pad: ['F#2', 'E3', 'B3', 'C#4'], root: 'F#1', arp: ['F#4', 'B4', 'C#5', 'E5', 'F#5', 'E5', 'C#5', 'B4'] },
+      'F#7': { pad: ['F#2', 'E3', 'A#3', 'C#4'], root: 'F#1', arp: ['F#4', 'A#4', 'C#5', 'E5', 'F#5', 'E5', 'C#5', 'A#4'] },
+      'Bm7': { pad: ['B2', 'A3', 'D4', 'F#4'], root: 'B1', arp: ['B4', 'D5', 'F#5', 'A5', 'B5', 'A5', 'F#5', 'D5'] },
+      'Gmaj7': { pad: ['G2', 'B3', 'D4', 'F#4'], root: 'G1', sev: 11, arp: ['G4', 'B4', 'D5', 'F#5', 'G5', 'F#5', 'D5', 'B4'] },
+      'D': { pad: ['D3', 'A3', 'C#4', 'F#4'], root: 'D2', sev: 11, arp: ['D4', 'F#4', 'A4', 'C#5', 'D5', 'C#5', 'A4', 'F#4'] },
+      'A': { pad: ['A2', 'C#4', 'E4', 'B4'], root: 'A1', arp: ['A4', 'B4', 'C#5', 'E5', 'A5', 'E5', 'C#5', 'B4'] },
+      'B': { pad: ['B2', 'F#3', 'D#4', 'F#4', 'B4'], root: 'B1' }
     },
-    arps: {
-      'Am7': ['E4', 'A4', 'C5', 'E5', 'G5', 'E5', 'C5', 'A4'],
-      'Fmaj7': ['C4', 'F4', 'A4', 'C5', 'E5', 'C5', 'A4', 'F4'],
-      'Cmaj7': ['G4', 'B4', 'C5', 'E5', 'G5', 'E5', 'C5', 'B4'],
-      'Gadd9': ['D4', 'G4', 'A4', 'B4', 'D5', 'B4', 'A4', 'G4']
-    },
-    kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
-    snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-    hat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0],
-    hatBusy: [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 2, 0],
-    melody: [
-      { bar: 4, step: 0, note: 'E5', len: 3 }, { bar: 4, step: 4, note: 'D5', len: 2 },
-      { bar: 4, step: 8, note: 'C5', len: 3 }, { bar: 4, step: 12, note: 'D5', len: 2 }, { bar: 4, step: 14, note: 'E5', len: 2 },
-      { bar: 5, step: 0, note: 'G5', len: 4 }, { bar: 5, step: 8, note: 'E5', len: 3 }, { bar: 5, step: 12, note: 'C5', len: 3 },
-      { bar: 6, step: 0, note: 'A5', len: 4 }, { bar: 6, step: 6, note: 'G5', len: 2 }, { bar: 6, step: 8, note: 'E5', len: 2 },
-      { bar: 6, step: 10, note: 'D5', len: 2 }, { bar: 6, step: 12, note: 'C5', len: 2 }, { bar: 6, step: 14, note: 'D5', len: 2 },
-      { bar: 7, step: 0, note: 'D5', len: 3 }, { bar: 7, step: 4, note: 'B4', len: 2 },
-      { bar: 7, step: 8, note: 'A4', len: 3 }, { bar: 7, step: 12, note: 'G4', len: 4 }
-    ]
-  };
-  var PADCUT = [650, 850, 1000, 1200, 1450, 1900];
-  var SPB = 60 / DRIVE.bpm / 4;
-
-  function buildAudio() {
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    audioCtx = new AC();
-    masterGain = audioCtx.createGain(); masterGain.gain.value = 0.12;
-    masterGain.connect(audioCtx.destination);
-    /* External interruptions (iOS call banner, Siri, route theft) suspend the
-       context without a visibilitychange. One polite resume attempt, then the
-       UI stops claiming On Air. UI-only demotion — aci_audio is untouched, so
-       the listener's tune-in intent survives the interruption. */
-    audioCtx.onstatechange = function () {
-      if (!AE.on || audioCtx.state === 'running' || document.hidden) return;
-      var demote = function () {
-        if (AE.on && audioCtx.state !== 'running' && !document.hidden) {
-          radioOff();
-          applyAudioUI(false);
-        }
-      };
-      var p = audioCtx.resume();
-      if (p && p.then) p.then(demote, demote); else demote();
-    };
-    comp = audioCtx.createDynamicsCompressor();
-    comp.threshold.value = -20; comp.knee.value = 15; comp.ratio.value = 4;
-    comp.attack.value = 0.004; comp.release.value = 0.25;
-    comp.connect(masterGain);
-    /* a listening tap for the 3D set: reads the record, colours nothing */
-    tap = audioCtx.createAnalyser(); tap.fftSize = 512; tap.smoothingTimeConstant = 0.6;
-    tap.minDecibels = -64; tap.maxDecibels = -6;
-    tapBins = new Uint8Array(tap.frequencyBinCount); comp.connect(tap);
-    musicBus = audioCtx.createGain(); musicBus.gain.value = 0.0001;
-    /* the whole record goes through one lowpass, wide open except in the tunnel */
-    roomLp = audioCtx.createBiquadFilter(); roomLp.type = 'lowpass'; roomLp.frequency.value = 18000; roomLp.Q.value = 0.4;
-    musicBus.connect(roomLp); roomLp.connect(comp);
-    sfxBus = audioCtx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(comp);
-    /* tonal voices ride the pump bus so the kick can duck them (the
-       sidechain feel, scheduled — WebAudio has no real sidechain input) */
-    pumpBus = audioCtx.createGain(); pumpBus.gain.value = 1; pumpBus.connect(musicBus);
-
-    delaySend = audioCtx.createGain(); delaySend.gain.value = 1;
-    delayNode = audioCtx.createDelay(1); delayNode.delayTime.value = SPB * 3;
-    var fbHp = audioCtx.createBiquadFilter(); fbHp.type = 'highpass'; fbHp.frequency.value = 500;
-    var fb = audioCtx.createGain(); fb.gain.value = 0.35;
-    delaySend.connect(delayNode); delayNode.connect(fbHp); fbHp.connect(fb); fb.connect(delayNode);
-    var wet = audioCtx.createGain(); wet.gain.value = 0.3;
-    delayNode.connect(wet); wet.connect(pumpBus);
-
-    var nlen = audioCtx.sampleRate;
-    noiseBuf = audioCtx.createBuffer(1, nlen, audioCtx.sampleRate);
-    var nch = noiseBuf.getChannelData(0);
-    for (var i = 0; i < nlen; i++) nch[i] = Math.random() * 2 - 1;
-
-    /* gated-reverb snare: one shared convolver (generated IR: exponentially
-       decaying noise), gated hard 130ms after each hit — the 80s in a node */
-    gateConv = audioCtx.createConvolver();
-    var irLen = Math.floor(1.7 * audioCtx.sampleRate);
-    var ir = audioCtx.createBuffer(2, irLen, audioCtx.sampleRate);
-    for (var ch = 0; ch < 2; ch++) {
-      var ich = ir.getChannelData(ch);
-      for (var j = 0; j < irLen; j++) ich[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / irLen, 2.8);
+    tunes: { /* [bar, sixteenth, note, length in sixteenths, velocity?] */
+      call: [[1, 8, 'E5', 6], [3, 8, 'A5', 6], [5, 8, 'E5', 4], [5, 14, 'A5', 6], [7, 8, 'C6', 8]],
+      city: [[2, 8, 'C5', 4], [2, 12, 'E5', 4], [3, 0, 'A5', 10], [6, 0, 'E5', 6], [6, 6, 'D5', 2], [6, 8, 'B4', 8], [7, 0, 'A4', 4], [7, 4, 'B4', 4], [7, 8, 'D5', 8]],
+      chase: [
+        [4, 0, 'C6', 3], [4, 3, 'A5', 3], [4, 6, 'F5', 2], [4, 8, 'C6', 3], [4, 11, 'A5', 3], [4, 14, 'F5', 2], [5, 0, 'D6', 3], [5, 3, 'A5', 3], [5, 6, 'F5', 2], [5, 8, 'E6', 8],
+        [6, 0, 'B5', 3], [6, 3, 'A5', 3], [6, 6, 'E5', 2], [6, 8, 'B5', 3], [6, 11, 'A5', 3], [6, 14, 'E5', 2], [7, 0, 'D6', 3], [7, 3, 'B5', 3], [7, 6, 'G#5', 2], [7, 8, 'E6', 8]
+      ],
+      signal: [
+        [0, 0, 'E5', 8], [0, 8, 'A5', 8], [1, 0, 'C6', 14], [2, 0, 'B5', 8], [2, 8, 'G5', 8], [3, 0, 'E5', 14],
+        [4, 0, 'D5', 8], [4, 8, 'G5', 8], [5, 0, 'B5', 12], [5, 12, 'A5', 4], [6, 0, 'G5', 8], [6, 8, 'E5', 8], [7, 0, 'A5', 14]
+      ],
+      drift: [[1, 0, 'E6', 14], [3, 0, 'C6', 14], [5, 0, 'D6', 12], [6, 8, 'B5', 8], [7, 0, 'C#6', 16]],
+      hook: [
+        [0, 0, 'F#5', 6], [0, 6, 'B5', 6], [0, 12, 'D6', 4], [1, 0, 'E6', 6], [1, 6, 'C#6', 4], [1, 10, 'B5', 6],
+        [2, 0, 'F#5', 6], [2, 6, 'B5', 6], [2, 12, 'D6', 4], [3, 0, 'F#6', 6], [3, 6, 'E6', 4], [3, 10, 'D6', 6],
+        [4, 0, 'A5', 6], [4, 6, 'D6', 6], [4, 12, 'F#6', 4], [5, 0, 'E6', 6], [5, 6, 'D6', 4], [5, 10, 'C#6', 6],
+        [6, 0, 'E6', 6], [6, 6, 'C#6', 6], [6, 12, 'A5', 4], [7, 0, 'B5', 4], [7, 4, 'C#6', 4], [7, 8, 'D6', 4], [7, 12, 'E6', 4]
+      ],
+      cadence: [[0, 0, 'E6', 8], [0, 8, 'C#6', 8]] /* D falling through B, a tone up, with one chord left to land on */
     }
-    gateConv.buffer = ir;
-    var gateLp = audioCtx.createBiquadFilter(); gateLp.type = 'lowpass'; gateLp.frequency.value = 5200;
-    gateG = audioCtx.createGain(); gateG.gain.value = 0.0001;
-    gateConv.connect(gateLp); gateLp.connect(gateG); gateG.connect(musicBus);
+  };
+  var FOUR = { kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.xxx.xxx.xxx.o.', bass: 'rrRrrrRrrrRrrrRr', bassKind: 'saw', arp: 1, arpKind: 'pluck', crash: 1 };
+  DRIVE.scenes = [
+    /* 01 The Call: night, a pad, bells a long way apart, and a pulse that
+       turns up halfway through like a decision being made */
+    { prog: ['Am9', 'Am9', 'Am9', 'Am9', 'Fmaj7', 'Fmaj7', 'Fmaj7', 'Fmaj7'], pad: [900, 1500], padLv: 1.05,
+      arp: 1.1, arpKind: 'bell', arpPat: ['0.......2.......', '4.......2...1...'],
+      kick: ['', '', '', '', 'o.......o.......', 'o.......o.......', 'o.......o.......', 'o.......o...o...'],
+      hat: ['', '', '', '', '', '', 'c...c...c...c...', 'c.c.c.c.c.c.c.c.'],
+      bass: ['', '', '', '', 'r_______________', 'r_______________', 'r_______________', 'r_______r_______'], bassKind: 'round', bassLv: 0.55,
+      lead: 'call', leadKind: 'pan', leadLv: 0.9, fill: '............a.cd' },
+    /* 02 The City: half time, a slapped bass and a palm on the strings */
+    { prog: ['Am9', 'Am9', 'Fmaj7', 'Fmaj7', 'Dm9', 'Dm9', 'E7s', 'E7s'], pad: 1800, padLv: 1.25,
+      kick: ['x.....x...x.....', 'x.....x..xx.....'], snare: ['........x.......', '........x......g'], hat: ['x.xcx.xcx.xcx.xc', 'x.xcx.xcx.xcx.o.'],
+      bass: ['r__r..R.r.r...Rf', 'r__r..R.r.s.r.R.'], bassKind: 'slap', arp: 0.75, arpKind: 'mute', open: 0.55,
+      lead: 'city', leadKind: 'reed', leadLv: 0.85, crash: 0.8, fill: '........s.s.ssss' },
+    /* 03 The Deadline: four on the floor, down the Andalusian steps, and a
+       tune that sounds like a clock. The tunnel takes the top off it. */
+    also(FOUR, { prog: ['Am9', 'Am9', 'G', 'G', 'Fmaj7', 'Fmaj7', 'E7s', 'E7'], pad: 2400, padLv: 1.25, open: [0.5, 1], lead: 'chase', leadKind: 'saw', fill: '..........aabbcd' }),
+    /* 04 The Signal: out of the tunnel into half time and moonlight; one
+       big snare a bar, and somebody whistling the first three notes */
+    { prog: ['Fmaj7', 'Fmaj7', 'C', 'C', 'G', 'G', 'Am9', 'Am9'], pad: 3000, padLv: 0.95,
+      kick: ['x.........x.....', 'x.......x.x.....'], snare: '........x.......', clap: 1, hat: ['x...x...x...x...', 'x...x...x...x.o.'],
+      bass: ['r_______..r_R___', 'r_______..r_f___'], bassKind: 'round', bassLv: 0.62, arp: 1.1, arpKind: 'bell', arpPat: '0.1.2.3.4.5.6.7.',
+      lead: 'signal', leadKind: 'whistle', leadLv: 0.72, crash: 1, fall: 1 },
+    /* 05 Off-Map: the drums let go of the road. Six bars of air, then the
+       pulse comes back and walks up the dominant of the new key. */
+    { prog: ['Dm9', 'Dm9', 'Am9', 'Am9', 'G', 'G', 'F#7s', 'F#7'], pad: [1300, 3000], padLv: 1.05,
+      arp: 1.1, arpKind: 'bell', arpPat: ['0...2...4...6...', '7...5...3...1...'], arpOct: 2,
+      kick: ['', '', '', '', '', '', 'o...o...o...o...', 'x...x...x...x...'],
+      hat: ['', '', '', '', 'c...c...c...c...', 'c...c...c...c...', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'],
+      bass: ['', '', '', '', 'r_______________', 'r_______________', 'r_______________', 'r_______r_r_r_r_'], bassKind: 'round', bassLv: 0.6,
+      lead: 'drift', leadKind: 'whistle', leadLv: 0.6, fill: 's.s.s.s.ssssssss' },
+    /* 06 First Light: a whole tone up, everybody in, the tune at last.
+       out: the bar before the tape runs out is the dominant, with the
+       tune's last two notes hanging over it. */
+    also(FOUR, { prog: ['Bm7', 'Bm7', 'Gmaj7', 'Gmaj7', 'D', 'D', 'A', 'A'], pad: 3400, padLv: 1.3, open: 1, lead: 'hook', leadKind: 'saw', leadLv: 1.1, shine: 0.5,
+      fill: 's...s...s.s.ssss', out: { chord: 'F#7', lead: 'cadence' } })
+  ];
+  /* Parked in a place, the second time round the band stretches out */
+  DRIVE.scenes[1].late = also(DRIVE.scenes[1], { arp: 0.9, open: 0.75, hat: ['x.xxx.xcx.xxx.xc', 'x.xxx.xcx.xxx.o.'] });
+  DRIVE.scenes[2].late = also(DRIVE.scenes[2], { shine: 0.35 });
+  var ACC = [1, 0.55, 0.8, 0.55], TOMS = [210, 210, 165, 165, 125, 98];
+  var LEVEL = 0.88, SFX = 2; /* the record and the car into the desk: set by measurement (docs/sound.md) */
 
-    /* one slow wobble LFO detunes the whole tape together */
-    var wob = audioCtx.createOscillator(); wob.frequency.value = 0.7;
-    wobbleG = audioCtx.createGain(); wobbleG.gain.value = 4.5;
-    wob.connect(wobbleG); wob.start();
+  function G(v) { var g = audioCtx.createGain(); g.gain.value = v; return g; }
+  function BQ(type, f, q) { var b = audioCtx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q === undefined ? 0.7 : q; return b; }
+  /* Safari before 14.1 has no StereoPanner: it all folds to the middle and still plays */
+  function PAN(p) { if (!audioCtx.createStereoPanner) return G(1); var s = audioCtx.createStereoPanner(); s.pan.value = p; return s; }
+  function chain() { for (var i = 0; i < arguments.length - 1; i++) arguments[i].connect(arguments[i + 1]); return arguments[arguments.length - 1]; }
+  function reel(at) { var s = audioCtx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, at || 0); return s; }
 
-    /* tape hiss floor */
-    var hlen = 2 * audioCtx.sampleRate;
-    var hbuf = audioCtx.createBuffer(1, hlen, audioCtx.sampleRate);
-    var hch = hbuf.getChannelData(0);
-    for (var j2 = 0; j2 < hlen; j2++) hch[j2] = Math.random() * 2 - 1;
-    var hiss = audioCtx.createBufferSource(); hiss.buffer = hbuf; hiss.loop = true;
-    var hf = audioCtx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 6000;
-    hissGain = audioCtx.createGain(); hissGain.gain.value = 0.01;
-    hiss.connect(hf); hf.connect(hissGain); hissGain.connect(comp);
-    hiss.start();
-
-    /* the camera-swap static, audible only while the picture drifts */
-    var dsrc = audioCtx.createBufferSource(); dsrc.buffer = noiseBuf; dsrc.loop = true;
-    var dbp = audioCtx.createBiquadFilter(); dbp.type = 'bandpass'; dbp.frequency.value = 1400; dbp.Q.value = 0.8;
-    driftGain = audioCtx.createGain(); driftGain.gain.value = 0.0001;
-    dsrc.connect(dbp); dbp.connect(driftGain); driftGain.connect(sfxBus);
-    dsrc.start();
+  /* Only ever reached from inside a press (or on arrival from a tape that
+     was already playing, where the browser may still say no). */
+  var tunIn = null, tunWet = null, tunSend = null, driftGain = null, tapeHiss = null;
+  function buildAudio() {
+    if (!DESK) return false;
+    desk = DESK.open({});
+    if (!desk) return false;
+    desk.expect = function () { return AE.on; };
+    /* A call, Siri or a pulled headphone took the sound and the phone would
+       not give it back: stop claiming On Air. The choice is left alone, so
+       the next press anywhere brings the record back. */
+    desk.lost = function () { radioOff(); applyAudioUI(false); ask(true); };
+    audioCtx = desk.ctx; noiseBuf = desk.noise;
+    /* The picture listens through its own meter, hung on the desk's: the
+       desk's is ranged for Side A's room and reads this record as full. */
+    tap = audioCtx.createAnalyser(); tap.fftSize = 512; tap.smoothingTimeConstant = 0.6;
+    tap.minDecibels = -58; tap.maxDecibels = -4;
+    tapBins = new Uint8Array(tap.frequencyBinCount);
+    if (desk.tap) desk.tap.connect(tap);
+    /* Everything that is not the record: engine, road, wind, sea, the cast.
+       Shut with the radio, so "off" is silence. */
+    sfxBus = G(0); sfxBus.connect(desk.sfx);
+    /* Under the hill sound comes back off tile: a slap at 90 ms that feeds
+       itself, for the car and whatever passes it. The record gets the
+       desk's room filter and a long plate instead (radioOn). */
+    tunIn = G(1); tunWet = G(0);
+    var slap = audioCtx.createDelay(0.5), fb = G(0.5); slap.delayTime.value = 0.09;
+    chain(tunIn, slap, BQ('lowpass', 2600), tunWet, sfxBus); chain(slap, fb, slap);
+    tunSend = G(0); tunSend.connect(desk.plate);
+    buildCar();
+    /* the camera-swap static of the flat drive, audible only while the picture drifts */
+    driftGain = G(0); chain(reel(1.3), BQ('bandpass', 1400, 0.8), driftGain, sfxBus);
+    /* the hiss that comes up as the tape runs out */
+    tapeHiss = G(0); chain(reel(0.2), BQ('lowpass', 6000), tapeHiss, sfxBus);
     return true;
   }
 
-  function noiseVoice(t, dur, filterType, cutoff, q, peak, dest) {
-    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
-    var f = audioCtx.createBiquadFilter(); f.type = filterType; f.frequency.value = cutoff; f.Q.value = q || 0.7;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(peak, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(dest || musicBus);
-    src.start(t); src.stop(t + dur + 0.02);
-  }
-  function vKick(t, k) {
-    var o = audioCtx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.85 * k, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    o.connect(g); g.connect(musicBus);
-    o.start(t); o.stop(t + 0.22);
-    /* the pump: duck the tonal bus, breathe back before the next 8th */
-    pumpBus.gain.cancelScheduledValues(t);
-    pumpBus.gain.setValueAtTime(1, t);
-    pumpBus.gain.linearRampToValueAtTime(1 - 0.38 * k, t + 0.02);
-    pumpBus.gain.linearRampToValueAtTime(1, t + 0.28);
-  }
-  function vSnare(t, k) {
-    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
-    var f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.5 * k, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.12);
-    src.connect(f); f.connect(g); g.connect(musicBus);
-    /* wet send into the gated plate */
-    var send = audioCtx.createGain(); send.gain.value = 0.55 * k;
-    f.connect(send); send.connect(gateConv);
-    gateG.gain.cancelScheduledValues(t);
-    gateG.gain.setValueAtTime(0.5, t);
-    gateG.gain.setValueAtTime(0.5, t + 0.13);
-    gateG.gain.linearRampToValueAtTime(0.0001, t + 0.165);
-    src.start(t); src.stop(t + 0.16);
-    var o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = 190;
-    var g2 = audioCtx.createGain();
-    g2.gain.setValueAtTime(0.3 * k, t);
-    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    o.connect(g2); g2.connect(musicBus);
-    o.start(t); o.stop(t + 0.1);
-  }
-  function vHat(t, open, k) {
-    noiseVoice(t, open ? 0.25 : 0.035, 'highpass', 7000, 0.7, (open ? 0.22 : 0.18) * k, musicBus);
-  }
-  function vBass(t, f, len, k) {
-    var pk = 0.45 * k;
-    var o1 = audioCtx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = f;
-    var o2 = audioCtx.createOscillator(); o2.type = 'square'; o2.frequency.value = f / 2;
-    var g2 = audioCtx.createGain(); g2.gain.value = 0.4;
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2;
-    lp.frequency.setValueAtTime(1150, t);
-    lp.frequency.exponentialRampToValueAtTime(650, t + 0.08);
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(pk, t + 0.004);
-    g.gain.linearRampToValueAtTime(pk * 0.55, t + 0.1);
-    g.gain.setValueAtTime(pk * 0.55, t + len);
-    g.gain.linearRampToValueAtTime(0.0001, t + len + 0.05);
-    o1.connect(lp); o2.connect(g2); g2.connect(lp);
-    lp.connect(g); g.connect(pumpBus);
-    o1.start(t); o2.start(t);
-    o1.stop(t + len + 0.1); o2.stop(t + len + 0.1);
-  }
-  function vPad(t, notes, len, cut) {
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.6;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.28, t + 0.8);
-    g.gain.linearRampToValueAtTime(0.28 * 0.8, t + 1.3);
-    g.gain.setValueAtTime(0.28 * 0.8, t + len - 0.2);
-    g.gain.linearRampToValueAtTime(0.0001, t + len + 1.5);
-    lp.connect(g); g.connect(pumpBus);
-    notes.forEach(function (n) {
-      var f = fq(n);
-      [['sawtooth', -7], ['sawtooth', 7], ['triangle', 0]].forEach(function (spec) {
-        var o = audioCtx.createOscillator();
-        o.type = spec[0]; o.frequency.value = f; o.detune.value = spec[1];
-        wobbleG.connect(o.detune);
-        var og = audioCtx.createGain(); og.gain.value = 1 / (notes.length * 2.4);
-        o.connect(og); og.connect(lp);
-        o.start(t); o.stop(t + len + 1.6);
-        /* release the immortal wobble edge or the dead voice is pinned forever */
-        o.onended = function () { try { wobbleG.disconnect(o.detune); } catch (e) {} o.onended = null; };
-      });
+  /* ---------- the car ----------
+     A film about a drive needs the drive in it. One engine, built once and
+     left running under the radio switch: two saws a hair apart, a saw and a
+     triangle an octave up and a little square an octave down, through a
+     valve that bends one way (the burble), a filter the throttle opens, and
+     a band of exhaust noise chopped by the firing itself. Most of it sits
+     above 200 Hz on purpose: a phone has nothing under that, and what is
+     down there only leans on the desk's compressors. It follows the speedo,
+     through a gearbox: revs climb with speed, fall at each change, and a
+     boot of throttle kicks down.
+     Road and wind are bands of the same noise reel, by speed. */
+  var eng = null, road = null, wind = null;
+  var GEARS = [48, 80, 120, 165, 215, 280]; /* mph each gear would be doing at the red line */
+  var ENG = 0.26, ROAD = 0.11, WIND = 0.08, SEA = 0.85; /* against the record: docs/sound.md */
+  function buildCar() {
+    var c = audioCtx, sh = c.createWaveShaper(), cv = new Float32Array(513), i, pre = G(0.5), thin = BQ('lowshelf', 150);
+    for (i = 0; i < 513; i++) cv[i] = Math.tanh(2.6 * (i / 256 - 1) + 0.3) - Math.tanh(0.3);
+    thin.gain.value = -8; /* the weight is for a speaker that can play it; the level is carried above it */
+    sh.curve = cv;
+    eng = { mph: 0, g: 0, load: 0.3, os: [], at: 0, dip: 0, next: 0, lp: BQ('lowpass', 300, 2.2), out: G(0), pan: PAN(0), rasp: BQ('bandpass', 700, 0.9), am: G(0), raspG: G(0.3) };
+    [['sawtooth', 1, 0.5], ['sawtooth', 1.007, 0.5], ['square', 0.5, 0.2], ['triangle', 2, 0.3], ['sawtooth', 2.01, 0.22]].forEach(function (d) {
+      var o = c.createOscillator(); o.type = d[0]; o.frequency.value = 62 * d[1]; chain(o, G(d[2]), pre); o.start(0); eng.os.push([o, d[1]]);
     });
+    chain(pre, sh, eng.lp, thin, eng.out, eng.pan, sfxBus); eng.pan.connect(tunIn);
+    chain(reel(0.3), eng.rasp, eng.am, eng.raspG, eng.out); eng.os[0][0].connect(eng.am.gain);
+    road = { lp: [], g: G(0), whine: BQ('bandpass', 700, 9), wg: G(0) };
+    [-0.6, 0.6].forEach(function (p, j) { var f = BQ('lowpass', 400, 0.5); chain(reel(0.9 + j * 0.53), f, PAN(p), road.g); road.lp.push(f); });
+    road.g.connect(sfxBus); road.g.connect(tunIn); chain(reel(0.2), road.whine, road.wg, sfxBus);
+    wind = { f: [], g: G(0) };
+    [-0.75, 0.75].forEach(function (p, j) { var f = BQ('bandpass', 600, 0.6); chain(reel(0.45 + j * 0.77), f, PAN(p), wind.g); wind.f.push(f); });
+    wind.g.connect(sfxBus);
   }
-  function vArp(t, f, amp) {
-    var o = audioCtx.createOscillator(); o.type = 'square'; o.frequency.value = f;
-    wobbleG.connect(o.detune);
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500; lp.Q.value = 1;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(amp || 0.16, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    o.connect(lp); lp.connect(g); g.connect(pumpBus);
-    var send = audioCtx.createGain(); send.gain.value = 0.3;
-    g.connect(send); send.connect(delaySend);
-    o.start(t); o.stop(t + 0.18);
-    o.onended = function () { try { wobbleG.disconnect(o.detune); } catch (e) {} o.onended = null; };
-  }
-  function vLead(t, f, len, big, k) {
-    var g = audioCtx.createGain();
-    var peak = (big ? 0.34 : 0.3) * k;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(peak, t + 0.01);
-    g.gain.linearRampToValueAtTime(peak * 0.6, t + 0.21);
-    g.gain.setValueAtTime(peak * 0.6, t + len);
-    g.gain.linearRampToValueAtTime(0.0001, t + len + 0.25);
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = big ? 4200 : 3200;
-    lp.connect(g); g.connect(pumpBus);
-    var send = audioCtx.createGain(); send.gain.value = 0.5;
-    g.connect(send); send.connect(delaySend);
-    var lfo = audioCtx.createOscillator(); lfo.frequency.value = 5.5;
-    var lfoG = audioCtx.createGain(); lfoG.gain.setValueAtTime(0, t);
-    lfoG.gain.setValueAtTime(0, t + 0.15);
-    lfoG.gain.linearRampToValueAtTime(6, t + 0.3);
-    lfo.connect(lfoG);
-    var specs = big ? [['sawtooth', 0], ['triangle', 4], ['sawtooth', 1204]] : [['sawtooth', 0], ['triangle', 4]];
-    specs.forEach(function (spec) {
-      var o = audioCtx.createOscillator();
-      o.type = spec[0]; o.frequency.value = f; o.detune.value = spec[1];
-      lfoG.connect(o.detune);
-      wobbleG.connect(o.detune);
-      o.connect(lp);
-      o.start(t); o.stop(t + len + 0.3);
-      o.onended = function () { try { wobbleG.disconnect(o.detune); } catch (e) {} o.onended = null; };
-    });
-    lfo.start(t); lfo.stop(t + len + 0.3);
+  function carSync(T, dt) {
+    var e = eng, t = audioCtx.currentTime;
+    /* the number on the dash, before it is rounded: one story for the eye and the ear */
+    var want = RM ? 0 : (turboLeft > 0 ? 188 : Math.min(188, placeMph(T) * (1 - smooth((T - 5.7) / 0.25)) + velSm * 0.04));
+    var was = e.mph; e.mph += (want - e.mph) * Math.min(1, dt * 2.4);
+    var acc = dt > 0 ? (e.mph - was) / dt : 0;
+    e.load += (clamp(0.34 + acc / 30, 0.08, 1) - e.load) * Math.min(1, dt * 6);
+    if (turboLeft > 0) e.load = 1;
+    var r = e.mph / GEARS[e.g];
+    if (t > e.next) {
+      /* change up early when it is only cruising, hold the gear under load, kick down for a boot of throttle */
+      if (r > 0.6 + 0.34 * e.load * e.load && e.g < 5) { e.g++; e.dip = t + 0.11; e.next = t + 0.4; }
+      else if (e.g && (r < 0.34 || (e.load > 0.8 && r < 0.48))) { e.g--; e.dip = t + 0.06; e.next = t + 0.4; }
+      r = e.mph / GEARS[e.g];
+    }
+    if (t - e.at < 0.04) return; /* 25 times a second is plenty for a throttle */
+    e.at = t;
+    r = clamp(r, 0.2, 1.05);
+    var k = e.mph / 188, f = 40 + 112 * r, air = env(T, 4.0, 4.25, 4.8, 5.0), gone = smooth((T - 5.05) / 0.7), room = Math.max(0, lastRoom);
+    var on = RM ? 0 : (1 - 0.55 * air) * (1 - 0.75 * gone); /* weightless off the map; up the light and away at the end */
+    e.os.forEach(function (o) { o[0].frequency.setTargetAtTime(f * o[1], t, 0.07); });
+    e.lp.frequency.setTargetAtTime(280 + 760 * r + 1700 * e.load * r + (turboLeft > 0 ? 1300 : 0), t, 0.1);
+    e.out.gain.setTargetAtTime(ENG * on * (0.55 + 0.45 * e.load) * (1 + 0.35 * room) * (t < e.dip ? 0.3 : 1), t, t < e.dip ? 0.015 : 0.06);
+    e.rasp.frequency.setTargetAtTime(400 + 1700 * r, t, 0.1); e.raspG.gain.setTargetAtTime(0.7 + 1.6 * e.load, t, 0.1);
+    if (e.pan.pan) e.pan.pan.setTargetAtTime(use3d === 2 && B3D.hit.s > 20 ? clamp((B3D.hit.x / Math.max(1, W) - 0.5) * 1.3, -0.6, 0.6) : 0, t, 0.2);
+    road.lp.forEach(function (f) { f.frequency.setTargetAtTime(260 + 900 * k, t, 0.2); });
+    road.g.gain.setTargetAtTime(ROAD * on * (1 - air) * (0.12 + 0.88 * k) * (1 + 0.4 * room), t, 0.2);
+    /* concrete sings: the expressway only */
+    road.whine.frequency.setTargetAtTime(420 + 700 * k, t, 0.2);
+    road.wg.gain.setTargetAtTime(ROAD * 0.5 * on * k * env(T, 1.9, 2.15, 2.6, 2.75), t, 0.3);
+    wind.f.forEach(function (w, j) { w.frequency.setTargetAtTime((450 + 1500 * k) * (j ? 1.12 : 0.9), t, 0.3); });
+    wind.g.gain.setTargetAtTime(WIND * (RM ? 0 : 1 - 0.6 * gone) * (0.06 + 1.5 * k * k) * (1 + 0.9 * air) * (1 - 0.7 * room), t, 0.3);
+    tunWet.gain.setTargetAtTime(0.7 * room, t, 0.12);
   }
 
-  /* ---------- the arrangement ----------
-     The road decides how much of each player we want; the bar line decides
-     when they hear about it. Every bar the mix takes a new target from the
-     journey and walks there over sixteen steps, so a layer is brought in by
-     its player, never switched on by a border. */
-  var MIX = ['drums', 'bass', 'snare', 'busy', 'lead', 'full', 'big'];
-  var mixA = {}, mixB = {}, mixV = {}, phrase = { lead: 0, big: 0 };
-  function mixAt(T, o) {
-    o.drums = smooth((T - 0.66) / 0.42); o.bass = smooth((T - 0.78) / 0.4);
-    o.snare = smooth((T - 1.78) / 0.42); o.busy = smooth((T - 2.74) / 0.42);
-    o.lead = smooth((T - 2.86) / 0.36); o.full = smooth((T - 3.8) / 0.36);
-    o.big = smooth((T - 4.76) / 0.42);
+  /* ---------- the band ----------
+     The road decides where the song is; the bar line decides when the band
+     hears about it. */
+  var scene = -1, sb = 0, pass = 0, sIB = 0, hand = false, spb = SPB, endAt = 0, padLeft = 0, padName = '', arpSide = 1;
+  var tDot = 0, lastSyncT = 0, lastSyncAt = 0, barT = 0;
+  function pat(p, bar, s) { return p ? (typeof p === 'string' ? p : p[bar % p.length]).charAt(s) || '.' : '.'; }
+  function border(i) { return i < 5 ? i + 1 : RUNOUT; }
+  /* Seconds until the tape reaches journey time B. While the deck drives it
+     is known exactly (the cruise is a constant scroll speed plus the lag of
+     its pull-away and of the car's spring); by hand, it is where the last
+     half second of scrolling points. */
+  function eta(B) {
+    if (cruising && rolling) {
+      var top = (trackH - vh) / CRUISE_SECS;
+      return Math.max(0, (yOf(B) - scrollY) / top) + Math.max(0, top - cruiseV) / top / 1.7 + 2 / STIFF;
+    }
+    return tDot > 0.004 ? Math.max(0, B - curT) / tDot : Infinity;
   }
-  function mixReset() { MIX.forEach(function (k) { mixA[k] = mixB[k] = mixV[k] = 0; }); phrase.lead = phrase.big = 0; }
-  mixReset();
+  function enter(i, t) {
+    var first = scene < 0, fwd = i > scene;
+    scene = i; sb = 0; pass = 0; padLeft = 0; lift = i === 5;
+    var L = DRIVE.scenes[i];
+    /* a cymbal for a border driven across; a jump down the tracklist gets a smaller one */
+    if (!first && fwd && L.crash) strip.crash(t, L.crash * (hand ? 1 : 0.6));
+  }
+  /* The top of a bar: where are we, what is coming, how long is this bar.
+     False when the tape has run out. */
+  function barLine(t) {
+    barT = t;
+    var ahead = t - audioCtx.currentTime, T = clamp(curT + Math.max(0, tDot) * ahead, 0, N), want = clamp(Math.floor(T + 0.0001), 0, 5);
+    /* the road is a breath late for a border the band has just played into: it does not wait a bar for it */
+    var near = hand && T > border(scene) - 0.07;
+    if (scene === 5 && (T >= RUNOUT || near)) { finale(t); return false; }
+    if (near && want === scene) want = scene + 1;
+    if (want !== scene) enter(want, t); else if (++sb === 8) { sb = 0; pass++; }
+    var e = eta(border(scene)) - ahead, n = e / (16 * SPB);
+    spb = SPB;
+    if (cruising && rolling && isFinite(n)) {
+      /* the deck drives at a known speed: stretch or squeeze the bars left in this place (6% at most) so the last one ends on the border */
+      n = Math.max(1, Math.round(n));
+      spb = clamp(e / n / 16, SPB * 0.94, SPB * 1.07);
+      /* and count the form back from the border, so the fill is always its eighth bar: with bars to spare, the first two vamp */
+      sb = n > 8 ? n & 1 : 8 - n;
+    }
+    hand = n < 1.5;
+    return true;
+  }
+  /* where the road is, as a place, at audio time t */
+  function placeAt(t) { return clamp(Math.floor(clamp(curT + Math.max(0, tDot) * (t - audioCtx.currentTime), 0, N) + 0.0001), 0, 5); }
+  function playStep(t) {
+    var S = strip, s = sIB, i;
+    /* a jump along the tracklist does not wait out the bar: the band comes in on the half */
+    if (s === 8 && !hand && placeAt(t) !== scene) s = sIB = 0;
+    if (s === 0 && !barLine(t)) return;
+    /* by hand the tape can run out mid-bar: the last chord takes the next beat, not the next bar */
+    if (!hand && scene === 5 && s % 4 === 0 && curT >= RUNOUT) { finale(t); return; }
+    var sc = DRIVE.scenes[scene], L = pass && sc.late ? sc.late : sc, out = hand && sc.out, name = out ? out.chord : L.prog[sb], ch = DRIVE.chords[name];
+    var acc = ACC[s & 3], q = (sb + s / 16) / 8;
+    var k = pat(L.kick, sb, s), sn = pat(L.snare, sb, s), h = pat(L.hat, sb, s);
+    if (hand) {
+      /* the bar that hands over: the kick stands back and the toms (or a roll) walk into the next place */
+      var fc = (L.fill || '').charAt(s);
+      if (fc >= 'a' && fc <= 'f') S.tom(t, TOMS[fc.charCodeAt(0) - 97], 0.8 + s * 0.02, clamp(0.5 - (s - 10) * 0.2, -0.6, 0.6));
+      else if (fc === 's') S.snare(t, 0.22 + s * 0.05);
+      if (s >= 12 || L.fall) k = '.';
+      if ((fc && fc !== '.') || L.fall) sn = '.';
+      if (s === 0) S.rise(t, spb * 16, L.fall ? 0.7 : 1);
+    }
+    if (k === 'x') S.kick(t, 1); else if (k === 'o') S.kick(t, 0.7);
+    if (sn === 'x') { S.snare(t, 1); if (L.clap) S.clap(t, 1); } else if (sn === 'g') S.snare(t, 0.28);
+    if (h === 'x') S.hat(t, false, acc, 0.4); else if (h === 'c') S.hat(t, false, acc * 0.55, -0.4); else if (h === 'o') S.hat(t, true, 1, -0.4);
 
-  function playStep(sIB, bar, t) {
-    var T = DRIVE, k = (sIB + 1) / 16, i;
-    if (sIB === 0) { for (i = 0; i < MIX.length; i++) mixA[MIX[i]] = mixB[MIX[i]]; mixAt(curT, mixB); }
-    for (i = 0; i < MIX.length; i++) mixV[MIX[i]] = mixA[MIX[i]] + (mixB[MIX[i]] - mixA[MIX[i]]) * k;
-    var v = mixV;
-    if (v.drums > 0.04 && T.kick[sIB]) vKick(t, v.drums);
-    if (v.snare > 0.04 && T.snare[sIB]) vSnare(t, v.snare);
-    /* the busy hat is the plain one plus ghosts, so it thickens in place */
-    var hk = T.hat[sIB], hb = T.hatBusy[sIB], hv = v.drums * (hk ? 1 : v.busy);
-    if ((hk || hb) && hv > 0.04) vHat(t, (hk || hb) === 2, hv);
-    var chord = T.chords[T.prog[bar]];
-    if (v.bass > 0.04) {
-      var bi = BASS.indexOf(sIB);
-      if (bi !== -1) vBass(t, fq(chord.root) * (bi % 2 ? 2 : 1), SPB * 1.8, v.bass);
-      if (bar === 7 && sIB === 15) vBass(t, fq(chord.root) * Math.pow(2, 5 / 12), SPB * 0.9, v.bass);
+    var bc = pat(L.bass, sb, s);
+    if (bc !== '.' && bc !== '_') {
+      var len = 1; while (s + len < 16 && pat(L.bass, sb, s + len) === '_') len++;
+      var mul = bc === 'R' ? 2 : bc === 'f' ? 1.5 : bc === 's' ? Math.pow(2, (ch.sev || 10) / 12) : 1;
+      S.bass(t, freq(ch.root) * mul, spb * (len - 0.15), (L.bassLv || 1) * (0.72 + 0.28 * acc) * (mul > 1 ? 0.9 : 1), L.bassKind);
     }
-    if (bar % 2 === 0 && sIB === 0) {
-      var px = clamp(curT - 0.5, 0, 5), pi = Math.min(4, Math.floor(px));
-      vPad(t, chord.pad, SPB * 32, PADCUT[pi] + (PADCUT[pi + 1] - PADCUT[pi]) * (px - pi));
+    if (s === 0) {
+      /* a pad is held for as long as its chord, but never booked across a border the band can see */
+      if (padLeft <= 0 || name !== padName) {
+        var hold = 1; while (!hand && sb + hold < 8 && L.prog[sb + hold] === name) hold++;
+        S.pad(t, ch.pad.map(freq), spb * 16 * hold, typeof L.pad === 'object' ? L.pad[0] + (L.pad[1] - L.pad[0]) * sb / 8 : L.pad, L.padLv || 1);
+        padLeft = hold; padName = name;
+      }
+      padLeft--;
     }
-    vArp(t, fq(T.arps[T.prog[bar]][sIB % 8]), 0.11 + 0.05 * v.drums);
-    /* the tune is only ever joined at the top of a phrase, never mid-line */
-    if (sIB === 0 && (bar === 4 || bar === 6)) { phrase.lead = bar === 4 ? mixB.full : mixB.lead; phrase.big = mixB.big; }
-    if (phrase.lead > 0.15 && bar >= 4) {
-      for (i = 0; i < T.melody.length; i++) {
-        var m = T.melody[i];
-        if (m.bar !== bar || m.step !== sIB) continue;
-        vLead(t, fq(m.note), m.len * SPB, phrase.big > 0.5, phrase.lead);
-        if (phrase.big > 0.15) vLead(t, fq(m.note) * 2, m.len * SPB, false, phrase.big);
+    if (L.arp) {
+      var ap = L.arpPat ? pat(L.arpPat, sb, s) : String(s % 8);
+      if (ap !== '.') {
+        arpSide = -arpSide;
+        S.arp(t, freq(ch.arp[+ap]) * (L.arpOct || 1), L.arp * acc, arpSide * 0.7, typeof L.open === 'object' ? L.open[0] + (L.open[1] - L.open[0]) * q : L.open === undefined ? 0.6 : L.open, L.arpKind);
       }
     }
+    var tune = DRIVE.tunes[out ? out.lead : L.lead], tb = out ? 0 : sb;
+    if (tune) for (i = 0; i < tune.length; i++) if (tune[i][0] === tb && tune[i][1] === s) {
+      S.lead(t, freq(tune[i][2]), tune[i][3] * spb, (tune[i][4] || 1) * (L.leadLv || 1), L.leadKind);
+      if (L.shine) S.arp(t, freq(tune[i][2]) * 2, L.shine, -0.2, 1, 'bell'); /* with the lights on */
+    }
+  }
+  /* The tape runs out: the tune's last note lands on a major chord, bells
+     go up it like the sun does, and a bar later the reels stop. What winds
+     down is the record itself (the desk's tape stop), into the sea. */
+  function finale(t) {
+    var S = strip, B = DRIVE.chords.B, bar = SPB * 16;
+    runout = true; hand = false; endAt = t + bar;
+    S.crash(t, 1); S.kick(t, 1); S.tom(t, 98, 1, 0);
+    S.pad(t, B.pad.map(freq), bar * 2.6, 3600, 1.5);
+    S.bass(t, freq(B.root), bar * 1.6, 1, 'round');
+    S.lead(t, freq('B5'), bar * 1.5, 1.15, 'saw');
+    ['B5', 'D#6', 'F#6', 'B6', 'D#7'].forEach(function (n, j) { S.arp(t + j * SPB * 3, freq(n), 0.7 - j * 0.08, j & 1 ? 0.5 : -0.5, 1, 'bell'); });
+    /* the whoosh of the leader tape going through */
+    var bp = BQ('bandpass', 2600, 1), g = G(0), src = audioCtx.createBufferSource(), at = t + bar;
+    src.buffer = noiseBuf; src.loop = true;
+    bp.frequency.setValueAtTime(2600, at); bp.frequency.exponentialRampToValueAtTime(240, at + 1.6);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.2, at + 0.08); g.gain.exponentialRampToValueAtTime(0.001, at + 1.8);
+    chain(src, bp, g, sfxBus); src.start(at); src.stop(at + 1.9);
+    src.onended = function () { try { g.disconnect(); } catch (e) {} };
   }
 
+  var flipping = false; /* the tape is being turned over: nothing new is booked into a record that has stopped */
+  var LOOK = 0.34; /* seconds booked ahead: a stall shorter than this (a phone in Low Power Mode, a shader compiling) costs nothing */
   function schedule() {
+    if (!strip || flipping) return;
     var now = audioCtx.currentTime;
-    if (radioNextT < now) radioNextT = now + 0.03; /* re-anchor a late grid — never flam */
-    /* two steps of look-ahead: jank up to ~300ms is absorbed instead of
-       dragging the tempo (0.12s was less than one step at 104 BPM) */
-    var AHEAD = SPB * 2 + 0.02;
-    while (radioNextT < now + AHEAD) {
-      /* the lift lands where the harmony turns over: top of the loop or its middle */
-      if (radioStep % 64 === 0 && liftPending !== lift) lift = liftPending;
-      /* the tape runs out, and picks up again, on a beat */
-      if (radioStep % 4 === 0 && runoutPending !== runout) {
-        runout = runoutPending;
-        if (runout) vTapeOut(radioNextT); else { radioStep = 0; mixReset(); lift = liftPending; }
+    if (radioNextT < now) radioNextT = now + 0.03; /* re-anchor a late grid: never flam */
+    if (runout) {
+      if (endAt && now >= endAt) { endAt = 0; desk.tapeStop(2); }
+      /* scrolled back from the end: the tape picks up again where the road is */
+      if (!endAt && curT < RUNOUT - 0.04) {
+        runout = false; strip.kill(now); desk.tapeBack(); desk.hiss(true);
+        newStrip();
+        scene = -1; sIB = 0; hand = false; radioNextT = now + 0.12;
       }
-      if (!runout) playStep(radioStep % 16, Math.floor(radioStep / 16), radioNextT);
-      radioNextT += SPB;
-      radioStep = (radioStep + 1) % 128;
+      return;
+    }
+    while (!runout && radioNextT < now + LOOK) {
+      playStep(radioNextT);
+      radioNextT += spb; steps++;
+      sIB = (sIB + 1) % 16;
     }
   }
 
-  /* the tape runs out: one last major chord falls off pitch into the waves */
-  function vTapeOut(t) {
-    /* scrubbing back and forth across the runout must not stack chords:
-       one per tail length (the 4.6s oscillator tail fits inside 5s) */
-    if (audioCtx.currentTime - lastTapeOut < 5) return;
-    lastTapeOut = audioCtx.currentTime;
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.34, t + 0.4);
-    g.gain.linearRampToValueAtTime(0.0001, t + 4.4);
-    lp.connect(g); g.connect(musicBus);
-    ['C3', 'G3', 'E4', 'B4', 'E5'].forEach(function (n) {
-      var f = freq(n) * (lift ? LIFT : 1);
-      [['sawtooth', -6], ['sawtooth', 6], ['triangle', 0]].forEach(function (spec) {
-        var o = audioCtx.createOscillator();
-        o.type = spec[0]; o.frequency.value = f;
-        o.detune.setValueAtTime(spec[1], t);
-        o.detune.linearRampToValueAtTime(spec[1] - 280, t + 3.1);
-        var og = audioCtx.createGain(); og.gain.value = 1 / 12;
-        o.connect(og); og.connect(lp);
-        o.start(t); o.stop(t + 4.6);
-      });
-    });
-    /* tape-stop whoosh */
-    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
-    var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1;
-    bp.frequency.setValueAtTime(2600, t);
-    bp.frequency.exponentialRampToValueAtTime(240, t + 1.2);
-    var ng = audioCtx.createGain();
-    ng.gain.setValueAtTime(0.09, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
-    src.connect(bp); bp.connect(ng); ng.connect(sfxBus);
-    src.start(t); src.stop(t + 1.4);
-  }
+  /* the sea: built the first time the coast is reached */
+  var waves = null;
   function buildWaves() {
-    if (wavesBuilt) return;
-    wavesBuilt = true;
-    wavesGain = audioCtx.createGain(); wavesGain.gain.value = 0.0001;
-    wavesGain.connect(comp);
-    var body = audioCtx.createBufferSource(); body.buffer = noiseBuf; body.loop = true;
-    var lp1 = audioCtx.createBiquadFilter(); lp1.type = 'lowpass'; lp1.frequency.value = 420; lp1.Q.value = 0.5;
-    var g1 = audioCtx.createGain(); g1.gain.value = 0.5;
-    body.connect(lp1); lp1.connect(g1); g1.connect(wavesGain);
-    body.start();
-    var swl = audioCtx.createBufferSource(); swl.buffer = noiseBuf; swl.loop = true;
-    var lp2 = audioCtx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 700; lp2.Q.value = 0.6;
-    var g2 = audioCtx.createGain(); g2.gain.value = 0.22;
-    swl.connect(lp2); lp2.connect(g2); g2.connect(wavesGain);
-    swl.start();
-    var lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.14;
-    var lfoF = audioCtx.createGain(); lfoF.gain.value = 420;
-    lfo.connect(lfoF); lfoF.connect(lp2.frequency);
-    var lfoA = audioCtx.createGain(); lfoA.gain.value = 0.15;
-    lfo.connect(lfoA); lfoA.connect(g2.gain);
-    lfo.start();
-    var wind = audioCtx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true;
-    var wbp = audioCtx.createBiquadFilter(); wbp.type = 'bandpass'; wbp.frequency.value = 520; wbp.Q.value = 0.8;
-    var g3 = audioCtx.createGain(); g3.gain.value = 0.1;
-    wind.connect(wbp); wbp.connect(g3); g3.connect(wavesGain);
-    wind.start();
-    var lfo2 = audioCtx.createOscillator(); lfo2.frequency.value = 0.05;
-    var lfo2G = audioCtx.createGain(); lfo2G.gain.value = 180;
-    lfo2.connect(lfo2G); lfo2G.connect(wbp.frequency);
-    lfo2.start();
+    if (waves) return;
+    waves = G(0); waves.connect(sfxBus);
+    chain(reel(0.1), BQ('lowpass', 420, 0.5), G(0.5), PAN(-0.3), waves);
+    var lp2 = BQ('lowpass', 700, 0.6), g2 = G(0.22), lfo = audioCtx.createOscillator();
+    chain(reel(1.1), lp2, g2, PAN(0.5), waves);
+    lfo.frequency.value = 0.14; chain(lfo, G(420), lp2.frequency); chain(lfo, G(0.15), g2.gain); lfo.start(0);
+    var wbp = BQ('bandpass', 520, 0.8), lfo2 = audioCtx.createOscillator();
+    chain(reel(1.6), wbp, G(0.1), waves);
+    lfo2.frequency.value = 0.05; chain(lfo2, G(180), wbp.frequency); lfo2.start(0);
   }
 
-  /* per-frame audio ↔ journey sync */
+  /* per-frame audio and journey sync */
   function audioSync(T) {
     sceneIx = clamp(Math.floor(T + 0.0001), 0, 5);
     if (!audioCtx || !AE.on) return;
-    liftPending = T > 4.9;
-    runoutPending = T > 5.82;
+    var t = audioCtx.currentTime, nowP = performance.now(), dt = (nowP - lastSyncAt) / 1000;
+    lastSyncAt = nowP;
+    if (dt > 0 && dt < 0.25) tDot += ((T - lastSyncT) / dt - tDot) * Math.min(1, dt * 2.5); else { tDot = 0; dt = 0; }
+    lastSyncT = T;
     /* the sea is there as long as the coast is, and comes back for good with
        the light: one level, walked, instead of two switches */
-    var sea = 0.055 * env(T, 2.92, 3.3, 3.85, 4.4) + 0.3 * smooth((T - 5.5) / 0.45);
-    if (Math.abs(sea - lastSea) > 0.006 || (sea === 0 && lastSea > 0)) {
+    var sea = 0.2 * env(T, 2.92, 3.3, 3.85, 4.4) + smooth((T - 5.5) / 0.45);
+    if (Math.abs(sea - lastSea) > 0.01 || (sea === 0 && lastSea > 0)) {
       if (sea > 0) buildWaves();
       lastSea = sea;
-      if (wavesGain) wavesGain.gain.setTargetAtTime(Math.max(0.0001, sea), audioCtx.currentTime, 0.5);
-      hissGain.gain.setTargetAtTime(0.01 + 0.06 * Math.max(0, sea - 0.055), audioCtx.currentTime, 0.5);
+      if (waves) waves.gain.setTargetAtTime(SEA * sea, t, 0.5);
+      tapeHiss.gain.setTargetAtTime(0.03 * Math.max(0, sea - 0.2), t, 0.5);
     }
-    /* under the hill the record comes off tiles */
+    /* under the hill the record comes off tiles: the top goes, a long room arrives */
     var P = use3d === 2 && B3D.place ? B3D.place : 0, room = RM ? 0 : env(P, 2.63, 2.76, 2.90, 3.03);
     if (Math.abs(room - lastRoom) > 0.02 || (room === 0 && lastRoom > 0)) {
       lastRoom = room;
-      roomLp.frequency.setTargetAtTime(18000 * Math.pow(0.11, room), audioCtx.currentTime, 0.12);
+      desk.room.frequency.setTargetAtTime(20000 * Math.pow(0.075, room), t, 0.12);
+      desk.room.Q.setTargetAtTime(0.4 + 1.1 * room, t, 0.12);
+      tunSend.gain.setTargetAtTime(0.5 * room, t, 0.12);
     }
     var da = RM ? 0 : driftTent(T) * 0.1;
-    if (Math.abs(da - lastDriftA) > 0.008) {
-      lastDriftA = da;
-      driftGain.gain.setTargetAtTime(Math.max(0.0001, da), audioCtx.currentTime, 0.08);
-    }
+    if (Math.abs(da - lastDriftA) > 0.008) { lastDriftA = da; driftGain.gain.setTargetAtTime(da, t, 0.08); }
+    carSync(T, dt);
+    if (use3d === 2 && !RM) traffic(P);
   }
 
   function npUpdate() {
     if (!npText) return;
-    var s = 'NOW PLAYING: ' + DRIVE.title + ' · SKYWAVE 99.9 SIDE B';
+    var s = 'NOW PLAYING: ' + DRIVE.title + ' \u00b7 SKYWAVE 99.9 SIDE B';
     npText.textContent = s;
     if (npTicker) npTicker.title = s; /* full string for the RM-clipped ticker */
   }
+  function newStrip() {
+    strip = desk.strip(SPB);
+    /* the tunnel's long room is a second send off this record's channel */
+    strip.drums.connect(tunSend); strip.pump.connect(tunSend);
+  }
   function radioOn() {
-    if (radioTimer) return;
-    radioStep = 0; mixReset(); lift = liftPending; lastSea = lastRoom = -1;
-    radioNextT = audioCtx.currentTime + 0.06;
-    musicBus.gain.setTargetAtTime(0.5, audioCtx.currentTime, 0.45);
+    if (radioTimer || radioPaused) return;
+    var now = audioCtx.currentTime;
+    newStrip();
+    scene = -1; sIB = 0; hand = false; runout = false; endAt = 0; steps = 0; tDot = 0;
+    lastSea = lastRoom = -1;
+    radioNextT = now + 0.12;
+    desk.tapeBack(); desk.hiss(true);
+    /* asked for by a press on the radio: there at once. Brought back by the page: faded up */
+    desk.fade(LEVEL, now, radioAuto ? 0.5 : 0.08);
+    sfxBus.gain.setTargetAtTime(SFX, now, radioAuto ? 0.5 : 0.15);
+    radioAuto = false;
     radioTimer = setInterval(schedule, 25);
+    schedule();
     npUpdate();
   }
   function radioOff() {
-    clearInterval(radioTimer); radioTimer = null;
-    if (musicBus) musicBus.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.1);
-    if (hissGain) hissGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.1);
-    if (wavesGain) wavesGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.2);
+    clearInterval(radioTimer); radioTimer = null; radioPaused = false;
+    if (desk) {
+      var now = audioCtx.currentTime;
+      desk.fade(0, now, 0.1); desk.hiss(false);
+      sfxBus.gain.setTargetAtTime(0, now, 0.1);
+      /* whatever was booked ahead goes with its strip, or it would all sound at once when the context wakes */
+      if (strip) { strip.kill(now + 0.25); strip = null; }
+    }
+    runout = false;
+    /* then suspend, so "off" really stops rendering (battery, the phone's audio session) */
     setTimeout(function () {
-      if (!AE.on && audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend(); } catch (e) {} }
+      if (AE.on) return;
+      if (audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend(); } catch (e) {} }
+      if (DESK) DESK.rest();
     }, 500);
   }
   function applyAudioUI(on) {
     AE.on = on;
+    if (on) ask(false);
     if (audioBtn) {
-      audioBtn.innerHTML = on ? '■ 99.9 On Air<span class="livedot"></span>' : 'FM 99.9 [Tune]';
+      audioBtn.innerHTML = on ? '\u25a0 99.9 On Air<span class="livedot"></span>' : (AE.asking ? '\u25b6 Tap for sound' : 'FM 99.9 [Tune]');
       audioBtn.classList.toggle('on', on);
-      if (on) audioBtn.classList.remove('armed');
       audioBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      audioBtn.setAttribute('aria-label', (on ? 'Stop' : 'Play') + ' radio: Night Drive FM, Skywave 99.9');
+      audioBtn.setAttribute('aria-label', on ? 'Stop radio: Night Drive FM, Skywave 99.9' : (AE.asking ? 'Tap for sound: Night Drive FM is waiting for a press' : 'Play radio: Night Drive FM, Skywave 99.9'));
     }
     if (npTicker) npTicker.hidden = !on;
+    keyState(); /* the Play key does not promise sound that is already playing (CRUISE, below) */
   }
-  /* Commit "on" only when the context is genuinely running (house rule:
-     resume() without real activation stays suspended silently). */
+  /* "Tap for sound". The listener chose sound, and this page is not allowed
+     to make any yet: Safari and Firefox want a press on every new document,
+     so a tape flipped while playing arrives silent, and so does the second
+     half of Play the Whole Tape. The radio key says so, in the dash, and
+     the dash stays up while it does (the cruise reads AE.asking). The first
+     press anywhere then brings the record in; while the deck is driving,
+     that press does not take the wheel (AE.ask, called from grab()). */
+  AE.asking = false;
+  function ask(on) {
+    on = !!(on && audioWanted && !AE.on);
+    if (on === AE.asking) return;
+    AE.asking = on;
+    if (audioBtn) audioBtn.classList.toggle('armed', on);
+    if (!AE.on) applyAudioUI(false);
+    if (on) { scrolledDown = true; armPrimers(); if (cruising) stir(); }
+  }
+  var spareT = 0;
+  AE.ask = function (e) {
+    if (performance.now() < spareT) return true; /* the press that brought the sound back is not also a hand on the wheel */
+    if (!AE.asking || !cruising) return false;
+    /* a tap is for the sound; a finger that travels is a hand on the wheel */
+    if (e.type === 'touchstart' && e.touches && e.touches[0]) {
+      var y0 = e.touches[0].clientY, done = function () { removeEventListener('touchmove', move, true); removeEventListener('touchend', done, true); removeEventListener('touchcancel', done, true); };
+      var move = function (m) { if (m.touches[0] && Math.abs(m.touches[0].clientY - y0) > 10) { done(); setCruise(false, true); } };
+      addEventListener('touchmove', move, { passive: true, capture: true }); addEventListener('touchend', done, true); addEventListener('touchcancel', done, true);
+    }
+    return true;
+  };
+  /* Commit "on" only when the context is genuinely running: resume()
+     without a real activation stays suspended, silently. */
   function setAudio(on, fromPrimer) {
     if (!on) {
-      /* Side B keeps its own dial: turning the radio off on Side A must not
-         silence the drive — only an off made here is remembered here. */
-      store.set('acib_audio', '0');
+      /* One radio for both sides of the tape, one key (Side A's): an off
+         made here holds there too, until a sound door is pressed again. */
+      store.set('aci_audio', '0');
       if (audioCtx) radioOff();
-      applyAudioUI(false);
-      runout = runoutPending = false;
+      if (DESK) DESK.sound(false);
+      ask(false); applyAudioUI(false);
       return;
     }
+    if (!fromPrimer) audioWanted = true; /* asked for outright: the radio key, the rig's &audio=1 */
     if (!audioCtx && !buildAudio()) return;
-    store.set('acib_audio', '1');
-    if (hissGain) hissGain.gain.setTargetAtTime(0.01, audioCtx.currentTime, 0.1);
+    store.set('aci_audio', '1');
+    DESK.sound(true);
+    DESK.wake(); /* the playback session (a muted iPhone still plays what was asked for), then resume */
     var settle = function () {
-      if (audioCtx.state === 'running') {
-        radioOn(); applyAudioUI(true);
-        audioSync(curT); /* re-derive runout before the first scheduler tick */
-        if (fromPrimer) {
-          autoOnAt = performance.now();
-          if (audioBtn && !RM) {
-            audioBtn.classList.add('pulse');
-            setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600);
-          }
+      if (audioCtx.state !== 'running') return false;
+      if (AE.on || !audioWanted) return true; /* (switched off again while the browser was thinking) */
+      radioAuto = !!fromPrimer;
+      radioOn(); applyAudioUI(true);
+      audioSync(curT);
+      if (fromPrimer) {
+        /* not started from the chip: pull the eye to it, so the sound has a visible source and an obvious off switch */
+        autoOnAt = performance.now();
+        if (audioBtn && !RM) {
+          audioBtn.classList.add('pulse');
+          setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600);
         }
-        return true;
       }
-      return false;
+      return true;
     };
     var p = audioCtx.resume();
     if (settle()) return;
     if (p && p.then) p.then(settle).catch(function () {});
+    /* still locked a moment later: the browser wants a press. Say so. */
+    setTimeout(function () { if (audioWanted && !AE.on) ask(true); }, 400);
   }
   if (audioBtn) audioBtn.addEventListener('click', function () {
+    /* the primer just committed the radio on during this same gesture: the click meant "on" */
     if (AE.on && autoOnAt >= 0 && performance.now() - autoOnAt < 400) { audioWanted = true; return; }
     audioWanted = !AE.on;
+    if (!audioWanted && DESK) DESK.ui('off'); /* heard before the set goes dark */
     setAudio(audioWanted);
+    if (audioWanted && DESK) DESK.ui('on');
   });
+  /* Press Play is a sound door (a tape deck's Play plays the sound, and the
+     key says so), and the listener's latest word: it brings the radio in
+     even after an earlier off. Auto Drive, in the dash, is not one: it
+     drives with whatever sound there already is. Only a real press counts:
+     the Play that Showtime presses for the visitor on arrival carries
+     whatever choice came across with the tape, and no more. Registered
+     ahead of the cruise's own handlers, which then find audioWanted set. */
+  var playDoor = $('#playCue');
+  if (playDoor) playDoor.addEventListener('click', function (e) { if (e.isTrusted && !cruising && !AE.on) audioWanted = true; });
 
-  /* Scroll arms the radio; the first activation-bearing event starts it.
-     (Scroll gestures carry no user activation — house pattern, Side A.) */
-  var audioWanted = store.get('acib_audio') !== '0';
+  /* The radio is opt-in: it starts from the radio key, from Press Play, or
+     from a tape that was already playing when it was turned over, and from
+     nothing else. It is the same radio as Side A's and the same stored
+     choice (aci_audio: '1' on, '0' off). The primer below only RESUMES a
+     radio this visitor already chose this session, on either side (after a
+     reload, a flip, a phone call). Scrolling carries no activation, so it
+     only arms the intent; the record comes back on the first press that
+     follows. Someone who has not chosen gets one blink of the radio key on
+     their first scroll, so the offer is seen. */
+  var audioWanted = store.get('aci_audio') === '1';
   var SCROLL_KEYS = { 'ArrowDown': 1, 'PageDown': 1, 'End': 1, ' ': 1, 'Spacebar': 1 };
-  var PRIME_EVENTS = ['wheel', 'scroll', 'keydown', 'touchmove', 'touchend', 'pointerdown'];
-  var scrolledDown = false;
+  var PRIME_EVENTS = ['wheel', 'scroll', 'keydown', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'click'];
+  var ACTIVATES = { 'keydown': 1, 'touchend': 1, 'pointerdown': 1, 'pointerup': 1, 'click': 1 };
+  var primed = false, scrolledDown = false;
   var primeStartY = 0, prevTouchY = null;
   function teardownPrimers() {
+    primed = false;
     PRIME_EVENTS.forEach(function (t) { removeEventListener(t, onAudioPrime, true); });
-    if (audioBtn) audioBtn.classList.remove('armed');
+  }
+  function armPrimers() {
+    if (primed) return;
+    primed = true; primeStartY = scrollY; prevTouchY = null;
+    PRIME_EVENTS.forEach(function (t) { addEventListener(t, onAudioPrime, { passive: true, capture: true }); });
+  }
+  function fmHint() {
+    if (RM || !audioBtn || store.get('acib_fmhint')) return;
+    store.set('acib_fmhint', '1');
+    audioBtn.classList.add('pulse');
+    setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600);
   }
   function onAudioPrime(e) {
-    if (!audioWanted) { teardownPrimers(); return; }
+    if (AE.on) { teardownPrimers(); return; }
     var t = e.type;
+    /* presses on the radio key itself belong to its click handler */
     if (audioBtn && e.target && audioBtn.contains && audioBtn.contains(e.target)) return;
-    /* Activation-bearing gestures silently pre-unlock the context — even
-       before any scroll — so a later wheel scroll (which browsers grant no
-       activation of its own) can start the music by itself. The hiss floor
-       stays muted until the radio actually commits. */
-    if (!AE.on && (t === 'pointerdown' || t === 'keydown' || t === 'touchend')) {
-      if (audioCtx || buildAudio()) {
-        if (hissGain) hissGain.gain.value = 0.0001;
-        try { audioCtx.resume(); } catch (e2) {}
-      }
-    }
     if (t === 'wheel') { if (e.deltaY > 0) scrolledDown = true; }
     else if (t === 'scroll') { if (scrollY > primeStartY + 4) scrolledDown = true; }
     else if (t === 'keydown') {
-      if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, select, [role="button"], [tabindex]')) return;
-      if (SCROLL_KEYS[e.key]) scrolledDown = true;
+      if (!(e.target && e.target.closest && e.target.closest('button, a, input, textarea, select, [role="button"], [tabindex]')) && SCROLL_KEYS[e.key]) scrolledDown = true;
     }
     else if (t === 'touchmove') {
       var y = e.touches && e.touches[0] ? e.touches[0].clientY : null;
       if (y !== null) {
-        if (prevTouchY !== null && y < prevTouchY - 2) scrolledDown = true;
+        if (prevTouchY !== null && y < prevTouchY - 2) scrolledDown = true; /* finger up = page down */
         prevTouchY = y;
       }
     }
-    if (scrolledDown && !AE.on) setAudio(true, true);
-    /* Still locked after a wheel-only scroll: blink the chip so the one
-       tap it takes has a visible target (any tap anywhere also works). */
-    if (audioBtn) audioBtn.classList.toggle('armed', audioWanted && scrolledDown && !AE.on);
-    if (AE.on) teardownPrimers();
+    if (!scrolledDown) return;
+    if (!audioWanted) { fmHint(); teardownPrimers(); return; }
+    if (cruising && !AE.asking) return; /* the deck is driving and nobody was promised sound: a press here is for the wheel */
+    /* No context is made, and none is poked, on an event that could not start one */
+    var ua = navigator.userActivation;
+    if (ua ? !ua.isActive : !ACTIVATES[t]) return;
+    if (AE.asking && cruising) spareT = performance.now() + 600;
+    setAudio(true, true);
   }
-  if (audioWanted) {
-    primeStartY = scrollY;
-    PRIME_EVENTS.forEach(function (t) {
-      addEventListener(t, onAudioPrime, { passive: true, capture: true });
-    });
-  }
+  armPrimers();
+  /* chosen earlier this session, and this document has not been pressed yet: say what it is waiting for */
+  if (audioWanted) setTimeout(function () { if (audioWanted && !AE.on) ask(true); }, 600);
 
   document.addEventListener('visibilitychange', function () {
     if (!audioCtx) return;
-    if (document.hidden) audioCtx.suspend();
-    else if (AE.on) {
+    if (document.hidden) {
+      audioCtx.suspend();
+      if (DESK) DESK.rest();
+      /* nothing can be booked against a stopped clock: let the timer sleep too */
+      if (radioTimer) { clearInterval(radioTimer); radioTimer = null; radioPaused = true; }
+    } else if (AE.on) {
       audioCtx.resume();
+      if (DESK) DESK.unlock();
       radioNextT = Math.max(radioNextT, audioCtx.currentTime + 0.05);
+      if (radioPaused) { radioPaused = false; radioTimer = setInterval(schedule, 25); }
     }
   });
 
+  /* The machine's own noises are the desk's UI kit, so both sides of the
+     tape click alike. Delegated: the keys live in other people's markup. */
+  document.addEventListener('click', function (e) {
+    if (!DESK || !e.target || !e.target.closest) return;
+    var a = e.target.closest('.rail a, #rewBtn'), b = e.target.closest('.dash button, #playCue');
+    if (a) {
+      /* a jump along the tracklist is the tape spooling there */
+      var dy = (a.dataset && a.dataset.i ? yOf(stop(+a.dataset.i)) : 0) - scrollY;
+      if (Math.abs(dy) > 40) DESK.ui(dy < 0 ? 'rew' : 'ff', { dur: Math.min(0.9, 0.3 + Math.abs(dy) / 9000) });
+    /* Press Play starting the tape has a sound of its own, the Play key's
+       (src/shared/playkey.js): two at once is a bang. Stopping it is a key
+       like the others. */
+    } else if (b && b !== audioBtn && (b !== playDoor || cruising)) DESK.ui('key');
+  }, true);
+
   /* ---------- The tape flip (src/flip) ---------- */
-  /* Same tape stop as Side A: a delay that lengthens faster and faster plays
-     the record slower and slower. The sea and the hiss just go quiet. */
-  var reelStop = null;
+  /* One radio, two documents. While this one was away (the other side of
+     the tape, the back/forward cache, a prerender that read the storage
+     early) the dial may have been turned over there: read it again. An
+     "off" made there holds here; an "on" made there waits for a press,
+     and the radio key says so. */
+  function retune() {
+    var w = store.get('aci_audio');
+    if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); else ask(false); teardownPrimers(); }
+    else if (w === '1' && !audioWanted) { audioWanted = true; ask(true); }
+  }
+  /* Tape stop (the desk's): what winds down is the record itself; the car
+     and the sea just go quiet. The radio stays nominally on, so a page
+     brought back finds its music where it left it, unless it was switched
+     off on the other side in the meantime. */
   addEventListener('aci:flip', function (e) {
     var d = e.detail;
     if (d.phase === 'out') setCruise(false, true); /* the picture is being carried off: stop driving it */
-    if (d.phase === 'out' && AE.on && !reelStop && audioCtx.state === 'running') {
-      e.preventDefault();
-      var t = audioCtx.currentTime + 0.005, D = 0.62, c = new Float32Array(33), g = audioCtx.createGain();
-      for (var i = 0; i < 33; i++) c[i] = D / 2 * (i / 32) * (i / 32);
-      reelStop = audioCtx.createDelay(1);
-      reelStop.delayTime.setValueCurveAtTime(c, t, D);
-      g.gain.setValueAtTime(1, t + D * 0.45); g.gain.linearRampToValueAtTime(0, t + D);
-      roomLp.disconnect(); roomLp.connect(reelStop); reelStop.connect(g); g.connect(comp);
-      [hissGain, wavesGain, driftGain].forEach(function (n) { if (n) n.gain.setTargetAtTime(0.0001, t, 0.15); });
-    } else if (d.phase === 'back' && reelStop) {
-      roomLp.disconnect(); roomLp.connect(comp); reelStop = null;
-      lastSea = lastRoom = lastDriftA = -1; /* the road says again what should be heard */
-    } else if (d.phase === 'in' && d.snd && audioWanted && !AE.on) setAudio(true, true); /* it was playing: so is this side, where the browser allows */
+    if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
+      if (runout || desk.tapeStop(0.62)) e.preventDefault(); /* (a tape that has run out has nothing left to wind down) */
+      flipping = true;
+      sfxBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);
+    } else if (d.phase === 'back') {
+      if (desk) {
+        flipping = false;
+        if (!runout && desk.tapeBack() && AE.on) desk.hiss(true); /* (a tape that had run out stays run out) */
+        if (AE.on) sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.2);
+      }
+      retune();
+    } else if (d.phase === 'in' && !d.snd) retune();
+    else if (d.phase === 'in' && !AE.on) {
+      /* It was playing when it was turned over, and that is the listener's
+         latest word, whatever was chosen here before: so is this side, as
+         soon as the browser allows. Where it does not, setAudio puts "Tap
+         for sound" on the radio key and the next press anywhere starts it. */
+      audioWanted = true;
+      setAudio(true, true);
+    }
   });
 
-  /* film rig: pin the tape and the odometer, for frame-by-frame strips */
-  window.__ndSeek = function (T, metres) {
+  /* film rig: pin the tape and the odometer, for frame-by-frame strips.
+     Rig hooks exist only under a debug switch or a driven browser (ACI.dbg). */
+  var hook = window.ACI && ACI.GL ? ACI.GL.hook : function () {};
+  hook('ndSeek', function (T, metres) {
+    wake();
     vtForce = clamp(T, 0, N + TAIL); targetT = vtForce; snap(); idleSpeed = 0;
     if (use3d) { B3D.advance(0, 0, true); B3D.advance(curT, 0, false); for (var m = 0; m < (metres || 0); m++) B3D.advance(curT, 1, false); lastPos = null; }
-  };
-  /* Debug/tuning hook, same spirit as Side A's __aciSkipTrack */
-  window.__ndState = function () {
+  }, '__ndSeek');
+  /* Debug/tuning hook, same spirit as Side A's skipTrack. band, bar, bpm:
+     where the band is and how hard it is leaning on the tempo. */
+  hook('ndState', function () {
     return {
       ctx: audioCtx ? audioCtx.state : 'none',
-      on: AE.on, T: +curT.toFixed(3), target: +targetT.toFixed(3),
+      on: AE.on, wanted: audioWanted, asking: AE.asking, T: +curT.toFixed(3), target: +targetT.toFixed(3),
       scene: sceneIx, lift: lift, runout: runout, rm: RM,
-      gl: use3d, v: +st3.v.toFixed(1), bass: +st3.bass.toFixed(2)
+      gl: use3d, v: +st3.v.toFixed(1), bass: +st3.bass.toFixed(2), parked: parked,
+      band: scene, bar: sb, hand: hand, bpm: +(15 / spb).toFixed(1), barAt: +barT.toFixed(3),
+      mph: eng ? Math.round(eng.mph) : 0, gear: eng ? eng.g + 1 : 0, passes: passes
     };
-  };
+  }, '__ndState');
 
   /* ---------- SFX ---------- */
   /* SFX gate on a live clock: taps during an iOS interruption must be
      dropped, not queued at the frozen currentTime to burst on resume. */
-  AE.blip = function () {
-    if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
-    noiseVoice(audioCtx.currentTime, 0.09, 'bandpass', 1400, 0.8, 0.09, sfxBus); /* a tick on the counter, not a cut */
-  };
+  function hot() { return !!(audioCtx && AE.on && audioCtx.state === 'running'); }
+  /* a finished one-shot is unplugged, or the browser keeps walking its wires (docs/sound.md, "What it costs") */
+  function done(src, last) { src.onended = function () { try { last.disconnect(); } catch (e) {} }; }
+  AE.blip = function () { if (hot()) DESK.ui('tick'); }; /* a tick on the counter, not a cut: the band marks the border itself */
   AE.horn = function () {
-    if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
-    var t = audioCtx.currentTime;
-    [[t, 0.12, ['A4', 'E5']], [t + 0.18, 0.28, ['C5', 'G5']]].forEach(function (n) {
-      n[2].forEach(function (note) {
-        var o = audioCtx.createOscillator(); o.type = 'square'; o.frequency.value = freq(note);
-        var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1;
-        var g = audioCtx.createGain();
+    if (!hot()) return;
+    var t = audioCtx.currentTime, out = G(HORN), bp = BQ('bandpass', 1200, 1);
+    chain(bp, out, sfxBus); out.connect(tunIn);
+    [[t, 0.12, ['A4', 'E5']], [t + 0.18, 0.28, ['C5', 'G5']]].forEach(function (n, j) {
+      n[2].forEach(function (note, k) {
+        var o = audioCtx.createOscillator(), g = G(0); o.type = 'square'; o.frequency.value = freq(note);
         g.gain.setValueAtTime(0.0001, n[0]);
         g.gain.linearRampToValueAtTime(0.35, n[0] + 0.005);
         g.gain.setValueAtTime(0.35, n[0] + n[1]);
         g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.08);
-        o.connect(bp); bp.connect(g); g.connect(sfxBus);
+        chain(o, g, bp);
         o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
+        if (j && k) done(o, out);
       });
     });
   };
   /* FOLEY for the set pieces. The picture keeps the cue sheet, so a sound can
-     only ever belong to something that is actually on screen. All of it sits
-     under the record. */
-  var fly = { jet: 9, bolt: 0, whale: -9, s2: -9 }, heliG = null;
-  function sweep(type, f0, f1, dur, peak, atk, delay, q) {
-    var t = audioCtx.currentTime + (delay || 0), s = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
-    s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q || 0.8;
+     only ever belong to something that is actually on screen, and it comes
+     from the side of the frame the thing is on. Levels against the record:
+     docs/sound.md. */
+  var HORN = 0.27, JET = 0.6, BOLT = 0.75, WHALE = 0.22, SPLASH = 0.27, HELI = 0.25, PASS = 0.16, REV = 1;
+  var fly = { jet: 9, bolt: 0, whale: -9, s2: -9 }, heli = null;
+  /* a band of noise that moves: in pitch, and across the frame (pan: [from, to]) */
+  function sweep(type, f0, f1, dur, peak, atk, delay, q, pan) {
+    var t = audioCtx.currentTime + (delay || 0), s = audioCtx.createBufferSource(), f = BQ(type, f0, q || 0.8), g = G(0), p = PAN(pan ? pan[0] : 0);
+    s.buffer = noiseBuf; s.loop = true;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + atk); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + dur + 0.05);
+    if (pan && p.pan) { p.pan.setValueAtTime(pan[0], t); p.pan.linearRampToValueAtTime(pan[1], t + dur * 0.6); }
+    chain(s, f, g, p, sfxBus); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+    done(s, p);
+    return p;
   }
   function foley(c) {
     if (!c) { /* motion off, or the 3D set has gone: nothing on screen, nothing in the air */
-      if (heliG && heliG.v) { heliG.v = 0; heliG.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2); }
+      if (heli && heli.v) { heli.v = 0; heli.out.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2); }
       return;
     }
-    var live = audioCtx && AE.on && audioCtx.state === 'running';
     var jt = c.jet ? c.jt : 9, s1 = c.splash > 0.2 ? c.s1 : -9, s2 = c.splash > 0.2 ? c.s2 : -9;
-    if (live) {
-      if (jt > -0.7 && jt < 0.2 && fly.jet <= -0.7) { sweep('lowpass', 2600, 160, 5, 0.42, 0.75, 0); sweep('bandpass', 1500, 260, 3.4, 0.16, 0.7, 0, 3); }
-      if (c.bolt > 0.3 && fly.bolt <= 0.3) { sweep('lowpass', 170, 55, 3.6, 0.5, 0.25, 1.1); sweep('lowpass', 320, 60, 1.8, 0.2, 0.05, 0.9); }
-      if (s1 > 0 && s1 < 0.4 && fly.whale <= 0) { /* one long note, bent the way they bend them */
-        var t = audioCtx.currentTime; [[196, 0.10], [294, 0.045]].forEach(function (v) {
-          var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine';
-          o.frequency.setValueAtTime(v[0], t); o.frequency.exponentialRampToValueAtTime(v[0] * 2.1, t + 0.9); o.frequency.exponentialRampToValueAtTime(v[0] * 0.75, t + 2.6);
-          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v[1], t + 0.35); g.gain.exponentialRampToValueAtTime(0.0006, t + 2.8);
-          o.connect(g); g.connect(sfxBus); if (delaySend) g.connect(delaySend); o.start(t); o.stop(t + 2.9);
+    if (hot()) {
+      var t = audioCtx.currentTime, port = W < H * 0.82;
+      if (jt > -0.7 && jt < 0.2 && fly.jet <= -0.7) {
+        /* over the right shoulder at 120 m/s and away up the causeway: the
+           roar arrives late and low, and the turbines fall most of an
+           octave as they go over (that is the Doppler, done by hand) */
+        sweep('lowpass', 2600, 160, 5, JET, 0.75, 0, 0.8, [0.6, 0.1]); sweep('bandpass', 1500, 260, 3.4, JET * 0.4, 0.7, 0, 3, [0.6, 0.1]);
+        var wg = G(0), wp = PAN(0.6), wf = BQ('bandpass', 2400, 1.2), last = null;
+        wg.gain.setValueAtTime(0.0001, t); wg.gain.exponentialRampToValueAtTime(JET * 0.09, t + 0.6); wg.gain.exponentialRampToValueAtTime(0.0004, t + 4.2);
+        if (wp.pan) { wp.pan.setValueAtTime(0.6, t); wp.pan.linearRampToValueAtTime(0.1, t + 2.5); }
+        [1, 1.498].forEach(function (m) {
+          var o = audioCtx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.setValueAtTime(2300 * m * 1.5, t); o.frequency.exponentialRampToValueAtTime(2300 * m * 1.42, t + 0.5);
+          o.frequency.exponentialRampToValueAtTime(2300 * m * 0.92, t + 1.0); o.frequency.exponentialRampToValueAtTime(2300 * m * 0.8, t + 4.2);
+          o.connect(wf); o.start(t); o.stop(t + 4.3); last = o;
         });
-        sweep('lowpass', 1400, 300, 1.6, 0.10, 0.08, 0);
+        wf.frequency.setValueAtTime(3400, t); wf.frequency.exponentialRampToValueAtTime(1900, t + 1.2);
+        chain(wf, wg, wp, sfxBus); done(last, wp);
       }
-      if (s2 > 0 && s2 < 0.4 && fly.s2 <= 0) sweep('lowpass', 2000, 180, 2.6, 0.26, 0.06, 0.15);
-      /* rotor: noise chopped eleven times a second */
+      if (c.bolt > 0.3 && fly.bolt <= 0.3) {
+        /* the light gets here first: thunder is a second behind, and on the side the bolt was */
+        var bx = clamp((c.bx || 0) * 1.4, -0.7, 0.7);
+        sweep('highpass', 1800, 900, 0.5, BOLT * 0.3, 0.012, 0.9, 0.7, [bx, bx]);
+        sweep('lowpass', 170, 55, 3.6, BOLT, 0.25, 1.1, 0.8, [bx, bx * 0.3]); sweep('lowpass', 320, 60, 1.8, BOLT * 0.4, 0.05, 0.9, 0.8, [bx, 0]);
+      }
+      if (s1 > 0 && s1 < 0.4 && fly.whale <= 0) { /* one long note, bent the way they bend them */
+        var wo = G(1), wl = null;
+        [[196, 0.2], [294, 0.09]].forEach(function (v) {
+          var o = audioCtx.createOscillator(), g = G(0); o.type = 'sine';
+          o.frequency.setValueAtTime(v[0], t); o.frequency.exponentialRampToValueAtTime(v[0] * 2.1, t + 0.9); o.frequency.exponentialRampToValueAtTime(v[0] * 0.75, t + 2.6);
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v[1] * WHALE, t + 0.35); g.gain.exponentialRampToValueAtTime(0.0006, t + 2.8);
+          chain(o, g, wo); o.start(t); o.stop(t + 2.9); wl = o;
+        });
+        wo.connect(sfxBus); chain(wo, G(0.8), desk.plate); /* it sings into the whole bay */
+        done(wl, wo);
+        sweep('lowpass', 1400, 300, 1.6, SPLASH * 0.4, 0.08, 0);
+      }
+      if (s2 > 0 && s2 < 0.4 && fly.s2 <= 0) { sweep('lowpass', 2000, 180, 2.6, SPLASH, 0.06, 0.15, 0.8, [0.15, 0.3]); sweep('highpass', 2500, 5000, 1.2, SPLASH * 0.25, 0.03, 0.15, 0.7, [0.15, 0.3]); }
+      /* the news helicopter: blades as noise chopped eleven times a second
+         over a turbine whine, on the side of the frame it flies on. As it
+         peels away the blades slow in the ear before they fade. */
       var h = c.heli ? c.sI : 0;
-      if (h > 0.05 && !heliG) {
-        var n = audioCtx.createBufferSource(), lp = audioCtx.createBiquadFilter(), chop = audioCtx.createGain(), lfo = audioCtx.createOscillator(), dep = audioCtx.createGain();
-        n.buffer = noiseBuf; n.loop = true; lp.type = 'lowpass'; lp.frequency.value = 230; chop.gain.value = 0.5; dep.gain.value = 0.5; lfo.frequency.value = 11;
-        heliG = audioCtx.createGain(); heliG.gain.value = 0; lfo.connect(dep); dep.connect(chop.gain); n.connect(lp); lp.connect(chop); chop.connect(heliG); heliG.connect(sfxBus); n.start(); lfo.start();
+      if (h > 0.05 && !heli) {
+        var lfo = audioCtx.createOscillator(), chop = G(0.5), slap = G(0.5), wh = audioCtx.createOscillator(), hw = G(0.012);
+        heli = { out: G(0), pan: PAN(0), lfo: lfo, v: 0 };
+        lfo.type = 'sawtooth'; lfo.frequency.value = 11; chain(lfo, G(0.5), chop.gain); chain(lfo, G(0.5), slap.gain);
+        chain(reel(0.7), BQ('lowpass', 230), chop, heli.out); chain(reel(1.2), BQ('bandpass', 1300, 1.4), G(0.3), slap, heli.out);
+        wh.type = 'sawtooth'; wh.frequency.value = 1180; chain(wh, BQ('bandpass', 1180, 6), hw, heli.out);
+        chain(heli.out, heli.pan, sfxBus); lfo.start(0); wh.start(0);
       }
-      if (heliG && Math.abs(h - (heliG.v || 0)) > 0.02) { heliG.v = h; heliG.gain.setTargetAtTime(h * 0.24, audioCtx.currentTime, 0.2); }
+      if (heli && Math.abs(h - heli.v) > 0.02) {
+        heli.v = h;
+        heli.out.gain.setTargetAtTime(h * HELI, t, 0.2);
+        heli.lfo.frequency.setTargetAtTime(11 * (0.86 + 0.14 * h), t, 0.4);
+        if (heli.pan.pan) heli.pan.pan.setTargetAtTime(port ? 0.55 : -0.55, t, 0.3);
+      }
     }
     fly.jet = jt; fly.bolt = c.bolt; fly.whale = s1; fly.s2 = s2;
   }
+
+  /* ---------- everybody else on the road ----------
+     A car going the other way is a second of sound with a shape: nothing,
+     then all of it at once, then lower and gone. The 3D set keeps its
+     traffic as arithmetic on the clock and the odometer ("traffic" in
+     src/drive/fx/world3d.js: sixteen cars, each a lap of 900 m) and puts no
+     cue for it on the sheet, so the same sum is done here to know when one
+     goes by. If that loop changes, this follows it. The ear is in the car. */
+  var hash = function (i, k) {
+    var t = Math.imul((i | 0) + 0x6D2B79F5 | 0, 1597334677) ^ Math.imul((k | 0) + 977, 3812015801 | 0);
+    t = Math.imul(t ^ t >>> 15, 1 | t); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  var cars = null, passes = 0;
+  function traffic(P) {
+    var t = audioCtx.currentTime, time = B3D.clock !== undefined ? B3D.clock : lastNow / 1000, i, c;
+    if (!cars) for (cars = [], i = 0; i < 16; i++) cars.push({ on: i < 9, v: i < 9 ? -(24 + hash(i, 1) * 8) : 12 + hash(i, 1) * 5, x: hash(i, 2) * 900 + i * 61, f: 62 + 50 * hash(i, 7), at: 0 });
+    if (!hot() || !Math.imul) return;
+    for (i = 0; i < 16; i++) {
+      c = cars[i];
+      var s = (((c.x + time * c.v - st3.d + 450) % 900) + 900) % 900 - 450; /* metres up the road from us */
+      var vr = st3.v - c.v, tp = s / vr; /* closing speed; seconds until it is alongside */
+      /* (faster than any car closes on another is a jump along the tape, not a pass) */
+      if (!(tp > 0.02 && tp < 0.5) || Math.abs(vr) < 8 || Math.abs(vr) > 150 || t - c.at < 2) continue;
+      /* the same borders the picture dims them at: the kerb lane empties at the city line, the other side thins out on the expressway */
+      var odd = i % 2 ? smooth((P - 0.82) / 0.12) : 1;
+      var vis = c.on ? (i % 5 ? 1 - smooth((P - 2.55) / 0.1) : 1 - smooth((P - 3.8) / 0.15)) * odd : (1 - smooth((P - 1.5) / 0.16)) * odd;
+      if (vis < 0.25) continue;
+      c.at = t; passes++;
+      goBy(tp, Math.abs(vr), c.on ? -1 : 1, PASS * vis * (0.55 + 0.45 * hash(i, 9)) * (c.on ? 1 : 0.6), c.f);
+    }
+  }
+  /* One pass, as geometry: 5.6 m off to one side at its nearest. Loudness
+     goes as one over the distance, the pitch of everything it makes as the
+     speed it is closing at (Doppler), and it crosses the frame as it goes. */
+  function goBy(tp, vr, side, lv, f) {
+    var n = 36, dur = tp + 0.8, t = audioCtx.currentTime + 0.005, amp = new Float32Array(n), pn = new Float32Array(n), air = new Float32Array(n), note = new Float32Array(n), k;
+    for (k = 0; k < n; k++) {
+      var x = vr * (k / (n - 1) * dur - tp), d = Math.sqrt(31.4 + x * x), dop = 1 / (1 + vr / 343 * x / d);
+      amp[k] = lv * 5.6 / d * smooth(k / 3) * smooth((n - 1 - k) / 6);
+      pn[k] = side * 0.9 * 5.6 / d; air[k] = 950 * dop * (0.7 + 0.3 * 5.6 / d); note[k] = f * dop;
+    }
+    var src = audioCtx.createBufferSource(), bp = BQ('bandpass', 950, 0.6), o = audioCtx.createOscillator(), g = G(0), p = PAN(0);
+    src.buffer = noiseBuf; src.loop = true; o.type = 'sawtooth';
+    try {
+      bp.frequency.setValueCurveAtTime(air, t, dur); o.frequency.setValueCurveAtTime(note, t, dur);
+      g.gain.setValueCurveAtTime(amp, t, dur); if (p.pan) p.pan.setValueCurveAtTime(pn, t, dur);
+    } catch (e) { return; }
+    chain(src, bp, g); chain(o, BQ('lowpass', 700, 1.5), G(0.45), g); chain(g, p, sfxBus); p.connect(tunIn);
+    src.start(t, Math.random() * 1.5); o.start(t); src.stop(t + dur + 0.02); o.stop(t + dur + 0.02);
+    done(o, p);
+  }
+
+  /* The code: the gearbox drops a cog and the engine does the rest
+     (carSync reads the same turboLeft). This is only the bottle opening,
+     and it stays open for as long as the picture does. */
   AE.rev = function () {
-    if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
-    var t = audioCtx.currentTime;
-    var o = audioCtx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(70, t);
-    o.frequency.exponentialRampToValueAtTime(330, t + 0.8);
-    o.frequency.exponentialRampToValueAtTime(120, t + 1.5);
-    var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2;
-    bp.frequency.setValueAtTime(300, t);
-    bp.frequency.exponentialRampToValueAtTime(1400, t + 0.8);
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.3, t + 0.06);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
-    o.connect(bp); bp.connect(g); g.connect(sfxBus);
-    o.start(t); o.stop(t + 1.7);
-    noiseVoice(t, 0.5, 'bandpass', 900, 1.2, 0.12, sfxBus);
-    /* the bottle opens, and stays open for as long as the picture does */
-    sweep('bandpass', 380, 3800, 4.2, 0.22, 0.25, 0, 1.4); sweep('lowpass', 420, 90, 2.4, 0.5, 0.03, 0);
+    if (!hot()) return;
+    if (eng) eng.next = 0;
+    sweep('bandpass', 900, 2400, 0.5, REV * 0.5, 0.02, 0, 1.2);
+    sweep('bandpass', 380, 3800, 4.2, REV * 0.45, 0.25, 0, 1.4, [-0.3, 0.3]); sweep('lowpass', 420, 90, 2.4, REV, 0.03, 0);
   };
 
   /* ---------- FX toggle ---------- */
   var fxBtn = $('#fxBtn');
   function applyFxUI() {
     if (!fxBtn) return;
-    fxBtn.textContent = RM ? 'FX [Off]' : 'FX [On]';
+    /* the bracket is a span so a narrow dash can drop it: there the key
+       itself shows the state (struck through when off) */
+    fxBtn.innerHTML = 'FX<span class="st">[' + (RM ? 'Off' : 'On') + ']</span>';
     fxBtn.setAttribute('aria-pressed', RM ? 'false' : 'true');
   }
   function applyRM(v) {
     RM = v;
     document.documentElement.classList.toggle('rm', RM);
     applyFxUI();
-    lastStaticIx = -1; lastDrawnT = -9;
+    lastStaticIx = -1; lastDrawnT = -9; wake();
     if (driftC) driftC.style.opacity = 0;
     if (RM) {
       /* stale inline motion residue would freeze the slideshow off-pose */
-      scenes.forEach(function (s) { s.style.removeProperty('--dx'); s.style.removeProperty('--dy'); });
+      scenes.forEach(function (s) { s.style.removeProperty('--dy'); });
       car.style.removeProperty('transform');
+      document.documentElement.classList.remove('quiet'); /* static pages keep their controls */
     }
   }
   if (fxBtn) {
@@ -1792,15 +2057,22 @@
   /* ---------- Ignition ---------- */
   layout();
   resizeCanvas();
+  relaid();
+  /* the end card is set in the tape's own faces: when they replace the
+     system ones its height, and the page's, can change */
+  try { document.fonts.ready.then(relaid); } catch (e) {}
   /* Deep links: #trk04 (or ?trk=4) lands mid-track; #t=5.9 (or ?t=5.9)
      lands at a journey time. Query forms exist because headless fragment
      captures fire early — and they survive link unfurlers that strip hashes. */
   (function hashJump() {
     var ref = location.hash + ' ' + location.search;
-    /* capture-rig extras: &audio=1 tunes in without a gesture (only works
-       where the browser's autoplay policy allows it, i.e. test harnesses) */
-    if (/[#?&]audio=1/.test(ref)) setTimeout(function () { setAudio(true); }, 30);
-    var vm = /[#?&]vt=([0-9.]+)/.exec(ref);
+    /* Capture-rig extras, and only for a rig (a debug switch in the address
+       or a driven browser): in a visitor's link they do nothing. &audio=1
+       tunes in without a gesture, where the browser's autoplay policy
+       allows it; &vt=N pins the film at that journey time. */
+    var rig = !!(window.ACI && ACI.GL && ACI.GL.debug);
+    if (rig && /[#?&]audio=1/.test(ref)) setTimeout(function () { setAudio(true); }, 30);
+    var vm = rig && /[#?&]vt=([0-9.]+)/.exec(ref);
     if (vm && isFinite(parseFloat(vm[1]))) { vtForce = clamp(parseFloat(vm[1]), 0, 6); return; }
     var m = /(?:^|[#?&])trk=?0?([1-6])(?:$|[^0-9])/.exec(ref);
     var y = -1;
@@ -1835,17 +2107,110 @@
      every card, never enough to drag.
      ============================================================ */
   var CRUISE_SECS = 85;
-  var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0, cruiseMax = 0;
+  var startedAt = -1e9, grabbedAt = -1e9; /* a double click is one press, and the tap that takes the wheel is not also a Play */
+  var cruising = false, rolling = false, cruiseLastT = 0, cruiseFloat = 0, cruiseV = 0;
   var playCue = $('#playCue'), cruiseBtn = $('#cruiseBtn');
+  /* THE PLAY KEY. #playCue is dressed as the medallion by the shared script
+     (src/shared/playkey.js), and the press is that script's: the cap going
+     down, PLAY on the picture, the deck's clunk. What this page tells it
+     is where things stand:
+       gone    the key is not on offer: the tape is running (it is seen to
+               go down for a third of a second first), or the title card is
+               not up. html.pk-first goes with it, and the dash and the
+               exits take their amber back (stylesheet).
+       latch   the cap stays down for as long as the deck drives, like a
+               deck's Play, and like the aria-pressed beside it (cruiseUI).
+       .rest   nobody can see it, so its loops stop (stylesheet): at once
+               when the card is dark, after the fade when the tape runs.
+       says    with the radio already on, a press starts the drive and
+               nothing else. The key does not ask for sound twice: where
+               it promised "Sound on" it says what the radio's own key
+               says, "On air". Written a moment late and never while the
+               deck drives, so the words do not change under a finger (the
+               tap that "Tap for sound" waits for can be this key's own). */
+  var PK = window.ACI && ACI.playKey, keyT = 0, saysT = 0, keySaid = false;
+  function keyState() {
+    if (!PK || !playCue) return;
+    var op = sceneOps[0];
+    PK.gone(playCue, cruising || !(op > 0.5));
+    clearTimeout(keyT);
+    if (!op || !cruising) playCue.classList.toggle('rest', !op);
+    else keyT = setTimeout(function () { playCue.classList.add('rest'); }, PK.SEEN_MS + 460);
+    clearTimeout(saysT);
+    saysT = setTimeout(keySays, 400);
+  }
+  function keySays() {
+    var on = !!AE.on;
+    if (cruising || on === keySaid) return;
+    keySaid = on;
+    PK.text(playCue, null, (on ? 'On air' : 'Sound on') + ' \u00B7 hands off');
+    playCue.setAttribute('aria-label', 'Press play: ' + (on ? 'the radio is on' : 'sound on') + ', and the tape drives itself to the end');
+  }
   function cruiseUI() {
     if (cruiseBtn) {
-      cruiseBtn.innerHTML = cruising ? '&#9632; Cruise<span class="livedot"></span>' : '&#9654; Play';
+      /* one name, pressed or not (it sits beside the radio, where a bare
+         "Play" read as a music control); the glyph and the lit key say which */
+      cruiseBtn.innerHTML = cruising ? '&#9632; Auto Drive<span class="livedot"></span>' : '&#9654; Auto Drive';
       cruiseBtn.classList.toggle('on', cruising);
       cruiseBtn.setAttribute('aria-pressed', cruising ? 'true' : 'false');
-      cruiseBtn.setAttribute('aria-label', cruising
-        ? 'Stop auto drive' : 'Auto drive: play the journey to the end');
     }
     if (playCue) playCue.setAttribute('aria-pressed', cruising ? 'true' : 'false');
+    if (PK && playCue) {
+      PK.latch(playCue, cruising); keyState();
+      if (!cruising) keySays(); /* the key is on its way back: it comes back saying the right thing */
+    }
+    root.classList.toggle('cruising', cruising);
+    stir(!cruising);
+    awake(cruising);
+  }
+  /* Cruise is the film playing, so the chrome steps back: after 2.5 s
+     without a sign of a hand, html.quiet fades it (stylesheet). Any pointer
+     movement, key or focus brings it back; a touch also takes the wheel.
+     Not with FX off: there nothing on the page moves unless asked. */
+  var quietT = 0, wakingT = 0;
+  function stir(stopped) {
+    clearTimeout(quietT);
+    if (stopped && root.classList.contains('quiet')) {
+      /* the touch that took the wheel must not also press whichever key
+         fades back in under the finger: its click lands after this runs */
+      root.classList.add('waking');
+      clearTimeout(wakingT);
+      wakingT = setTimeout(function () { root.classList.remove('waking'); }, 450);
+    }
+    root.classList.remove('quiet');
+    if (cruising && !RM) quietT = setTimeout(function () {
+      if (!cruising || RM) return;
+      /* a keyboard parked on a control keeps it in view (the stylesheet says
+         the same with :has(), which older Firefox does not read) */
+      var a = document.activeElement, kb = false;
+      try { kb = !!(a && a.closest && a.closest('.dash, .exits, .rail') && a.matches(':focus-visible')); } catch (e) {}
+      if (kb || AE.asking) stir(); else root.classList.add('quiet'); /* (the dash is asking for a tap: it stays) */
+    }, 2500);
+  }
+  ['pointermove', 'keydown', 'focusin'].forEach(function (t) {
+    addEventListener(t, function () { if (cruising) stir(); }, { passive: true, capture: true });
+  });
+  /* A film that plays itself has to hold the screen: scrolling from script
+     does not reset a phone's idle timer, and the one thing that does (a
+     touch) takes the wheel. Held only while the deck drives. The browser
+     drops the lock on tab-hide, which is also where cruise stops. Refusals
+     (Low Power Mode, no support) are silent: the film just is not protected. */
+  var wakeLock = null, wakeAsked = false;
+  function awake(on) {
+    try {
+      if (!on) {
+        if (wakeLock) { var held = wakeLock, r; wakeLock = null; r = held.release(); if (r && r.catch) r.catch(function () {}); }
+        return;
+      }
+      if (wakeLock || wakeAsked || !navigator.wakeLock || document.hidden) return;
+      wakeAsked = true;
+      navigator.wakeLock.request('screen').then(function (l) {
+        wakeAsked = false;
+        if (!cruising) { l.release(); return; } /* stopped while the request was out */
+        wakeLock = l;
+        l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+      }, function () { wakeAsked = false; });
+    } catch (e) { wakeAsked = false; }
   }
   /* cruising: the light on the button. rolling: the deck is still writing
      the scroll. They differ while the car coasts to a stop. */
@@ -1855,11 +2220,11 @@
     cruiseLastT = now;
     /* someone else moved the tape (anchor, restore) — re-sync, don't fight */
     if (Math.abs(scrollY - cruiseFloat) > 4) cruiseFloat = scrollY;
-    var top = (trackH - vh) / CRUISE_SECS, left = Math.max(0, cruiseMax - cruiseFloat);
+    var top = (trackH - vh) / CRUISE_SECS, left = Math.max(0, tapeEnd - cruiseFloat);
     /* pull away over a second and a bit; brake for the end of the tape */
     var want = cruising ? Math.min(top, left / 0.9 + 3) : 0;
     cruiseV += (want - cruiseV) * (1 - Math.exp(-dt * (cruising ? 1.7 : 3)));
-    cruiseFloat = Math.min(cruiseMax, cruiseFloat + cruiseV * dt);
+    cruiseFloat = Math.min(tapeEnd, cruiseFloat + cruiseV * dt);
     scrollTo(0, cruiseFloat);
     if (left < 1) { setCruise(false); stopRoll(); return; }
     if (!cruising && cruiseV < 2) { stopRoll(); return; }
@@ -1875,29 +2240,45 @@
     if (now && rolling) stopRoll();
     if (on === cruising) return;
     cruising = on;
+    if (on) startedAt = performance.now();
     cruiseUI();
     if (!on) return;
     /* html { scroll-behavior: smooth } would turn every per-frame
        scrollTo into a self-cancelling smooth animation (net zero
        movement) — force instant stepping while the deck drives */
     document.documentElement.style.scrollBehavior = 'auto';
-    cruiseMax = document.documentElement.scrollHeight - innerHeight;
+    relaid();
     /* PLAY at the very end of the tape rewinds it first */
-    if (scrollY >= cruiseMax - 2) scrollTo(0, 0);
+    if (scrollY >= tapeEnd - 2) scrollTo(0, 0);
     cruiseFloat = scrollY;
-    /* pressing PLAY on a tape deck plays the sound too — a real
-       activation, so the resume is legal; prior explicit off wins */
+    /* A press that starts the drive is a real activation, so a radio the
+       listener already chose may start here. Press Play has just said so
+       itself (its listener in NIGHT DRIVE FM runs first); Auto Drive only
+       resumes a choice made earlier, and after an off it drives silent. */
     if (audioWanted && !AE.on) setAudio(true, true);
     if (!rolling) { rolling = true; requestAnimationFrame(function (t) { cruiseLastT = t; requestAnimationFrame(cruiseFrame); }); }
   }
   if (playCue) playCue.addEventListener('click', function () { setCruise(!cruising); });
   if (cruiseBtn) cruiseBtn.addEventListener('click', function () { setCruise(!cruising); });
+  /* Play is a toggle for a keyboard that is still on it (focus keeps the key
+     in view while the deck drives). A press that stops the tape is not a
+     Play, so it must not reach the key's own answer, PLAY on the picture and
+     the transport taking up: it is taken here on its way down, after the
+     delegated listener in NIGHT DRIVE FM has given it the ordinary click. */
+  document.addEventListener('click', function (e) {
+    if (!playCue || !e.target || !playCue.contains(e.target)) return;
+    if (!cruising) { if (performance.now() - grabbedAt < 700) { e.stopPropagation(); e.preventDefault(); } return; }
+    e.stopPropagation();
+    setCruise(false);
+  }, true);
   /* taking the wheel disengages instantly */
   addEventListener('wheel', function () { setCruise(false, true); }, { passive: true });
   function grab(e) {
     /* dash controls (FM/FX) and the play keys themselves don't count: a tap
        on Stop that already stopped here would start again on its click */
-    if (e.target && e.target.closest && e.target.closest('.dash, .btn-play')) return;
+    if (e.target && e.target.closest && e.target.closest('.dash, #playCue')) return;
+    if (AE.ask && AE.ask(e)) return; /* "Tap for sound": this press is for the radio, the deck keeps driving */
+    if (cruising) { if (performance.now() - startedAt < 600) return; grabbedAt = performance.now(); }
     setCruise(false, true);
   }
   addEventListener('touchstart', grab, { passive: true });
@@ -1916,10 +2297,14 @@
 
   read();
   snap();
-  start3d();
+  /* a page that is only being prerendered (Side A does that on hover) takes
+     no GPU: the flat drive is painted, and the 3D set starts when it is opened */
+  if (document.prerendering) document.addEventListener('prerenderingchange', function () { start3d(); wake(); }, { once: true });
+  else start3d();
   requestAnimationFrame(function (t0) { lastNow = t0; requestAnimationFrame(frame); });
   if (use3d) { firstPaint = true; } /* the CSS sunset covers the compile */
   else render(RM ? (curT < 1 ? 0.2 : clamp(Math.floor(curT), 0, 5) + 0.5) : curT, 0);
   choreo(curT);
+  keyState();
 })();
 </script>

@@ -44,8 +44,25 @@
   /* Event bus for the 3D modules in src/fx (contract: docs/immersion.md).
      A listener that throws must never take the house script with it. */
   var subs = {};
+  /* ...and must never vanish either: it goes in the logbook ?diag=1 reads
+     (ACI.GL.oops, src/fx/00-gl.js, which loads after this script) */
+  function oops(who, e) {
+    var G = window.ACI && window.ACI.GL;
+    if (G) G.oops(who, e); else if (window.console) console.warn('[aci] ' + who + ': ' + (e && e.message || e));
+  }
+  /* Rig hooks (skip a record, force the intercept, write the trip log) live
+     in ACI.dbg and exist only under a debug switch or in a driven browser:
+     the rule of ACI.GL.debug, restated because this script runs first. The
+     old global name rides behind the same gate for capture scripts. */
+  var DBG = /[?&#](gl=[01]|diag=1|debug=1)/.test(location.search + ' ' + location.hash) || navigator.webdriver === true;
+  function dbg(name, fn, old) {
+    if (!DBG) return;
+    var A = window.ACI = window.ACI || {};
+    (A.dbg = A.dbg || {})[name] = fn; if (old) window[old] = fn;
+  }
+  var tripLog = null; /* the dash log's writer, once the dash has built it */
   function emit(ev, data) {
-    (subs[ev] || []).forEach(function (fn) { try { fn(data); } catch (e) {} });
+    (subs[ev] || []).forEach(function (fn) { try { fn(data); } catch (e) { oops('on ' + ev, e); } });
   }
 
   /* ---------- Shared ticker (single rAF loop) ---------- */
@@ -55,7 +72,7 @@
     rafId = null; /* consumed; reset first so a throw can't strand a stale id */
     for (var i = tasks.length - 1; i >= 0; i--) {
       var r;
-      try { r = tasks[i](t); } catch (err) { r = false; }
+      try { r = tasks[i](t); } catch (err) { r = false; oops('ticker', err); }
       if (r === false) tasks.splice(i, 1);
     }
     if (tasks.length) rafId = requestAnimationFrame(loop);
@@ -71,35 +88,83 @@
      after this script, sets ACI.bootShow, and then takes over the keys and
      presses. If it never arrives, any key or tap still lifts the curtain. */
   var boot = $('#boot');
+  /* Seen: this tab for the session, this device for a week. A door is for
+     the first visit; somebody who comes back on Thursday has a site to use.
+     (The same test, inline, hides the curtain in src/03-body.html before the
+     rest of the document has arrived. Replay Intro clears both.) */
+  var BOOT_TTL = 7 * 864e5;
+  function bootSeen() {
+    if (store.get('aci_boot')) return true;
+    try { var at = +localStorage.getItem('aci_boot'); return at > 0 && Date.now() - at < BOOT_TTL; } catch (e) { return false; }
+  }
+  /* The cold open has the stage to itself: modules with heavy start-up work
+     for screens nobody can see yet (the world, the title) queue here and run
+     when the show says its film is standing or over, when the curtain goes,
+     or at once when there is no curtain. Late callers run at once. */
+  var stageQ = [];
+  function stageGo() {
+    var q = stageQ; stageQ = null;
+    if (!q) return;
+    /* one module's failed start-up must not cost the others theirs, and it
+       goes in the logbook like any listener's */
+    q.forEach(function (fn) { try { fn(); } catch (e) { oops('stage', e); } });
+    emit('stage');
+  }
+  (window.ACI = window.ACI || {}).onStage = function (fn) { if (stageQ) stageQ.push(fn); else fn(); };
+  window.ACI.stage = stageGo;
   function dismissBoot() {
     if (!boot || boot.classList.contains('out')) return;
     boot.classList.add('out');
     document.documentElement.classList.remove('bt-on'); /* the show may have died holding the page's lettering */
     store.set('aci_boot', '1');
+    try { localStorage.setItem('aci_boot', String(Date.now())); } catch (e) {}
+    stageGo();
     emit('boot');
     setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); boot = null; }, 620);
     document.removeEventListener('keydown', plainExit);
   }
-  function plainExit() { if (!window.ACI || !window.ACI.bootShow) dismissBoot(); }
-  if (boot) {
-    if (store.get('aci_boot')) {
-      boot.parentNode.removeChild(boot); boot = null;
-    } else {
-      boot.addEventListener('pointerdown', plainExit);
-      document.addEventListener('keydown', plainExit);
-      /* Deadline in seconds somebody could actually have been watching: a tab
-         opened in the background (or prerendered) keeps its opening night. */
-      var bootLeft = RM ? 1200 : 1800, bootLast = performance.now(), bootHid = document.hidden;
-      (function due() {
-        var n = performance.now();
-        if (!bootHid && !document.hidden) bootLeft -= n - bootLast;
-        bootLast = n; bootHid = document.hidden;
-        if (bootLeft <= 0) dismissBoot();
-        if (boot && !boot.classList.contains('out')) setTimeout(due, Math.max(20, Math.min(bootLeft, 400)));
-      })();
-      (window.ACI = window.ACI || {}).endBoot = dismissBoot;
-      window.ACI.holdBoot = function (ms) { bootLeft = ms; bootLast = performance.now(); };
-    }
+  /* Before the show arrives the curtain is a blue screen that offers nothing
+     but Skip, and its script is usually a second away: a reflex tap or a Tab
+     in that second must not cost somebody the film. Reaching for the page
+     (Skip, Escape, a scroll) always lifts it; anything at all lifts it once
+     the show is late or is plainly not coming. */
+  function plainExit(e) {
+    if (window.ACI && window.ACI.bootShow) return;
+    var key = e && e.type === 'keydown';
+    if (key && (e.ctrlKey || e.metaKey || e.altKey || /^(Shift|Control|Alt|Meta|Tab|CapsLock)$/.test(e.key))) return;
+    if (!e || bootWatched > 2500 || document.readyState !== 'loading' ||
+        (key ? /^(Escape|ArrowDown|PageDown|End)$/.test(e.key) : e.type === 'wheel' ? e.deltaY > 0 : e.target && e.target.closest && e.target.closest('#bootSkip'))) dismissBoot();
+  }
+  if (boot && bootSeen()) { boot.parentNode.removeChild(boot); boot = null; }
+  if (!boot) stageGo();
+  else {
+    /* on the click, not the press: a curtain that lifts under a finger hands
+       the rest of that tap to whatever link was behind it */
+    boot.addEventListener('click', plainExit);
+    boot.addEventListener('wheel', plainExit, { passive: true });
+    var bootY = null;
+    boot.addEventListener('touchstart', function (e) { bootY = e.touches[0].clientY; }, { passive: true });
+    boot.addEventListener('touchmove', function (e) { if (bootY !== null && bootY - e.touches[0].clientY > 60) plainExit(); }, { passive: true });
+    document.addEventListener('keydown', plainExit);
+    /* Deadline in seconds somebody could actually have been watching: a tab
+       opened in the background (or prerendered) keeps its opening night. And
+       it only runs once the document has parsed: on a slow link the show's
+       script is still on the wire, and a deadline counted from here would
+       cancel the cold open before it had arrived. A load that never finishes
+       still gets its page: 20 watched seconds without a show is the limit. */
+    var bootLeft = RM ? 1200 : 1800, bootLast = performance.now(), bootHid = document.hidden, bootWatched = 0;
+    (function due() {
+      var n = performance.now(), show = !!(window.ACI && window.ACI.bootShow);
+      if (!bootHid && !document.hidden) {
+        bootWatched += n - bootLast;
+        if (show || document.readyState !== 'loading') bootLeft -= n - bootLast;
+      }
+      bootLast = n; bootHid = document.hidden;
+      if (bootLeft <= 0 || (!show && bootWatched > 20000)) dismissBoot();
+      if (boot && !boot.classList.contains('out')) setTimeout(due, Math.max(20, Math.min(bootLeft, 400)));
+    })();
+    window.ACI.endBoot = dismissBoot;
+    window.ACI.holdBoot = function (ms) { bootLeft = ms; bootLast = performance.now(); };
   }
 
   /* ---------- FX toggle (on-page pause for all motion, WCAG 2.2.2) ---------- */
@@ -149,7 +214,7 @@
   /* A tune, not a cut: snow swells in, thins out, and is gone well before the
      picture settles. One swell however many keys are hit, so it can never add
      up to a strobe. `ride` (ms) is how long the channel number stays up. */
-  var SWELL = 200, SNOW = 980, burstEnd = 0;
+  var SWELL = 200, SNOW = 980, LABEL = 900, burstEnd = 0, labelT = 0;
   function burst(ch, name, done, ride) {
     if (RM || !sctx || carBusy) { if (done) done(); return; }
     var now0 = performance.now(), hold = Math.max(SNOW, ride || 0);
@@ -157,6 +222,10 @@
       chlabel.querySelector('.num').textContent = ch;
       chlabel.querySelector('.name').textContent = name;
       chlabel.classList.add('on');
+      /* the number is a flash of OSD at take-off, not a caption for the
+         flight: it is gone before the page lands on anything */
+      clearTimeout(labelT);
+      labelT = setTimeout(function () { chlabel.classList.remove('on'); }, Math.min(hold, LABEL));
     }
     if (AE.on && AE.blip) AE.blip();
     /* Already between channels: change the number, keep the snow we have */
@@ -240,7 +309,9 @@
       if (done) done(true);
       return 0;
     }
-    var ms = Math.min(2600, 480 + 540 * Math.sqrt(far));
+    /* one screen in about 0.85 s, ten or more in 1.9 s: the static over a
+       hop lasts about a second, and the flight should not much outlive it */
+    var ms = Math.min(1900, 380 + 470 * Math.sqrt(far));
     var t00 = performance.now(), put = from, prevT = t00;
     /* a trackpad fling still coasting when the link was hit is not a new
        input: wait for the coast to pause or be pushed again */
@@ -290,6 +361,9 @@
   var navEl = $('.tapenav');
   var navLinks = $$('.tapenav a');
   var chFlashT = null, litEl = null, hereEl = null, ink = null;
+  /* What counts as a channel. A key may carry data-ch and an id as well
+     (Send Us There): that is a way to a channel, never one itself. */
+  var CHANNELS = '.hero[data-ch][id], .channel[data-ch][id]';
   /* One underline that travels. Without this script the active link keeps its
      own, see .tapenav a.active. */
   if (navEl) {
@@ -301,6 +375,11 @@
     var l = null;
     navLinks.forEach(function (a) { if (a.classList.contains('active')) l = a; });
     if (!ink || !l || !l.offsetWidth) return;
+    /* The Contact key is pinned to the bar's edge on phones and fills when it
+       is the channel: an underline that scrolls with the strip would part
+       company with it. */
+    ink.style.opacity = l.classList.contains('navcta') ? '0' : '';
+    if (l.classList.contains('navcta')) { navEl.classList.add('inked'); return; }
     if (jump) ink.style.transition = 'none';
     ink.style.transform = 'translateX(' + l.offsetLeft + 'px) scaleX(' + (l.offsetWidth / 100) + ')';
     navEl.classList.add('inked');
@@ -326,7 +405,7 @@
       if (on) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current');
       /* Where the bar scrolls (phones, tablets) the lit channel follows
          you; scrollLeft only, so the page itself never moves. */
-      if (on && navEl && navEl.scrollWidth > navEl.clientWidth + 2) {
+      if (on && navEl && navEl.scrollWidth > navEl.clientWidth + 2 && !l.classList.contains('navcta')) {
         navEl.scrollTo({ left: l.offsetLeft - (navEl.clientWidth - l.offsetWidth) / 2, behavior: RM ? 'auto' : 'smooth' });
       }
     });
@@ -335,8 +414,12 @@
   /* The dial goes straight to the destination and stays there: the channels
      we fly over on the way do not get to flash past on it. */
   function tuneTo(target) {
+    if (AE.spool) AE.spool(target);
     var ms = glideTo(target, function (arrived) {
       if (arrived) hereEl = target;
+      /* A flight somebody stopped never reaches the channel it announced:
+         take the big number down now, not when the trip would have ended. */
+      else burstEnd = Math.min(burstEnd, performance.now() + 150);
       light(hereEl || target);
     });
     if (ms) light(target);
@@ -363,7 +446,7 @@
     /* One line across the viewport decides, not a visible fraction: sections
        taller than the screen can never reach 35% and used to stay unlit. */
     }, { rootMargin: '-42% 0px -57% 0px', threshold: 0 });
-    $$('[data-ch][id]').forEach(function (s) { io.observe(s); });
+    $$(CHANNELS).forEach(function (s) { io.observe(s); });
     /* The End key lands on open sky and the footer, where no channel crosses
        that line: the dial would keep whatever it said at take-off. */
     new IntersectionObserver(function (es) {
@@ -398,36 +481,68 @@
   } catch (e) {}
 
   /* ============================================================
-     ACI SKYWAVE 99.9 FM — all synthesized in WebAudio, all original,
-     off by default. Music -> musicBus, effects -> sfxBus, both through
-     one compressor. Tape hiss sits underneath at 0.01.
+     ACI SKYWAVE 99.9 FM — all synthesized in WebAudio, all original, and
+     silent until somebody asks for it. The sound itself (master chain, drum
+     kit, synths, UI kit, the player that reads a record) is the shared desk,
+     src/shared/desk.js. This is the station: four records as data, the
+     clock that books them, and the rules for when the radio may speak.
+     Contract and measurements: docs/sound.md.
      ============================================================ */
   var audioBtn = $('#audioBtn');
   var npTicker = $('#npTicker'), npText = $('#npText');
-  var audioCtx = null, masterGain = null, comp = null, musicBus = null, sfxBus = null, delaySend = null;
-  var noiseBuf = null, hissGain = null, analyser = null;
-  var radioTimer = null, radioStep = 0, radioNextT = 0;
-  var trackIdx = 0, trackTimer = null;
+  var DESK = window.ACI && window.ACI.desk;
+  var desk = null, audioCtx = null, sfxBus = null, noiseBuf = null, analyser = null;
+  var radioTimer = null, radioNextT = 0, player = null;
+  var trackIdx = 0, pendingTrack = -1;
   var autoOnAt = -1; /* when the primer (not a click) committed the radio on */
+  var DUCK = 0.14;   /* how far the record drops back under the numbers station */
 
   var NOTE_IDX = { 'C': 0, 'C#': 1, 'D': 2, 'D#': 3, 'E': 4, 'F': 5, 'F#': 6, 'G': 7, 'G#': 8, 'A': 9, 'A#': 10, 'B': 11 };
   function freq(n) {
     var m = /^([A-G]#?)(\d)$/.exec(n);
     return 440 * Math.pow(2, ((NOTE_IDX[m[1]] + (parseInt(m[2], 10) + 1) * 12) - 69) / 12);
   }
+  function also(base, more) { var o = {}, k; for (k in base) o[k] = base[k]; for (k in more) o[k] = more[k]; return o; }
 
-  /* Four ACTUAL tracks, not four titles over one loop. Each is 8 bars of
-     data the same playStep engine reads: tempo, progression, pad voicings,
-     arp figures, drum patterns, pad brightness, and a bars-7/8 lead phrase.
-     Rotation happens at a loop boundary under a station-ident sting. */
-  var BASS = [0, 2, 4, 6, 8, 10, 12, 14]; /* steps; even index = root, odd = octave up */
+  /* Four records, each its own tempo, key, groove and singer. A record is
+     data for the desk's player (docs/sound.md, "A record"): a form in
+     four-bar blocks, what every player does in each kind of section, and
+     the tunes. Patterns are sixteen characters, one per sixteenth.
+       kick  x hit, o soft            snare x hit, g ghost, r rim
+       hat   x closed, c soft, o open  bass  r root, R octave, f fifth, s seventh, _ hold
+     The player adds the fills, risers and crashes where sections change.
+     D is the last chorus: the same notes with everybody leaning in and bells
+     on the tune, so the record ends bigger than its first chorus. `level`
+     is a record's own fader, for holding the four to one loudness. */
+  var CH_C = { /* Chrome Horizon's chorus */
+    kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.xxx.xxx.xxx.o.',
+    bass: 'rrRrrrRrrrRrrrRr', arp: 1, open: 1, pad: 2600, lead: 'hook', crash: 1
+  };
+  var CU_C = { /* Customs After Dark's */
+    kick: ['x.....x...o.....', 'x.....x..xo.....'], snare: '....r...x...r..g', clap: 1, hat: 'x.xcx.xcx.xcx.o.',
+    bass: 'r____.r...R.f.s.', arp: 1, arpPat: '0.1.2.3.4.3.2.1.', open: 0.8, pad: 2400, lead: 'hook', crash: 1
+  };
+  var TR_C = { /* Tradewind Runner's */
+    kick: ['x...x..xx...x...', 'x...x..xx...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.o.x.o.x.o.x.o.',
+    bass: 'r.rrr.rrr.rrr.rR', arp: 0.9, pad: 3600, lead: 'hook', crash: 1
+  };
+  var OW_C = { /* Open Water Drive's */
+    kick: ['x......x..x.....', 'x......x..x...o.'], snare: '....x.......x...', clap: 1, hat: 'x.ocx.ocx.ocx.oc',
+    bass: 'r__r..R.r.r...Rf', arp: 1, open: 0.85, pad: 3400, lead: 'hook', crash: 1
+  };
   var TRACK_DEFS = [
-    { title: '"Chrome Horizon" · Vela Nova', bpm: 102, padCut: 1100,
+    /* Side one, track one: four on the floor in A minor. The hook is the cold
+       open's theme (E A C, then D falling through B home to A) grown into a
+       chorus, and the break plays it plain over the film's own F and G, so
+       the tune that opened the tape is the station's tune. */
+    { title: '"Chrome Horizon" · Vela Nova', bpm: 102, ident: ['E5', 'A5', 'C6'],
+      form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3, /* the cold open drops the needle on the first chorus */
+      kit: { bass: 'saw', arp: 'pluck', lead: 'saw' },
       prog: ['Am7', 'Am7', 'Fmaj7', 'Fmaj7', 'Cmaj7', 'Cmaj7', 'Gadd9', 'Gadd9'],
       chords: {
         'Am7': { pad: ['A2', 'G3', 'C4', 'E4'], root: 'A1' },
-        'Fmaj7': { pad: ['F2', 'A3', 'C4', 'E4'], root: 'F1' },
-        'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2' },
+        'Fmaj7': { pad: ['F2', 'A3', 'C4', 'E4'], root: 'F1', sev: 11 },
+        'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2', sev: 11 },
         'Gadd9': { pad: ['G2', 'B3', 'D4', 'A4'], root: 'G1' }
       },
       arps: {
@@ -436,137 +551,156 @@
         'Cmaj7': ['C4', 'E4', 'G4', 'B4', 'C5', 'B4', 'G4', 'E4'],
         'Gadd9': ['G4', 'A4', 'B4', 'D5', 'G5', 'D5', 'B4', 'A4']
       },
-      kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
-      snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-      hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 2, 0],
-      melody: [ /* the original sparkle riff */
-        { bar: 6, step: 0, note: 'B4', len: 3 }, { bar: 6, step: 4, note: 'D5', len: 2 },
-        { bar: 6, step: 8, note: 'G5', len: 3 }, { bar: 6, step: 12, note: 'A5', len: 2 }, { bar: 6, step: 14, note: 'G5', len: 2 },
-        { bar: 7, step: 0, note: 'E5', len: 4 }, { bar: 7, step: 6, note: 'D5', len: 2 }, { bar: 7, step: 8, note: 'C5', len: 2 },
-        { bar: 7, step: 10, note: 'B4', len: 2 }, { bar: 7, step: 12, note: 'A4', len: 4 }
-      ] },
-    { title: '"Customs After Dark" · The Passport Club', bpm: 90, padCut: 800,
+      tunes: { /* [bar, sixteenth, note, length in sixteenths] */
+        hook: [
+          [0, 0, 'E5', 6], [0, 6, 'A5', 6], [0, 12, 'C6', 4], [1, 0, 'B5', 6], [1, 6, 'A5', 2], [1, 8, 'G5', 7],
+          [2, 0, 'E5', 6], [2, 6, 'A5', 6], [2, 12, 'C6', 4], [3, 0, 'D6', 6], [3, 6, 'C6', 2], [3, 8, 'A5', 7],
+          [4, 0, 'G5', 6], [4, 6, 'C6', 6], [4, 12, 'E6', 4], [5, 0, 'D6', 6], [5, 6, 'C6', 2], [5, 8, 'B5', 7],
+          [6, 0, 'D6', 6], [6, 6, 'B5', 6], [6, 12, 'A5', 4], [7, 0, 'B5', 4], [7, 4, 'D6', 4], [7, 8, 'E6', 3], [7, 12, 'D6', 2], [7, 14, 'B5', 2]
+        ],
+        /* the sparkle riff this record has always had, answering the verse */
+        lick: [
+          [6, 0, 'B4', 3], [6, 4, 'D5', 2], [6, 8, 'G5', 3], [6, 12, 'A5', 2], [6, 14, 'G5', 2],
+          [7, 0, 'E5', 4], [7, 6, 'D5', 2], [7, 8, 'C5', 2], [7, 10, 'B4', 2], [7, 12, 'A4', 4]
+        ],
+        theme: [[0, 0, 'E5', 7], [0, 8, 'A5', 7], [1, 0, 'C6', 14], [2, 0, 'D6', 15], [3, 0, 'B5', 9]]
+      },
+      sec: {
+        I: { pad: 1200, arp: 0.55, open: [0.1, 0.7], fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'], kick: ['', '', '', 'x...x...x...x...'] },
+        V: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.o.', bass: 'r.r.r.R.r.r.r.R.', arp: 0.7, open: 0.45, pad: 1700, lead: 'lick', crash: 0.7 },
+        C: CH_C,
+        B: { prog: ['Fmaj7', 'Fmaj7', 'Gadd9', 'Gadd9'], pad: 1500, arp: 0.6, open: [0.25, 1], bass: 'r_______________', bassLv: 0.8, lead: 'theme', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'], kick: ['', '', '', 'x...x...x...x...'] },
+        D: also(CH_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
+      } },
+    /* Half time in D minor, after midnight. Kick, a stick on the rim, one
+       big snare a bar; a round bass that slides, and a reed that takes its
+       time over the A7. */
+    { title: '"Customs After Dark" · The Passport Club', bpm: 84, swing: 0.54, ident: ['A4', 'D5', 'F5'],
+      form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
+      kit: { bass: 'round', arp: 'bell', lead: 'reed' }, fill: '............a.bd', toms: [185, 185, 139, 139, 139, 92],
       prog: ['Dm7', 'Dm7', 'A#maj7', 'A#maj7', 'Gm7', 'Gm7', 'A7', 'A7'],
       chords: {
         'Dm7': { pad: ['D3', 'C4', 'F4', 'A4'], root: 'D2' },
-        'A#maj7': { pad: ['A#2', 'A3', 'D4', 'F4'], root: 'A#1' },
+        'A#maj7': { pad: ['A#2', 'A3', 'D4', 'F4'], root: 'A#1', sev: 11 },
         'Gm7': { pad: ['G2', 'F3', 'A#3', 'D4'], root: 'G1' },
         'A7': { pad: ['A2', 'G3', 'C#4', 'E4'], root: 'A1' }
       },
       arps: {
-        'Dm7': ['D4', 'F4', 'A4', 'C5', 'D5', 'C5', 'A4', 'F4'],
-        'A#maj7': ['A#3', 'D4', 'F4', 'A4', 'A#4', 'A4', 'F4', 'D4'],
-        'Gm7': ['G3', 'A#3', 'D4', 'F4', 'G4', 'F4', 'D4', 'A#3'],
-        'A7': ['A3', 'C#4', 'E4', 'G4', 'A4', 'G4', 'E4', 'C#4']
+        'Dm7': ['D5', 'F5', 'A5', 'C6', 'D6', 'C6', 'A5', 'F5'],
+        'A#maj7': ['A#4', 'D5', 'F5', 'A5', 'A#5', 'A5', 'F5', 'D5'],
+        'Gm7': ['G4', 'A#4', 'D5', 'F5', 'G5', 'F5', 'D5', 'A#4'],
+        'A7': ['A4', 'C#5', 'E5', 'G5', 'A5', 'G5', 'E5', 'C#5']
       },
-      kick: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
-      snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-      hat: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0],
-      melody: [
-        { bar: 6, step: 0, note: 'A4', len: 4 }, { bar: 6, step: 8, note: 'F4', len: 3 },
-        { bar: 6, step: 12, note: 'G4', len: 3 },
-        { bar: 7, step: 0, note: 'E4', len: 5 }, { bar: 7, step: 8, note: 'C#5', len: 2 },
-        { bar: 7, step: 10, note: 'E5', len: 2 }, { bar: 7, step: 12, note: 'A4', len: 4 }
-      ] },
-    { title: '"Tradewind Runner" · Lena Meridian', bpm: 112, padCut: 1400,
-      prog: ['Cmaj7', 'Cmaj7', 'Em7', 'Em7', 'Fmaj7', 'Fmaj7', 'G6', 'G6'],
+      tunes: {
+        hook: [
+          [0, 0, 'A5', 10], [0, 12, 'G5', 2], [0, 14, 'F5', 2], [1, 0, 'E5', 6], [1, 6, 'D5', 8],
+          [2, 0, 'F5', 10], [2, 12, 'E5', 2], [2, 14, 'D5', 2], [3, 0, 'C5', 6], [3, 6, 'A#4', 8],
+          [4, 0, 'D5', 4], [4, 4, 'G5', 4], [4, 8, 'A#5', 6], [4, 14, 'A5', 2], [5, 0, 'G5', 10], [5, 12, 'F5', 2], [5, 14, 'E5', 2],
+          [6, 0, 'E5', 4], [6, 4, 'C#5', 4], [6, 8, 'E5', 4], [6, 12, 'G5', 4], [7, 0, 'A5', 8], [7, 8, 'G5', 2], [7, 10, 'F5', 2], [7, 12, 'E5', 4]
+        ],
+        lick: [[2, 8, 'D5', 4], [2, 12, 'F5', 4], [3, 0, 'A5', 6], [3, 6, 'G5', 2], [3, 8, 'F5', 6]],
+        call: [[0, 0, 'D5', 12], [1, 0, 'A#5', 6], [1, 6, 'A5', 8], [2, 0, 'C#5', 12], [3, 0, 'E5', 8]]
+      },
+      sec: {
+        I: { pad: 1200, snare: '....r.......r...', hat: 'c.c.c.c.c.c.c.c.', bass: 'r_______........', arp: 0.8, arpPat: '....0.....1.....', fill: 1 },
+        V: { kick: 'x.....x...o.....', snare: '....r...x...r...', hat: 'x.xcx.xcx.xcx.o.', bass: 'r____.r.....f.s.', arp: 0.8, arpPat: '....0..1....2.1.', pad: 1600, lead: 'lick', crash: 0.6 },
+        C: CU_C,
+        B: { prog: ['Gm7', 'Gm7', 'A7', 'A7'], pad: 1700, arp: 0.9, arpPat: '0..1..2.3..2..1.', bass: 'r_______________', bassLv: 0.8, snare: '....r.......r...', lead: 'call', leadLv: 0.8, fill: 1 },
+        D: also(CU_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
+      } },
+    /* The fast one, in E minor: a galloping bass, glass bells on every
+       sixteenth and a tune struck on steel, three-three-two twice a bar. */
+    { title: '"Tradewind Runner" · Lena Meridian', bpm: 118, level: 0.92, ident: ['B4', 'E5', 'G5'],
+      form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3,
+      kit: { bass: 'pluck', arp: 'bell', lead: 'pan' }, fill: '........s.s.ssss',
+      prog: ['Em7', 'Em7', 'Cmaj7', 'Cmaj7', 'G6', 'G6', 'Dadd9', 'Dadd9'],
       chords: {
-        'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2' },
         'Em7': { pad: ['E3', 'B3', 'D4', 'G4'], root: 'E2' },
-        'Fmaj7': { pad: ['F2', 'A3', 'C4', 'E4'], root: 'F1' },
-        'G6': { pad: ['G2', 'B3', 'D4', 'E4'], root: 'G1' }
+        'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2', sev: 11 },
+        'G6': { pad: ['G2', 'B3', 'D4', 'E4'], root: 'G1' },
+        'Dadd9': { pad: ['D3', 'A3', 'E4', 'F#4'], root: 'D2' }
       },
       arps: {
-        'Cmaj7': ['E4', 'G4', 'B4', 'C5', 'E5', 'C5', 'B4', 'G4'],
-        'Em7': ['E4', 'G4', 'B4', 'D5', 'E5', 'D5', 'B4', 'G4'],
-        'Fmaj7': ['F4', 'A4', 'C5', 'E5', 'A5', 'E5', 'C5', 'A4'],
-        'G6': ['G4', 'B4', 'D5', 'E5', 'G5', 'E5', 'D5', 'B4']
+        'Em7': ['E5', 'B5', 'G5', 'B5', 'D6', 'B5', 'G5', 'B5'],
+        'Cmaj7': ['E5', 'B5', 'G5', 'B5', 'C6', 'B5', 'G5', 'B5'],
+        'G6': ['D5', 'B5', 'G5', 'B5', 'E6', 'B5', 'G5', 'B5'],
+        'Dadd9': ['D5', 'A5', 'F#5', 'A5', 'E6', 'A5', 'F#5', 'A5']
       },
-      kick: [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0],
-      snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-      hat: [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 2, 1],
-      melody: [
-        { bar: 6, step: 0, note: 'G5', len: 3 }, { bar: 6, step: 4, note: 'E5', len: 2 },
-        { bar: 6, step: 6, note: 'D5', len: 2 }, { bar: 6, step: 8, note: 'C5', len: 4 },
-        { bar: 6, step: 14, note: 'D5', len: 2 },
-        { bar: 7, step: 0, note: 'A5', len: 4 }, { bar: 7, step: 6, note: 'G5', len: 2 },
-        { bar: 7, step: 8, note: 'E5', len: 3 }, { bar: 7, step: 12, note: 'B4', len: 4 }
-      ] },
-    { title: '"Open Water Drive" · Konvoy 86', bpm: 106, padCut: 1000,
-      prog: ['Fmaj7', 'Fmaj7', 'Gadd9', 'Gadd9', 'Am7', 'Am7', 'Am7', 'Am7'],
+      tunes: {
+        hook: [
+          [0, 0, 'B5', 2], [0, 3, 'B5', 2], [0, 6, 'A5', 2], [0, 8, 'G5', 2], [0, 11, 'E5', 3], [0, 14, 'G5', 2], [1, 0, 'A5', 6], [1, 8, 'B5', 2], [1, 10, 'D6', 2], [1, 12, 'B5', 4],
+          [2, 0, 'G5', 2], [2, 3, 'G5', 2], [2, 6, 'E5', 2], [2, 8, 'G5', 2], [2, 11, 'B5', 3], [2, 14, 'A5', 2], [3, 0, 'G5', 6], [3, 8, 'E5', 2], [3, 10, 'G5', 2], [3, 12, 'A5', 4],
+          [4, 0, 'B5', 2], [4, 3, 'B5', 2], [4, 6, 'D6', 2], [4, 8, 'E6', 2], [4, 11, 'D6', 3], [4, 14, 'B5', 2], [5, 0, 'D6', 6], [5, 8, 'B5', 2], [5, 10, 'A5', 2], [5, 12, 'G5', 4],
+          [6, 0, 'A5', 2], [6, 3, 'A5', 2], [6, 6, 'F#5', 2], [6, 8, 'A5', 2], [6, 11, 'D6', 3], [6, 14, 'E6', 2], [7, 0, 'E6', 5], [7, 6, 'D6', 2], [7, 8, 'B5', 2], [7, 10, 'A5', 2], [7, 12, 'F#5', 4]
+        ],
+        lick: [[6, 8, 'A5', 2], [6, 11, 'B5', 3], [6, 14, 'D6', 2], [7, 0, 'E6', 6], [7, 8, 'D6', 2], [7, 10, 'B5', 2], [7, 12, 'A5', 4]],
+        call: [[0, 0, 'G5', 4], [0, 6, 'B5', 4], [1, 0, 'E6', 8], [2, 0, 'F#5', 4], [2, 6, 'A5', 4], [3, 0, 'D6', 8]]
+      },
+      sec: {
+        I: { pad: 1400, arp: 0.5, fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.xxx.xxx.xxx.xx'], kick: ['', '', 'x.......x.......', 'x...x...x...x...'] },
+        V: { kick: 'x...x..xx...x...', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.o.', bass: 'r.r.r.r.r.r.r.rR', arp: 0.7, pad: 2500, lead: 'lick', crash: 0.7 },
+        C: TR_C,
+        B: { prog: ['Cmaj7', 'Cmaj7', 'Dadd9', 'Dadd9'], pad: 1700, arp: 0.7, bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'] },
+        D: also(TR_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
+      } },
+    /* Top down, in G minor, and swung: the sixteenths lean back, the bass
+       pops its octaves and somebody is whistling. */
+    { title: '"Open Water Drive" · Konvoy 86', bpm: 96, swing: 0.58, ident: ['D5', 'G5', 'A#5'],
+      form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
+      kit: { bass: 'slap', arp: 'mute', lead: 'whistle' }, fill: '..........a.b.cd', toms: [196, 196, 147, 147, 117, 98],
+      prog: ['D#maj7', 'D#maj7', 'Fadd9', 'Fadd9', 'Gm7', 'Gm7', 'A#add9', 'A#add9'],
       chords: {
-        'Fmaj7': { pad: ['F2', 'A3', 'C4', 'E4'], root: 'F1' },
-        'Gadd9': { pad: ['G2', 'B3', 'D4', 'A4'], root: 'G1' },
-        'Am7': { pad: ['A2', 'G3', 'C4', 'E4'], root: 'A1' }
+        'D#maj7': { pad: ['D#3', 'A#3', 'D4', 'G4'], root: 'D#2', sev: 11 },
+        'Fadd9': { pad: ['F3', 'A3', 'C4', 'G4'], root: 'F2' },
+        'Gm7': { pad: ['G2', 'F3', 'A#3', 'D4'], root: 'G2' },
+        'A#add9': { pad: ['A#2', 'F3', 'C4', 'D4'], root: 'A#1' }
       },
       arps: {
-        'Fmaj7': ['F4', 'A4', 'C5', 'F5', 'E5', 'C5', 'A4', 'C5'],
-        'Gadd9': ['G4', 'B4', 'D5', 'G5', 'A5', 'D5', 'B4', 'D5'],
-        'Am7': ['A4', 'C5', 'E5', 'A5', 'G5', 'E5', 'C5', 'E5']
+        'D#maj7': ['G4', 'A#4', 'D5', 'A#4', 'G5', 'D5', 'A#4', 'D5'],
+        'Fadd9': ['F4', 'A4', 'C5', 'A4', 'G5', 'C5', 'A4', 'C5'],
+        'Gm7': ['G4', 'A#4', 'D5', 'A#4', 'F5', 'D5', 'A#4', 'D5'],
+        'A#add9': ['F4', 'A#4', 'D5', 'A#4', 'C5', 'D5', 'A#4', 'D5']
       },
-      kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
-      snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
-      hat: [0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0],
-      melody: [
-        { bar: 6, step: 0, note: 'C5', len: 3 }, { bar: 6, step: 4, note: 'B4', len: 2 },
-        { bar: 6, step: 8, note: 'A4', len: 3 }, { bar: 6, step: 12, note: 'E5', len: 4 },
-        { bar: 7, step: 0, note: 'D5', len: 4 }, { bar: 7, step: 6, note: 'C5', len: 2 },
-        { bar: 7, step: 8, note: 'B4', len: 2 }, { bar: 7, step: 10, note: 'A4', len: 2 },
-        { bar: 7, step: 12, note: 'G4', len: 4 }
-      ] }
+      tunes: {
+        hook: [
+          [0, 0, 'D5', 6], [0, 6, 'F5', 2], [0, 8, 'G5', 8], [1, 0, 'F5', 4], [1, 4, 'D5', 4], [1, 8, 'A#4', 8],
+          [2, 0, 'C5', 6], [2, 6, 'F5', 2], [2, 8, 'A5', 8], [3, 0, 'G5', 4], [3, 4, 'F5', 4], [3, 8, 'C5', 8],
+          [4, 0, 'D5', 6], [4, 6, 'G5', 2], [4, 8, 'A#5', 8], [5, 0, 'A5', 4], [5, 4, 'G5', 4], [5, 8, 'D5', 8],
+          [6, 0, 'F5', 6], [6, 6, 'D5', 2], [6, 8, 'C5', 8], [7, 0, 'A#4', 10], [7, 12, 'C5', 2], [7, 14, 'D5', 2]
+        ],
+        call: [[0, 0, 'D5', 12], [1, 0, 'F5', 12], [2, 0, 'C5', 8], [2, 8, 'F5', 8], [3, 0, 'A5', 10]]
+      },
+      sec: {
+        I: { pad: 1300, arp: 0.5, open: [0.1, 0.6], fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.xcx.xcx.xcx.xc'] },
+        V: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xcx.xcx.xcx.xc', bass: 'r__r..R.r.r...Rf', arp: 0.8, open: 0.5, pad: 2400, crash: 0.7 },
+        C: OW_C,
+        B: { prog: ['A#add9', 'A#add9', 'Fadd9', 'Fadd9'], pad: 1500, arp: 0.6, open: [0.3, 1], bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'c.c.c.c.c.c.c.c.'] },
+        D: also(OW_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
+      } }
   ];
   var curTrack = TRACK_DEFS[0];
-  var SPB = 60 / curTrack.bpm / 4; /* seconds per 16th */
-  var pendingTrack = -1;
-  var delayNode = null; /* tempo-synced delay; retuned on track change */
+  var SPB = 60 / curTrack.bpm / 4; /* seconds per sixteenth of the record that is on */
   function setTrack(i) {
     trackIdx = i;
     curTrack = TRACK_DEFS[i];
     SPB = 60 / curTrack.bpm / 4;
-    if (delayNode) delayNode.delayTime.value = SPB * 3;
   }
 
+  /* Only ever reached from inside a press: the desk makes the context, asks
+     the phone for the playback session and builds the master chain. */
   function buildAudio() {
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    audioCtx = new AC();
-    masterGain = audioCtx.createGain(); masterGain.gain.value = 0.12;
-    masterGain.connect(audioCtx.destination);
-    comp = audioCtx.createDynamicsCompressor();
-    comp.threshold.value = -20; comp.knee.value = 15; comp.ratio.value = 4;
-    comp.attack.value = 0.004; comp.release.value = 0.25;
-    comp.connect(masterGain);
-    /* The room listens: one analyser feeds every audio-reactive surface */
-    analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.78;
-    comp.connect(analyser);
-    musicBus = audioCtx.createGain(); musicBus.gain.value = 0.0001; musicBus.connect(comp);
-    sfxBus = audioCtx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(comp);
-
-    /* tempo-synced dotted-8th feedback delay for arp + lead */
-    delaySend = audioCtx.createGain(); delaySend.gain.value = 1;
-    delayNode = audioCtx.createDelay(1); delayNode.delayTime.value = SPB * 3;
-    var fbHp = audioCtx.createBiquadFilter(); fbHp.type = 'highpass'; fbHp.frequency.value = 500;
-    var fb = audioCtx.createGain(); fb.gain.value = 0.35;
-    delaySend.connect(delayNode); delayNode.connect(fbHp); fbHp.connect(fb); fb.connect(delayNode);
-    var wet = audioCtx.createGain(); wet.gain.value = 0.3;
-    delayNode.connect(wet); wet.connect(musicBus);
-
-    /* shared noise buffer (drums, sfx) */
-    var nlen = audioCtx.sampleRate;
-    noiseBuf = audioCtx.createBuffer(1, nlen, audioCtx.sampleRate);
-    var nch = noiseBuf.getChannelData(0);
-    for (var i = 0; i < nlen; i++) nch[i] = Math.random() * 2 - 1;
-
-    /* tape hiss floor */
-    var hlen = 2 * audioCtx.sampleRate;
-    var hbuf = audioCtx.createBuffer(1, hlen, audioCtx.sampleRate);
-    var hch = hbuf.getChannelData(0);
-    for (var j = 0; j < hlen; j++) hch[j] = Math.random() * 2 - 1;
-    var hiss = audioCtx.createBufferSource(); hiss.buffer = hbuf; hiss.loop = true;
-    var hf = audioCtx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 6000;
-    hissGain = audioCtx.createGain(); hissGain.gain.value = 0.01;
-    hiss.connect(hf); hf.connect(hissGain); hissGain.connect(comp);
-    hiss.start();
+    if (!DESK) return false;
+    desk = DESK.open({
+      expect: function () { return AE.on; },
+      /* A call, Siri or a pulled headphone took the sound and the phone would
+         not give it back: stop claiming On Air. aci_audio is left alone, so
+         the next press anywhere brings the record back. */
+      lost: function () { radioOff(); applyAudioUI(false); scrolledDown = true; armPrimers(); }
+    });
+    if (!desk) return false;
+    audioCtx = desk.ctx; noiseBuf = desk.noise;
+    analyser = desk.tap; /* the room listens: one analyser feeds every audio-reactive surface */
+    sfxBus = audioCtx.createGain(); sfxBus.gain.value = 1.5; sfxBus.connect(desk.sfx);
     return true;
   }
 
@@ -576,169 +710,41 @@
     var g = audioCtx.createGain();
     g.gain.setValueAtTime(peak, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(dest || musicBus);
+    src.connect(f); f.connect(g); g.connect(dest || sfxBus);
     src.start(t); src.stop(t + dur + 0.02);
   }
-  function vKick(t) {
-    var o = audioCtx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.85, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    o.connect(g); g.connect(musicBus);
-    o.start(t); o.stop(t + 0.22);
-  }
-  function vSnare(t) {
-    noiseVoice(t, 0.12, 'highpass', 1800, 0.7, 0.5, musicBus);
-    var o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = 190;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.3, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    o.connect(g); g.connect(musicBus);
-    o.start(t); o.stop(t + 0.1);
-  }
-  function vHat(t, open) {
-    noiseVoice(t, open ? 0.25 : 0.035, 'highpass', 7000, 0.7, open ? 0.22 : 0.18, musicBus);
-  }
-  function vBass(t, f, len) {
-    var o1 = audioCtx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = f;
-    var o2 = audioCtx.createOscillator(); o2.type = 'square'; o2.frequency.value = f / 2;
-    var g2 = audioCtx.createGain(); g2.gain.value = 0.4;
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2;
-    lp.frequency.setValueAtTime(1150, t);
-    lp.frequency.exponentialRampToValueAtTime(650, t + 0.08);
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.45, t + 0.004);
-    g.gain.linearRampToValueAtTime(0.45 * 0.55, t + 0.1);
-    g.gain.setValueAtTime(0.45 * 0.55, t + len);
-    g.gain.linearRampToValueAtTime(0.0001, t + len + 0.05);
-    o1.connect(lp); o2.connect(g2); g2.connect(lp);
-    lp.connect(g); g.connect(musicBus);
-    o1.start(t); o2.start(t);
-    o1.stop(t + len + 0.1); o2.stop(t + len + 0.1);
-  }
-  function vPad(t, notes, len) {
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = curTrack.padCut; lp.Q.value = 0.6;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.28, t + 0.8);
-    g.gain.linearRampToValueAtTime(0.28 * 0.8, t + 1.3);
-    g.gain.setValueAtTime(0.28 * 0.8, t + len - 0.2);
-    g.gain.linearRampToValueAtTime(0.0001, t + len + 1.5);
-    lp.connect(g); g.connect(musicBus);
-    notes.forEach(function (n) {
-      var f = freq(n);
-      [['sawtooth', -7], ['sawtooth', 7], ['triangle', 0]].forEach(function (spec) {
-        var o = audioCtx.createOscillator();
-        o.type = spec[0]; o.frequency.value = f; o.detune.value = spec[1];
-        var og = audioCtx.createGain(); og.gain.value = 1 / (notes.length * 2.4);
-        o.connect(og); og.connect(lp);
-        o.start(t); o.stop(t + len + 1.6);
-      });
-    });
-  }
-  function vArp(t, f) {
-    var o = audioCtx.createOscillator(); o.type = 'square'; o.frequency.value = f;
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500; lp.Q.value = 1;
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.16, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    o.connect(lp); lp.connect(g); g.connect(musicBus);
-    var send = audioCtx.createGain(); send.gain.value = 0.3;
-    g.connect(send); send.connect(delaySend);
-    o.start(t); o.stop(t + 0.18);
-  }
-  function vLead(t, f, len) {
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.3, t + 0.01);
-    g.gain.linearRampToValueAtTime(0.3 * 0.6, t + 0.21);
-    g.gain.setValueAtTime(0.3 * 0.6, t + len);
-    g.gain.linearRampToValueAtTime(0.0001, t + len + 0.25);
-    var lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-    lp.connect(g); g.connect(musicBus);
-    var send = audioCtx.createGain(); send.gain.value = 0.5;
-    g.connect(send); send.connect(delaySend);
-    var lfo = audioCtx.createOscillator(); lfo.frequency.value = 5.5;
-    var lfoG = audioCtx.createGain(); lfoG.gain.setValueAtTime(0, t);
-    lfoG.gain.setValueAtTime(0, t + 0.15);
-    lfoG.gain.linearRampToValueAtTime(6, t + 0.3);
-    lfo.connect(lfoG);
-    [['sawtooth', 0], ['triangle', 4]].forEach(function (spec) {
-      var o = audioCtx.createOscillator();
-      o.type = spec[0]; o.frequency.value = f; o.detune.value = spec[1];
-      lfoG.connect(o.detune);
-      o.connect(lp);
-      o.start(t); o.stop(t + len + 0.3);
-    });
-    lfo.start(t); lfo.stop(t + len + 0.3);
+
+  /* Put a record on, its first beat at `at` on the audio clock. A skip cuts
+     the old record in 30 ms and starts the new one a breath later under the
+     ident, so two keys never sound together; a record that has played out is
+     left to ring. */
+  function spin(i, at, o) {
+    o = o || {};
+    if (player) { if (o.cut) player.strip.kill(audioCtx.currentTime); else player.strip.end(); }
+    setTrack(i); pendingTrack = -1;
+    player = desk.player(curTrack, { block: o.block || 0 });
+    radioNextT = at;
+    if (!o.quiet) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
+    npUpdate();
   }
 
-  function playStep(sIB, bar, t) {
-    var T = curTrack;
-    if (T.kick[sIB]) vKick(t);
-    if (T.snare[sIB]) vSnare(t);
-    if (T.hat[sIB]) vHat(t, T.hat[sIB] === 2);
-    var chord = T.chords[T.prog[bar]];
-    var bi = BASS.indexOf(sIB);
-    if (bi !== -1) {
-      var f = freq(chord.root) * (bi % 2 ? 2 : 1);
-      vBass(t, f, SPB * 1.8);
-    }
-    if (bar === 7 && sIB === 15) vBass(t, freq(chord.root) * Math.pow(2, 5 / 12), SPB * 0.9);
-    if (bar % 2 === 0 && sIB === 0) vPad(t, chord.pad, SPB * 32);
-    vArp(t, freq(T.arps[T.prog[bar]][sIB % 8]));
-    for (var i = 0; i < T.melody.length; i++) {
-      var m = T.melody[i];
-      if (m.bar === bar && m.step === sIB) vLead(t, freq(m.note), m.len * SPB);
-    }
-  }
-
-  /* Station ident: a rising filtered whoosh + root-fifth-octave motif in the
-     NEW track's key, played over the first bar so the handoff reads as the
-     station changing records, not the loop glitching. */
-  function stationIdent(t) {
-    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
-    var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
-    bp.frequency.setValueAtTime(400, t);
-    bp.frequency.exponentialRampToValueAtTime(3600, t + 0.45);
-    var g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.12, t + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
-    src.connect(bp); bp.connect(g); g.connect(musicBus);
-    src.start(t); src.stop(t + 0.6);
-    var f0 = freq(curTrack.chords[curTrack.prog[0]].root) * 4;
-    [f0, f0 * 1.5, f0 * 2].forEach(function (f, i) {
-      vArp(t + 0.12 + i * SPB, f);
-    });
-  }
-
+  var LOOK = 0.3; /* seconds booked ahead: a main-thread stall shorter than this costs nothing */
   function schedule() {
+    if (!player) return;
     var now = audioCtx.currentTime;
     /* Never schedule in the past: a skipped step is inaudible, but past-due
        notes all fire at once as a flam. Covers both tab-sleep gaps and
-       main-thread stalls shorter than the old 0.2s snap threshold. */
+       main-thread stalls longer than the lookahead. */
     if (radioNextT < now) radioNextT = now + 0.03;
     /* The first seconds after a cued start are when the page itself is waking
        up (shaders, textures); a long lookahead keeps those stalls silent. */
-    var ahead = now < radioFarT ? 2 : 0.12;
+    var ahead = now < radioFarT ? 2 : LOOK;
     while (radioNextT < now + ahead) {
-      /* Track rotation lands on the loop boundary so the record always
-         changes cleanly at the top, under the ident sting. */
-      if (radioStep === 0 && pendingTrack >= 0) {
-        setTrack(pendingTrack);
-        pendingTrack = -1;
-        stationIdent(radioNextT);
-        npUpdate();
-      }
-      playStep(radioStep % 16, Math.floor(radioStep / 16), radioNextT);
+      /* The record has played out: the station puts the next one on at the
+         very next sixteenth, under the ident. */
+      if (player.n >= player.total) spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT);
+      player.book(radioNextT);
       radioNextT += SPB;
-      radioStep = (radioStep + 1) % 128;
     }
   }
   function npUpdate() {
@@ -746,61 +752,67 @@
     if (intercepting) return; /* the numbers station owns the ticker */
     if (npText) npText.textContent = 'Now Playing: ' + TRACK_DEFS[trackIdx].title;
   }
-  /* A record gets 75 s, counted from when it went on: one picked by hand must
-     not be pulled off by a clock that was started for the one before. */
-  function rotate() {
-    clearInterval(trackTimer);
-    trackTimer = setInterval(function () { pendingTrack = (trackIdx + 1) % TRACK_DEFS.length; }, 75000);
-  }
   var radioCueT = 0; /* a downbeat someone else is counting in to (ACI.radio.cue) */
   var radioFarT = 0; /* until then, book notes well ahead: see schedule() */
+  var radioAuto = false; /* started by the primer, not a press on a radio control: it fades up */
+  var radioPaused = false; /* tab hidden: the clock is stopped, so is the booking */
   function radioOn() {
-    if (radioTimer) return;
-    radioStep = 0;
-    setTrack(trackIdx);
-    radioNextT = audioCtx.currentTime + 0.06;
-    if (radioCueT) {
+    if (radioTimer || radioPaused) return;
+    var now = audioCtx.currentTime, cued = !!radioCueT;
+    if (cued) {
+      /* The cold open counted in at 102 in A minor: its downbeat is Chrome
+         Horizon's, and the needle lands on the first chorus, hook and all. */
+      spin(0, radioCueT, { block: TRACK_DEFS[0].cue, quiet: true });
       /* asked late: join the record in progress, on its grid, never off the beat */
-      while (radioCueT < radioNextT) { radioCueT += SPB; radioStep = (radioStep + 1) % 128; }
-      radioNextT = radioCueT; radioCueT = 0;
+      while (radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
+      radioCueT = 0;
       radioFarT = radioNextT + 4;
-    }
-    musicBus.gain.setTargetAtTime(intercepting ? 0.07 : 0.5, audioCtx.currentTime, 0.12);
+    } else spin(trackIdx, now + 0.25);
+    desk.hiss(true);
+    desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
+    radioAuto = false;
     radioTimer = setInterval(schedule, 25);
-    npUpdate();
-    rotate();
+    schedule();
     itcArm();
   }
   /* Debug/tuning hook: skip to the next record immediately */
-  window.__aciSkipTrack = function () {
+  dbg('skipTrack', function () {
     if (!radioTimer) return 'radio off';
-    pendingTrack = (trackIdx + 1) % TRACK_DEFS.length;
-    radioStep = 0;
-    return TRACK_DEFS[pendingTrack].title;
-  };
+    var i = (trackIdx + 1) % TRACK_DEFS.length;
+    spin(i, audioCtx.currentTime + 0.18, { cut: true });
+    return TRACK_DEFS[i].title;
+  }, '__aciSkipTrack');
   function radioOff() {
-    clearInterval(radioTimer); radioTimer = null;
-    clearInterval(trackTimer); trackTimer = null;
+    clearInterval(radioTimer); radioTimer = null; radioPaused = false;
     itcDisarm();
     itcAbort();
-    if (musicBus) musicBus.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.1);
-    /* Kill the hiss floor too, then suspend so "off" really stops rendering
-       (battery, OS audio session) once the fades have finished. */
-    if (hissGain) hissGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.1);
+    if (desk) {
+      var now = audioCtx.currentTime;
+      desk.fade(0, now, 0.1);
+      desk.hiss(false);
+      /* Whatever was booked ahead goes with its strip, or it would all sound
+         at once when the context wakes for something else. */
+      if (player) { player.strip.kill(now + 0.25); player = null; }
+    }
+    /* Then suspend, so "off" really stops rendering (battery, the phone's
+       audio session) once the fades have finished. */
     setTimeout(function () {
-      if (!AE.on && audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend(); } catch (e) {} }
+      if (AE.on) return;
+      if (audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend(); } catch (e) {} }
+      if (DESK) DESK.rest();
     }, 500);
   }
 
   function applyAudioUI(on) {
     AE.on = on;
+    if (on) AE.asking = false;
     emit('radio');
     if (audioBtn) {
       /* On-state reads as a stop control, not just a station name */
-      audioBtn.innerHTML = on ? '■ 99.9 On Air<span class="livedot"></span>' : 'FM 99.9 [Tune]';
+      audioBtn.innerHTML = on ? '■ 99.9 On Air<span class="livedot"></span>' : (AE.asking ? '\u25b6 Tap for sound' : 'FM 99.9 [Tune]');
       audioBtn.classList.toggle('on', on);
       audioBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      audioBtn.setAttribute('aria-label', on ? 'Stop radio: ACI Skywave 99.9 FM' : 'Play radio: ACI Skywave 99.9 FM');
+      audioBtn.setAttribute('aria-label', on ? 'Stop radio: ACI Skywave 99.9 FM' : (AE.asking ? 'Tap for sound: ACI Skywave 99.9 FM is waiting for a press' : 'Play radio: ACI Skywave 99.9 FM'));
     }
     if (npTicker) npTicker.hidden = !on;
     var rm2 = $('#rcFm');
@@ -815,18 +827,23 @@
     if (!on) {
       store.set('aci_audio', '0');
       if (audioCtx) radioOff();
+      if (DESK) DESK.sound(false);
+      AE.asking = false;
       applyAudioUI(false);
       return;
     }
     if (!audioCtx && !buildAudio()) return;
     store.set('aci_audio', '1');
-    if (hissGain) hissGain.gain.setTargetAtTime(0.01, audioCtx.currentTime, 0.1);
+    DESK.sound(true);
+    DESK.wake(); /* the playback session (a muted iPhone still plays what was asked for), then resume */
     var settle = function () {
       if (audioCtx.state === 'running') {
+        if (AE.on) return true;
+        radioAuto = !!fromPrimer;
         radioOn(); applyAudioUI(true);
         if (fromPrimer) {
-          /* Auto-start: pull the eye to the chip so the sound has a visible
-             source and an obvious off switch. */
+          /* Not started from the chip: pull the eye to it, so the sound has a
+             visible source and an obvious off switch. */
           autoOnAt = performance.now();
           if (audioBtn && !RM) {
             audioBtn.classList.add('pulse');
@@ -847,25 +864,51 @@
        "turn it on" — don't immediately toggle it back off. */
     if (AE.on && autoOnAt >= 0 && performance.now() - autoOnAt < 400) { audioWanted = true; return; }
     audioWanted = !AE.on;
+    if (!audioWanted && DESK) DESK.ui('off'); /* heard before the set goes dark */
     setAudio(audioWanted);
+    if (audioWanted && DESK) DESK.ui('on');
   });
 
-  /* Radio comes on when the visitor first SCROLLS DOWN (unless they turned it
-     off before). Scroll gestures (wheel / touchmove / scroll) do not carry the
-     user activation browsers require to unlock audio, so scrolling only ARMS
-     the intent; the audio actually starts on the first activation-bearing event
-     that follows (touchend on a phone swipe, a scroll key, or the next tap /
-     click). A tap before any scroll never starts it. */
-  var audioWanted = store.get('aci_audio') !== '0';
+  /* The radio is opt-in, and it is one radio for both sides of the tape:
+     the choice is sessionStorage.aci_audio ('1' on, '0' off), Side B reads
+     and writes the same key, and the listener's latest word wins. It starts
+     from an explicit sound choice (Press Play on the cold open, this chip,
+     the deck, Play the Whole Tape, Side B's Play) and from nothing else. The
+     primer below only RESUMES a radio the visitor already switched on this
+     session: after a reload, the trip back from Side B, or a phone call
+     that took the sound away. Scroll gestures (wheel /
+     touchmove / scroll) carry no user activation, so scrolling only arms the
+     intent; the record comes back on the first activation-bearing event that
+     follows (touchend on a phone swipe, a scroll key, the next tap). Someone
+     who chose silence, or has not chosen, gets one blink of the chip on
+     their first scroll, so the offer is seen, and nothing else. */
+  var audioWanted = store.get('aci_audio') === '1';
   var SCROLL_KEYS = { 'ArrowDown': 1, 'PageDown': 1, 'End': 1, ' ': 1, 'Spacebar': 1 };
   var PRIME_EVENTS = ['wheel', 'scroll', 'keydown', 'touchmove', 'touchend', 'pointerdown'];
-  var scrolledDown = false;
+  var ACTIVATES = { 'keydown': 1, 'touchend': 1, 'pointerdown': 1 };
+  var primed = false, scrolledDown = false;
   var primeStartY = 0, prevTouchY = null;
   function teardownPrimers() {
+    primed = false;
     PRIME_EVENTS.forEach(function (t) { window.removeEventListener(t, onAudioPrime, true); });
   }
+  function armPrimers() {
+    if (primed) return;
+    primed = true; primeStartY = window.scrollY; prevTouchY = null;
+    PRIME_EVENTS.forEach(function (t) {
+      window.addEventListener(t, onAudioPrime, { passive: true, capture: true });
+    });
+  }
+  function fmHint() {
+    if (RM || !audioBtn || store.get('aci_fmhint')) return;
+    var h = document.documentElement.classList;
+    if (h.contains('sw-can') && !h.contains('sw-played')) return; /* the Play key is docking beside it at this very moment: one offer at a time */
+    store.set('aci_fmhint', '1');
+    audioBtn.classList.add('pulse');
+    setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600);
+  }
   function onAudioPrime(e) {
-    if (!audioWanted) { teardownPrimers(); return; }
+    if (AE.on) { teardownPrimers(); return; }
     if (boot) return; /* behind the curtain: the intro has its own Play key */
     var t = e.type;
     /* Gestures on the radio chip itself belong to its click handler. */
@@ -888,54 +931,110 @@
         prevTouchY = y;
       }
     }
+    if (!scrolledDown) return;
+    if (!audioWanted) { fmHint(); teardownPrimers(); return; }
     /* touchend / pointerdown carry no scroll intent of their own; they exist
-       only to supply activation once the visitor has already scrolled. */
-    if (scrolledDown && !AE.on) setAudio(true, true);
-    if (AE.on) teardownPrimers();
+       only to supply activation once the visitor has already scrolled. No
+       context is made, and none is poked, on an event that could not start it. */
+    var ua = navigator.userActivation;
+    if (ua ? !ua.isActive : !ACTIVATES[t]) return;
+    setAudio(true, true);
   }
-  if (audioWanted) {
-    primeStartY = window.scrollY;
-    PRIME_EVENTS.forEach(function (t) {
-      window.addEventListener(t, onAudioPrime, { passive: true, capture: true });
-    });
+  armPrimers();
+  /* Chosen earlier this session, and this page has not been pressed yet (a
+     reload, Back from the other side): the chip says so, as Side B's does,
+     and the very next press anywhere brings the record back. */
+  function ask() {
+    if (!audioWanted || AE.on || boot || AE.asking) return;
+    AE.asking = true; scrolledDown = true; armPrimers(); applyAudioUI(false);
   }
+  if (audioWanted) setTimeout(ask, 600);
 
   document.addEventListener('visibilitychange', function () {
     if (!audioCtx) return;
-    if (document.hidden) { itcAbort(); audioCtx.suspend(); }
+    if (document.hidden) {
+      itcAbort(); audioCtx.suspend();
+      if (DESK) DESK.rest();
+      /* nothing can be booked against a stopped clock: let the timer sleep too */
+      if (radioTimer) { clearInterval(radioTimer); radioTimer = null; radioPaused = true; }
+    }
     else if (AE.on) {
       audioCtx.resume();
+      if (DESK) DESK.unlock();
       radioNextT = Math.max(radioNextT, audioCtx.currentTime + 0.05);
+      if (radioPaused) { radioPaused = false; radioTimer = setInterval(schedule, 25); }
     }
   });
 
   /* ---------- The tape flip (src/flip) ---------- */
-  /* Tape stop: a delay that lengthens faster and faster plays the record
-     slower and slower, so what winds down is the song itself. The radio stays
-     nominally on, so a page brought back finds its music where it left it. */
-  var reelStop = null;
+  /* One radio, two documents. While this one was away (the other side of
+     the tape, the back/forward cache, a prerender that read the storage
+     early) the dial may have been turned over there: read it again. An
+     "off" made there holds here; an "on" made there is the primer's to
+     resume, on the next press. */
+  function retune() {
+    var w = store.get('aci_audio');
+    if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); else if (AE.asking) { AE.asking = false; applyAudioUI(false); } teardownPrimers(); }
+    else if (w === '1' && !audioWanted) { audioWanted = true; armPrimers(); }
+  }
+  /* Tape stop (the desk's): what winds down is the record itself. The radio
+     stays nominally on, so a page brought back finds its music where it left
+     it, unless it was switched off on the other side in the meantime. */
   window.addEventListener('aci:flip', function (e) {
     var d = e.detail;
-    if (d.phase === 'out' && AE.on && !reelStop && audioCtx.state === 'running') {
-      e.preventDefault();
-      var t = audioCtx.currentTime + 0.005, D = 0.62, c = new Float32Array(33), g = audioCtx.createGain();
-      for (var i = 0; i < 33; i++) c[i] = D / 2 * (i / 32) * (i / 32);
-      reelStop = audioCtx.createDelay(1);
-      reelStop.delayTime.setValueCurveAtTime(c, t, D);
-      g.gain.setValueAtTime(1, t + D * 0.45); g.gain.linearRampToValueAtTime(0, t + D);
-      musicBus.disconnect(); musicBus.connect(reelStop); reelStop.connect(g); g.connect(comp);
-      hissGain.gain.setTargetAtTime(0.0001, t, 0.15);
-    } else if (d.phase === 'back' && reelStop) {
-      musicBus.disconnect(); musicBus.connect(comp); reelStop = null;
-      if (AE.on) hissGain.gain.setTargetAtTime(0.01, audioCtx.currentTime, 0.1);
-    } else if (d.phase === 'in' && d.snd && audioWanted && !AE.on) setAudio(true, true); /* it was playing: so is this side, where the browser allows */
+    if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
+      if (desk.tapeStop(0.62)) e.preventDefault();
+    } else if (d.phase === 'back') {
+      if (desk && desk.tapeBack() && AE.on) desk.hiss(true);
+      retune();
+    } else if (d.phase === 'in' && !d.snd) retune();
+    else if (d.phase === 'in' && !AE.on) {
+      /* It was playing when the tape was turned over, and that is the
+         listener's latest word, whatever was chosen here before: this side
+         plays too, where the browser allows. Where it does not (Safari,
+         Firefox: a new page needs a new press), the chip blinks and the
+         very next press anywhere brings the record back. */
+      audioWanted = true;
+      setAudio(true, true);
+      setTimeout(function () {
+        if (AE.on || !audioWanted) return;
+        ask(); scrolledDown = true; armPrimers();
+        if (audioBtn && !RM) { audioBtn.classList.add('pulse'); setTimeout(function () { audioBtn.classList.remove('pulse'); }, 1600); }
+      }, 400);
+    }
   });
 
-  /* ---------- SFX (only audible when the radio toggle is on) ---------- */
-  AE.blip = function () {
-    if (!audioCtx || !AE.on) return;
-    var t = audioCtx.currentTime;
-    noiseVoice(t, 0.08, 'bandpass', 1400, 0.8, 0.25, sfxBus);
+  /* ---------- SFX ---------- */
+  /* The machine's own noises (keys, clunks, spooling, the tuner) are the
+     desk's UI kit: AE.ui(name). They need the listener's sound choice, not
+     the radio. The rest below are this page's set pieces, on the effects bus.
+     The horn, the record tone and the drive-by are set level with a record
+     (their loudest 400 ms alone reads about -16 LUFS): over a chorus they
+     lift the mix two or three decibels, which is heard and is not a jump. */
+  AE.ui = function (name, o) { return DESK ? DESK.ui(name, o) : 0; };
+  /* A flight between channels is the tape spooling: forward down the page,
+     back up it. The tuner's blip that would land on top of it stands down. */
+  var spoolAt = -1e9;
+  AE.spool = function (target) {
+    if (!target || !target.getBoundingClientRect) return;
+    var dy = target.getBoundingClientRect().top;
+    if (Math.abs(dy) < 40) return;
+    spoolAt = performance.now();
+    AE.ui(dy < 0 ? 'rew' : 'ff', { dur: Math.min(0.9, 0.3 + Math.abs(dy) / 9000) });
+  };
+  AE.blip = function () { if (performance.now() - spoolAt > 500) AE.ui('blip'); };
+  /* The remote's keys click, wherever on the page they live: delegated, so
+     no module has to remember to. */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.rc-key') : null;
+    if (b && b.id !== 'rcFm' && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key'); /* a Play key and the radio's answer with their own sound */
+  }, true);
+  /* A contact somewhere in the world, heard on the record: one glass note on
+     the tonic, on the beat, in the record's own echo. */
+  AE.ping = function () {
+    if (!AE.on || !player || !audioCtx || audioCtx.state !== 'running') return;
+    var g = SPB * 2, at = radioNextT - (player.n % 2) * SPB, want = audioCtx.currentTime + 0.06;
+    player.strip.arp(at + Math.ceil((want - at) / g) * g, freq(curTrack.ident[1]) * 2, 0.6, 0.35, 1, 'bell');
   };
   AE.thump = function () {
     if (!audioCtx || !AE.on) return;
@@ -949,7 +1048,16 @@
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
     o.connect(g); g.connect(sfxBus);
     o.start(t); o.stop(t + 0.55);
-    noiseVoice(t, 0.03, 'lowpass', 900, 0.7, 0.15, sfxBus);
+    /* 55 Hz is felt on a subwoofer and nowhere else: the knock is the part a laptop can play */
+    var k = audioCtx.createOscillator(); k.type = 'triangle';
+    k.frequency.setValueAtTime(220, t);
+    k.frequency.exponentialRampToValueAtTime(70, t + 0.12);
+    var kg = audioCtx.createGain();
+    kg.gain.setValueAtTime(0.4, t);
+    kg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    k.connect(kg); kg.connect(sfxBus);
+    k.start(t); k.stop(t + 0.16);
+    noiseVoice(t, 0.06, 'lowpass', 900, 0.7, 0.3, sfxBus);
   };
   AE.horn = function () {
     if (!audioCtx || !AE.on) return;
@@ -960,8 +1068,8 @@
         var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1;
         var g = audioCtx.createGain();
         g.gain.setValueAtTime(0.0001, n[0]);
-        g.gain.linearRampToValueAtTime(0.35, n[0] + 0.005);
-        g.gain.setValueAtTime(0.35, n[0] + n[1]);
+        g.gain.linearRampToValueAtTime(0.2, n[0] + 0.005);
+        g.gain.setValueAtTime(0.2, n[0] + n[1]);
         g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.08);
         o.connect(bp); bp.connect(g); g.connect(sfxBus);
         o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
@@ -976,8 +1084,8 @@
       var o = audioCtx.createOscillator(); o.type = 'sine'; o.frequency.value = freq(n[2]);
       var g = audioCtx.createGain();
       g.gain.setValueAtTime(0.0001, n[0]);
-      g.gain.linearRampToValueAtTime(0.3, n[0] + 0.01);
-      g.gain.setValueAtTime(0.3, n[0] + n[1]);
+      g.gain.linearRampToValueAtTime(0.19, n[0] + 0.01);
+      g.gain.setValueAtTime(0.19, n[0] + n[1]);
       g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.06);
       o.connect(g); g.connect(sfxBus);
       o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
@@ -1009,8 +1117,8 @@
     lp.frequency.linearRampToValueAtTime(700, t + durSec);
     var g = audioCtx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.5, t + durSec * 0.3);
-    g.gain.setValueAtTime(0.5, t + durSec * 0.8);
+    g.gain.linearRampToValueAtTime(0.35, t + durSec * 0.3);
+    g.gain.setValueAtTime(0.35, t + durSec * 0.8);
     g.gain.linearRampToValueAtTime(0.0001, t + durSec);
     lp.connect(g);
     if (pan) { g.connect(pan); pan.connect(sfxBus); } else { g.connect(sfxBus); }
@@ -1033,7 +1141,6 @@
   /* ---------- Rewind button ---------- */
   var rew = $('#rewBtn');
   if (rew) rew.addEventListener('click', function () {
-    rew.classList.remove('blink');
     var spoolMs = tuneTo($('#top')) || 1100;
     burst('CH 01', 'SIGNAL', null, spoolMs * 0.86);
   });
@@ -1064,6 +1171,16 @@
   });
   /* Touch alternative: triple-tap the REC dot */
   var recWrap = $('#recWrap');
+  /* The lamp burns solid (.hot) for a moment on every tap, and for as long as
+     a transmission is open; it goes out when the longest claim on it ends. */
+  var recLit = 0, recLitT = null;
+  function lampOn(ms) {
+    if (!recWrap) return;
+    recLit = Math.max(recLit, Date.now() + ms);
+    recWrap.classList.add('hot');
+    clearTimeout(recLitT);
+    recLitT = setTimeout(function () { recWrap.classList.remove('hot'); }, recLit - Date.now());
+  }
   if (recWrap) {
     recWrap.style.pointerEvents = 'auto';
     var taps = [];
@@ -1071,6 +1188,9 @@
       var now = Date.now();
       taps.push(now);
       taps = taps.filter(function (t) { return now - t < 900; });
+      /* each tap answers at once (touch browsers do not reliably paint
+         :active), so the first two of three are not presses on a dead lamp */
+      lampOn(260);
       if (taps.length >= 3) { taps = []; cheat(); }
     });
   }
@@ -1078,12 +1198,12 @@
   /* ---------- CH 06 — the transmission moment ---------- */
   var btnRec = $('#btnRec'), stripMsg = $('#stripMsg');
   if (btnRec) btnRec.addEventListener('click', function () {
+    /* a blank tape does not roll: the desk below stops the mailto and says so */
+    var dm = $('#deskMsg');
+    if (dm && dm.offsetParent && !dm.value.trim()) return;
     /* mailto proceeds normally; this is the tape acknowledging the press */
     if (stripMsg) stripMsg.textContent = '● REC — Transmission open';
-    if (recWrap) {
-      recWrap.classList.add('hot');
-      setTimeout(function () { recWrap.classList.remove('hot'); }, 8000);
-    }
+    lampOn(8000);
     if (AE.recTone) AE.recTone(0.5); /* after the desk's DTMF dial-out */
   });
   var copyBtn = $('#copyEmail');
@@ -1091,26 +1211,44 @@
     /* mailto can silently dead-end on desktops with no mail client — the
        address must always be catchable by hand. */
     var addr = 'contactandrewcalebintl@gmail.com';
+    /* The key's own label is the confirmation for the eye. A label that
+       changes under focus is not announced, so the same news goes to the
+       page's hidden polite status line (the remote's Share speaks there
+       too); the desk's visible instruction is left standing. */
     var ok = function () {
+      var live = $('#rcStatus');
       copyBtn.textContent = '[Copied]';
-      setTimeout(function () { copyBtn.textContent = '[Copy]'; }, 1800);
+      if (live) live.textContent = 'Address copied to clipboard.';
+      setTimeout(function () {
+        copyBtn.textContent = '[Copy]';
+        if (live && live.textContent === 'Address copied to clipboard.') live.textContent = '';
+      }, 1800);
+    };
+    /* a clipboard that says no must not look like a button that did nothing */
+    var no = function () {
+      var st = $('#deskStatus');
+      copyBtn.textContent = '[Not copied]';
+      if (st) st.textContent = 'Copy failed: select the address above.';
+      setTimeout(function () { copyBtn.textContent = '[Copy]'; }, 2600);
     };
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(addr).then(ok).catch(function () {});
+        navigator.clipboard.writeText(addr).then(ok).catch(no);
       } else {
         var ta = document.createElement('textarea');
         ta.value = addr; ta.setAttribute('readonly', '');
         ta.style.position = 'fixed'; ta.style.opacity = '0';
         document.body.appendChild(ta); ta.select();
-        document.execCommand('copy');
-        ta.remove(); ok();
+        var did = document.execCommand('copy');
+        ta.remove();
+        try { copyBtn.focus({ preventScroll: true }); } catch (x) {} /* the scratch field took the focus with it */
+        if (did) ok(); else no();
       }
-    } catch (e) {}
+    } catch (e) { no(); }
   });
 
   /* ============================================================
-     CH 02 — OPERATIONS FLEET TRACKER
+     CH 02 — FLEET SIMULATION
      Real geography (Natural Earth), 7 heritage hubs, 4 flights,
      2 sea lanes, 1 satellite. All motion transform-only in the
      shared ticker; CSS handles pings, dash flow, and the sweep.
@@ -1231,15 +1369,17 @@
     function hideTip() { tip.hidden = true; }
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTip(); });
 
-    /* Heritage hubs, verbatim from the original site */
+    /* The seven stations of the simulation. Plain city names and statuses in
+       the company's own vocabulary: no "HQ", "Site" or "Extraction", which
+       read as office and mining claims nobody has made. */
     var HUBS = [
-      { key: 'NEW YORK', title: 'HQ: New York', status: 'Operational', lat: 40.71, lon: -74.00 },
-      { key: 'AMAZONIA', title: 'Site: Amazonia', status: 'Surveying', lat: -3.46, lon: -62.21 },
-      { key: 'LONDON', title: 'Hub: London', status: 'Logistics Transit', lat: 51.50, lon: -0.12 },
-      { key: 'CAPE TOWN', title: 'Site: Cape Town', status: 'Extraction', lat: -33.92, lon: 18.42 },
-      { key: 'DUBAI', title: 'Hub: Dubai', status: 'Refueling', lat: 25.20, lon: 55.27 },
-      { key: 'TOKYO', title: 'Hub: Tokyo', status: 'Data Processing', lat: 35.67, lon: 139.65, left: 1 },
-      { key: 'SYDNEY', title: 'Site: Sydney', status: 'Oceanic Dispatch', lat: -33.86, lon: 151.20, left: 1 }
+      { key: 'NEW YORK', title: 'New York', status: 'Operational', lat: 40.71, lon: -74.00 },
+      { key: 'AMAZONIA', title: 'Amazonia', status: 'On the ground', lat: -3.46, lon: -62.21 },
+      { key: 'LONDON', title: 'London', status: 'Line open', lat: 51.50, lon: -0.12 },
+      { key: 'CAPE TOWN', title: 'Cape Town', status: 'Contact made', lat: -33.92, lon: 18.42 },
+      { key: 'DUBAI', title: 'Dubai', status: 'In transit', lat: 25.20, lon: 55.27 },
+      { key: 'TOKYO', title: 'Tokyo', status: 'Listening', lat: 35.67, lon: 139.65, left: 1 },
+      { key: 'SYDNEY', title: 'Sydney', status: 'Standing by', lat: -33.86, lon: 151.20, left: 1 }
     ];
     window.ACI && (ACI.hubs = HUBS);
     var hubsG = $('#mHubs');
@@ -1354,7 +1494,7 @@
       setTimeout(function () { ring.remove(); }, 950);
       /* The world is audible when the radio is on (throttled: one soft blip) */
       var n = Date.now();
-      if (AE.blip && n - lastArrBlip > 6000) { lastArrBlip = n; AE.blip(); }
+      if (AE.ping && n - lastArrBlip > 6000) { lastArrBlip = n; AE.ping(); }
     }
     if (RM) {
       vehicles.forEach(function (v) {
@@ -1450,13 +1590,14 @@
 
     /* Transmission log */
     var logEl = $('#fleetLog');
+    /* The log speaks the work (briefs, introductions, findings), not freight */
     var GENERIC = [
-      'CONTACT CONFIRMED, {H}', 'ASSET DEPLOYED, {H}', 'MANIFEST RECEIVED, {H}',
-      'HANDSHAKE ACCEPTED, {H}', 'NEW PROSPECT LOGGED, {H}', 'CARGO SECURED, {H}',
-      'CUSTOMS CLEARED, {H}', 'SIGNAL BOOSTED, {H}'
+      'CONTACT CONFIRMED, {H}', 'BRIEF RECEIVED, {H}', 'INTRODUCTION MADE, {H}',
+      'HANDSHAKE ACCEPTED, {H}', 'NEW PROSPECT LOGGED, {H}', 'FINDINGS FILED, {H}',
+      'LINE OPEN, {H}', 'SIGNAL BOOSTED, {H}'
     ];
     var FIXED = [
-      'REFUEL COMPLETE, DUBAI', 'SURVEY GRID UPDATED, AMAZONIA', 'TIDE WINDOW OPEN, SYDNEY',
+      'SWEEP UNDER WAY, DUBAI', 'GROUND TRUTH FILED, AMAZONIA', 'STANDING BY, SYDNEY',
       'UPLINK STABLE, ORBITAL RELAY', 'SAT PASS COMPLETE, SECTOR 7', 'ALL CHANNELS MONITORED',
       'INTERCEPT FILED, SEE TEXT P888'
     ];
@@ -1482,7 +1623,7 @@
       lines = logEl.querySelectorAll('.ll');
       for (var i = 0; i < lines.length - 1; i++) lines[i].classList.add('old');
     }
-    window.__aciLog = addLog;
+    tripLog = addLog; dbg('log', addLog, '__aciLog');
     function pickPhrase() {
       if (Math.random() < 0.25) return FIXED[(Math.random() * FIXED.length) | 0];
       var hub;
@@ -1505,8 +1646,8 @@
     }
 
     /* "Go Anywhere", literally: click any point on the map (not a hub) and
-       the nearest hub dispatches an asset there. The tracker stops being a
-       diorama and demos the actual service. */
+       the nearest hub dispatches an asset there. The simulation stops being
+       a diorama and acts out the offer. */
     var prosBusy = false;
     fleetSvg.addEventListener('click', function (e) {
       if (prosBusy || RM) return;
@@ -1552,6 +1693,7 @@
         if (k >= 1) {
           bigPing(sx, sy);
           addLog('CONTACT ESTABLISHED, ' + where);
+          if (country && window.ACI && ACI.picked) ACI.picked(country.dataset.n);
           if (AE.blip) AE.blip();
           setTimeout(function () {
             pVis.remove(); pHid.remove(); pg.remove();
@@ -1577,7 +1719,7 @@
     var buildFleetOnce = function () {
       if (fleetBuilt) return;
       fleetBuilt = true;
-      try { buildFleetMap(); } catch (e) {}
+      try { buildFleetMap(); } catch (e) { oops('fleet map', e); }
     };
     try {
       var bio = new IntersectionObserver(function (es) {
@@ -1617,8 +1759,10 @@
     }
 
     /* The slow static-TV handoff: static swells and boils (~1.1s), the
-       photos crossfade under the peak, the static settles (~1.3s). Manual
-       taps and the idle wander both come through here. */
+       photos crossfade under the peak, the static settles (~1.3s). That pace
+       is for the idle wander. A tap is a question and gets its answer in a
+       third of a second: same handoff, played short (.snap), with the frame
+       kicking bright on the press itself so the finger knows it landed. */
     function drift(manual) {
       if (!revealed || !feedB || driftBusy) return;
       if (manual) everTuned = true;
@@ -1628,18 +1772,23 @@
         setTag();
         return;
       }
+      var SWAP = manual ? 320 : 1100, END = manual ? 900 : 2450;
       driftBusy = true;
+      if (manual) {
+        feedEl.classList.add('snap', 'hit');
+        setTimeout(function () { feedEl.classList.remove('hit'); }, 120);
+      }
       feedEl.classList.add('drifting');
-      if (AE.staticDrift) AE.staticDrift(2.4);
+      if (AE.staticDrift) AE.staticDrift(manual ? 0.9 : 2.4);
       setTimeout(function () {
         tuned = !tuned;
         feedEl.classList.toggle('altfeed', tuned);
         setTag();
-      }, 1100);
+      }, SWAP);
       setTimeout(function () {
-        feedEl.classList.remove('drifting');
+        feedEl.classList.remove('drifting', 'snap');
         driftBusy = false;
-      }, 2450);
+      }, END);
     }
 
     /* Left alone, the tape wanders between the two recordings */
@@ -1659,9 +1808,10 @@
         feedEl.classList.add('revealing');
         setTimeout(function () { feedEl.classList.remove('revealing'); }, 1000);
       }
-      if (feedOsd) feedOsd.innerHTML = '&#9654; Play';
+      if (feedOsd) feedOsd.innerHTML = '<span aria-hidden="true">&#9654;</span> Play';
       if (AE.blip) AE.blip();
       if (feedB) {
+        feedB.alt = ''; /* one portrait, two exposures: feed A's alt names him once */
         feedEl.classList.add('tunable');
         feedEl.setAttribute('tabindex', '0');
         feedEl.setAttribute('role', 'button');
@@ -1688,35 +1838,11 @@
   })();
 
   /* ============================================================
-     END OF TAPE — the page gets an ending, once, at the footer
-     ============================================================ */
-  try {
-    var footEl = $('.footer');
-    if (footEl) {
-      var fio = new IntersectionObserver(function (es) {
-        es.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          fio.disconnect();
-          if (rew) rew.classList.add('blink');
-          if (!RM && chlabel && !fxBusy()) {
-            chlabel.querySelector('.num').textContent = 'END';
-            chlabel.querySelector('.name').textContent = 'OF TAPE 001';
-            chlabel.classList.add('on');
-            setTimeout(function () { chlabel.classList.remove('on'); }, 1700);
-          }
-        });
-      }, { threshold: 0.3 });
-      fio.observe(footEl);
-    }
-  } catch (e) {}
-
-  /* ============================================================
      THE CAR — the cheat code's reward, transform-only. (It used to
      turn up unasked and park across the controls.)
      ============================================================ */
   var carLane = $('#carLane'), car = $('#car');
   var wFs = $('#wFs'), wRs = $('#wRs');
-  var carBusy = false;
   function driveBy(fromCheat) {
     if (!car) return;
     if (RM) {
@@ -1830,11 +1956,12 @@
   }
   function itcDisarm() { clearTimeout(itcTimer); itcTimer = null; }
   /* Debug/impatient-listener hook */
-  window.__aciIntercept = function () {
+  function forceIntercept() {
     if (!AE.on) return 'radio off';
     intercept();
     return 'transmitting';
-  };
+  }
+  dbg('intercept', forceIntercept, '__aciIntercept');
   function itcBeep(t, d, dest) {
     /* one spoken figure = a dual-sine pair, pitched by digit */
     [700 + d * 38, 1180 + d * 52].forEach(function (f) {
@@ -1862,7 +1989,7 @@
     intercepting = false;
     if (npTicker) npTicker.classList.remove('itc');
     if (AE.on && audioCtx) {
-      musicBus.gain.setTargetAtTime(0.5, audioCtx.currentTime, 0.3);
+      desk.fade(1, audioCtx.currentTime, 0.3);
       npUpdate();
     }
   }
@@ -1873,7 +2000,7 @@
     var later = function (fn, ms) { itcTimeouts.push(setTimeout(fn, ms)); };
     var t0 = audioCtx.currentTime + 0.1;
     var groups = itcGroups(codewordFor(0));
-    musicBus.gain.setTargetAtTime(0.07, t0, 0.6);
+    desk.fade(DUCK, t0, 0.6);
     /* every transmission node routes through one abortable bus */
     var itcOut = itcOutRef = audioCtx.createGain();
     itcOut.connect(sfxBus);
@@ -1929,10 +2056,10 @@
       intercepting = false;
       if (npTicker) npTicker.classList.remove('itc');
       if (AE.on) {
-        musicBus.gain.setTargetAtTime(0.5, audioCtx.currentTime, 0.5);
+        desk.fade(1, audioCtx.currentTime, 0.5);
         npUpdate();
       }
-      if (window.__aciLog) window.__aciLog('INTERCEPT LOGGED, SEE TEXT P888');
+      if (tripLog) tripLog('INTERCEPT LOGGED, SEE TEXT P888');
     }, Math.round((tEnd - t0) * 1000) + 2600);
   }
 
@@ -1988,6 +2115,10 @@
       art.appendChild(svg);
     }
 
+    /* a phone has no keyboard to dial with: the sentence that offers one goes */
+    var kbdTip = $('#ttKbdTip');
+    try { if (kbdTip && matchMedia('(hover: none) and (pointer: coarse)').matches) kbdTip.hidden = true; } catch (e) {}
+
     var visible = false;
     try {
       var tio = new IntersectionObserver(function (es) {
@@ -2031,7 +2162,15 @@
       }
       pno.textContent = 'P' + cur;
       if (num === '500') hubsRefresh();
-      if (AE.blip) AE.blip();
+      /* The keypad rides beside a tall page (it is sticky), so a key can be
+         pressed from halfway down one: the new page opens on its top line,
+         not wherever the last was being read. A cut, like the page change
+         itself; never during a flight, which has its own destination. */
+      if (!glide) {
+        var sTop = screen.getBoundingClientRect().top, line = (navEl ? navEl.getBoundingClientRect().bottom : 0) + 10;
+        if (sTop < line) window.scrollBy({ top: sTop - line, behavior: 'instant' });
+      }
+      if (AE.ui) AE.ui('page');
       if (ttStatus) ttStatus.textContent = 'Page ' + num + ': ' + (p.dataset.pname || '');
     }
 
@@ -2050,6 +2189,10 @@
     document.addEventListener('keydown', function (e) {
       if (!visible || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       var t = e.target;
+      /* Digits dial only with focus inside the set (the screen takes focus
+         on a click or a Tab): a single-key shortcut that fires from anywhere
+         on the page is a trap for speech and switch users. */
+      if (!t || !set.contains(t)) return;
       if (t && t.closest && t.closest('input, textarea, select, [contenteditable], #remote')) return;
       /* an open remote owns the digits (matches() throws where the
          Popover API is absent — there the remote can't be open anyway) */
@@ -2085,9 +2228,9 @@
     ];
     var COND = [
       'ALL LANES OPEN', 'MARKET BRISK', 'CUSTOMS SLOW — ALLOW 2 DAYS',
-      'FIXER ON STANDBY', 'HARBOR FOG TO NOON', 'GOOD WINDOW FOR INTROS',
+      'LOCAL DESK ON STANDBY', 'HARBOR FOG TO NOON', 'GOOD WINDOW FOR INTROS',
       'PAPERWORK MOVING', 'QUIET. TOO QUIET', 'TIDE WINDOW OPEN',
-      'BACKCHANNEL ACTIVE', 'HOLD FOR LOCAL HOLIDAY', 'SIGNAL FIVE BY FIVE'
+      'LINES ACTIVE', 'HOLD FOR LOCAL HOLIDAY', 'SIGNAL FIVE BY FIVE'
     ];
     function hubsRefresh() {
       var wrap = $('#ttHubs');
@@ -2115,14 +2258,16 @@
   /* ============================================================
      CH 06 — THE TRAFFIC DESK
      Structured intake over the same honest mailto: the desk
-     live-composes the message into #btnRec's href and a co-equal
-     Copy Transmission key. It promises filing, never receipt.
+     live-composes the message into #btnRec's href, into two webmail
+     compose links for machines with no mail app, and into a co-equal
+     Copy Message key. It promises filing, never receipt.
      ============================================================ */
   (function () {
     var form = $('#deskForm');
     if (!form) return;
     var msg = $('#deskMsg'), from = $('#deskFrom'), code = $('#deskCode');
     var rec = $('#btnRec'), copyTx = $('#copyTx'), eject = $('#ejectCard');
+    var viaG = $('#viaGmail'), viaO = $('#viaOutlook'), more = $('#deskMore');
     var remEl = $('#deskRem'), refEl = $('#deskRef'), statusEl = $('#deskStatus');
     var reelL = $('#deskReelL'), reelR = $('#deskReelR');
     var tapeL = $('#deskTapeL'), tapeR = $('#deskTapeR');
@@ -2134,10 +2279,18 @@
     if (needle) needle.setAttribute('transform', 'rotate(-44 45 36)');
     form.addEventListener('submit', function (e) { e.preventDefault(); });
 
-    /* same-tab draft survival (store facade = sessionStorage law) */
+    /* same-tab draft survival (store facade = sessionStorage law): message,
+       name and subject come back together, and the fold they sit under opens
+       when it holds something the visitor set, so nothing returns unseen */
     try {
       var draft = JSON.parse(store.get('aci_desk') || 'null');
-      if (draft) { if (msg) msg.value = draft.m || ''; if (from) from.value = draft.f || ''; }
+      if (draft) {
+        if (msg) msg.value = draft.m || '';
+        if (from) from.value = draft.f || '';
+        var dc = /^[A-Z]+$/.test(draft.c || '') && form.querySelector('input[name="tclass"][value="' + draft.c + '"]');
+        if (dc) dc.checked = true;
+        if (more && (draft.f || (dc && draft.c !== 'PROSPECT'))) more.open = true;
+      }
     } catch (e) {}
 
     function tclass() {
@@ -2149,26 +2302,61 @@
       if (!v) return 0;
       return (v === codewordFor(0) || v === codewordFor(-1)) ? 2 : 1;
     }
+    /* What leaves the page is an ordinary email: the visitor's words first,
+       then a few plain lines to file it by. The costume stays on the page.
+       Every word of ours is ASCII, so a mail app that misreads UTF-8 in a
+       mailto: has nothing of ours to garble. [AUTH] is the one flag kept:
+       it tells the inbox who decoded the day's word. */
+    var TOPIC = { PROSPECT: 'Prospecting enquiry', VENTURE: 'Venture enquiry', PRESS: 'Press enquiry', OTHER: 'Enquiry' };
+    var ABOUT = { PROSPECT: 'Prospecting', VENTURE: 'A venture', PRESS: 'Press', OTHER: 'Other' };
     function compose() {
       var name = (from && from.value || '').trim();
       var word = (code && code.value || '').trim().toUpperCase();
-      var auth = authState();
-      var subj = '[' + ref + '] ' + tclass()
-        + (name ? ' — ' + name.toUpperCase() : '')
+      var auth = authState(), cls = tclass();
+      var subj = (TOPIC[cls] || TOPIC.OTHER)
+        + (name ? ' from ' + name : '')
+        + ' [' + ref + ']'
         + (auth === 2 ? ' [AUTH]' : '');
-      var body = 'TRANSMISSION ' + ref
-        + '\nCLASS: ' + tclass()
-        + '\nFROM: ' + (name || 'UNSIGNED')
-        + (word ? '\nCODEWORD: ' + word + (auth === 2 ? ' (VERIFIED)' : '') : '')
-        + '\n---\n' + ((msg && msg.value) || '(blank tape)')
-        + '\n---\nFiled via Andrew Caleb International · CH 06';
+      var body = ((msg && msg.value) || '').replace(/\s+$/, '')
+        + '\n\n---'
+        + '\nRef: ' + ref
+        + '\nAbout: ' + (ABOUT[cls] || ABOUT.OTHER)
+        + (name ? '\nFrom: ' + name : '')
+        + (word ? '\nCodeword: ' + word + (auth === 2 ? ' (verified)' : '') : '')
+        + '\nSent from the contact desk at Andrew Caleb International';
       return { subj: subj, body: body.replace(/\r?\n/g, '\r\n') }; /* RFC 6068: mailto line breaks are CRLF */
     }
+    /* The status line starts as an instruction and must not go stale: it
+       follows the tape until something else (a press, a codeword) has the
+       floor, and only speaks when what it says has changed. */
+    var idling = true;
+    function say(t, idle) {
+      idling = !!idle;
+      if (statusEl && statusEl.textContent !== t) statusEl.textContent = t;
+    }
+    function rest() {
+      var v = msg ? msg.value : '';
+      say(v.length >= MAX ? 'End of tape: 1400 characters. Recording stops here.'
+        : v.trim() ? 'Tape loaded. Press Rec when you are ready.'
+        : 'Blank tape. Write your message, then press Rec.', true);
+    }
+    /* No blank sends: an empty email helps nobody and reads as a prank */
+    function blank(e) {
+      if (msg && msg.value.trim()) return false;
+      e.preventDefault();
+      if (statusEl) statusEl.classList.remove('hot');
+      say('Blank tape. Say where you want to go first.', true); /* gives way to the first keystroke */
+      if (msg) try { msg.focus(); } catch (x) {}
+      return true;
+    }
     function sync() {
-      var c = compose();
-      if (rec) rec.href = 'mailto:' + ADDR
-        + '?subject=' + encodeURIComponent(c.subj)
-        + '&body=' + encodeURIComponent(c.body);
+      var c = compose(), to = encodeURIComponent(ADDR), su = encodeURIComponent(c.subj), bo = encodeURIComponent(c.body);
+      if (rec) rec.href = 'mailto:' + ADDR + '?subject=' + su + '&body=' + bo;
+      /* Compose windows on the web, for the laptop where mailto: opens
+         nothing. Links the visitor follows, never requests the page makes. */
+      if (viaG) viaG.href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + to + '&su=' + su + '&body=' + bo;
+      if (viaO) viaO.href = 'https://outlook.office.com/mail/deeplink/compose?to=' + to + '&subject=' + su + '&body=' + bo;
+      if (idling) rest();
       var used = ((msg && msg.value) || '').length;
       var remS = Math.max(0, Math.round(TAPE_SECS * (1 - used / MAX)));
       if (remEl) remEl.textContent = 'TAPE REM ' + Math.floor(remS / 60) + ':' + pad(remS % 60);
@@ -2179,11 +2367,11 @@
       /* the visual TAPE REM counter is aria-hidden; announce the wall once */
       if (used >= MAX && !tapeOut) {
         tapeOut = true;
-        if (statusEl) statusEl.textContent = 'End of tape — 1400 characters. Recording stops here.';
+        rest();
       } else if (used < MAX - 40 && tapeOut) {
         tapeOut = false;
       }
-      try { store.set('aci_desk', JSON.stringify({ m: (msg && msg.value) || '', f: (from && from.value) || '' })); } catch (e) {}
+      try { store.set('aci_desk', JSON.stringify({ m: (msg && msg.value) || '', f: (from && from.value) || '', c: tclass() })); } catch (e) {}
     }
 
     /* reels spin and the VU needle kicks with your keystroke cadence */
@@ -2203,15 +2391,17 @@
         if (vel < 0.05 && needleV < 0.6) { spinOn = false; return false; }
       });
     }
-    ['input', 'change'].forEach(function (ev) { form.addEventListener(ev, sync); });
+    /* typing after a press means the line about that press is history */
+    form.addEventListener('input', function () { idling = true; sync(); });
+    form.addEventListener('change', sync);
     if (msg) msg.addEventListener('input', kick);
     if (code) code.addEventListener('change', function () {
       var a = authState();
       if (!statusEl) return;
       statusEl.classList.toggle('hot', a === 2);
-      if (a === 2) statusEl.textContent = 'Codeword accepted. You were really listening.';
-      else if (a === 1) statusEl.textContent = 'Codeword logged.';
-      else statusEl.textContent = 'Blank tape. Route your traffic and record.';
+      if (a === 2) say('Codeword accepted. You were really listening.');
+      else if (a === 1) say('Codeword logged.');
+      else rest();
     });
 
     /* the existing btnRec handler plays the tone + heats the REC dot;
@@ -2229,34 +2419,102 @@
         o.start(t); o.stop(t + 0.16);
       });
     }
-    if (rec) rec.addEventListener('click', function () {
+    /* Copies now, inside the press, and says whether it worked: the long-tape
+       path below has to know before the mailto leaves. */
+    function copyNow(text) {
+      try {
+        var was = document.activeElement;
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { ta.setSelectionRange(0, text.length); } catch (x) {}
+        var did = document.execCommand('copy');
+        ta.remove();
+        /* selecting the scratch field took the focus with it: hand it back,
+           or the key just pressed leaves a keyboard user on <body> */
+        try { if (was && was.focus) was.focus({ preventScroll: true }); } catch (x) {}
+        return !!did;
+      } catch (e) { return false; }
+    }
+    if (rec) rec.addEventListener('click', function (e) {
+      if (blank(e)) return;
       if (audioCtx && AE.on) {
         var t = audioCtx.currentTime;
         dtmf9(t, 0); dtmf9(t + 0.16, 1); dtmf9(t + 0.32, 2);
       }
-      if (statusEl) statusEl.textContent = 'Tape rolling — ' + ref + ' handed to your mail app. Not sent yet: you press send there.';
-    });
-    if (copyTx) copyTx.addEventListener('click', function () {
+      /* Windows hands a mailto: to the mail app through a shell call that
+         drops anything much past 2,000 characters. A long tape travels by
+         clipboard instead: the email opens addressed and titled, and the
+         message is one paste away. Only if the copy really happened. */
       var c = compose();
-      var full = 'TO: ' + ADDR + '\nSUBJECT: ' + c.subj + '\n\n' + c.body;
+      if (rec.href.length > 1900 && copyNow(c.body)) {
+        rec.href = 'mailto:' + ADDR + '?subject=' + encodeURIComponent(c.subj)
+          + '&body=' + encodeURIComponent('(Message copied to your clipboard: paste it here.)');
+        setTimeout(sync, 900); /* the next press gets the whole tape again */
+        say('Long tape: ' + ref + ' copied. Your email app opens addressed. Paste the message there, then press send.');
+        return;
+      }
+      say('Tape rolling: ' + ref + ' handed to your email app. Not sent yet: you press send there. Nothing opened? Use Gmail, Outlook or Copy Message.');
+    });
+    [viaG, viaO].forEach(function (a) {
+      if (a) a.addEventListener('click', function (e) {
+        if (blank(e)) return;
+        say(ref + ' opened in a new tab. Not sent yet: you press send there.');
+      });
+    });
+    if (copyTx) copyTx.addEventListener('click', function (e) {
+      if (blank(e)) return;
+      var c = compose();
+      var full = 'To: ' + ADDR + '\nSubject: ' + c.subj + '\n\n' + c.body;
       var ok = function () {
-        copyTx.textContent = 'Transmission Copied';
-        if (statusEl) statusEl.textContent = 'Transmission copied — paste it into any mail client.';
-        setTimeout(function () { copyTx.textContent = 'Copy Transmission'; }, 2200);
+        copyTx.textContent = 'Message Copied';
+        say('Message copied. Paste it into any email to ' + ADDR + '.');
+        setTimeout(function () { copyTx.textContent = 'Copy Message'; }, 2200);
       };
+      var no = function () { say('Copy failed: select the address above and write to it directly.'); };
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(full).then(ok).catch(function () {});
-        } else {
-          var ta = document.createElement('textarea');
-          ta.value = full; ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.select();
-          document.execCommand('copy');
-          ta.remove(); ok();
-        }
-      } catch (e) {}
+          navigator.clipboard.writeText(full).then(ok).catch(function () { if (copyNow(full)) ok(); else no(); });
+        } else if (copyNow(full)) ok(); else no();
+      } catch (x) { no(); }
     });
+
+    /* Pick a place on the map (globe or flat) and the key under it stops
+       saying "there": it names the place and carries it to the desk. */
+    var goKey = $('#fleetGo'), picked = '';
+    window.ACI = window.ACI || {};
+    window.ACI.picked = function (where) {
+      picked = where;
+      if (goKey && where.length <= 20) goKey.textContent = 'Send Us to ' + where;
+    };
+    if (goKey) goKey.addEventListener('click', function (e) {
+      if (picked && !e.metaKey && !e.ctrlKey && !e.shiftKey) window.ACI.ask({ cls: 'PROSPECT', line: 'Destination: ' + picked });
+    });
+
+    /* For the modules that end in a next step (the globe's landing, the feed
+       viewer, Showtime's last card): route the desk and start the message
+       for them, never over anything already written, then fly there the way
+       any Contact key does. o: { cls, line }. */
+    var OURS = /^(Destination: |Tell me when it airs: |About )[^\n]*\n?$/;
+    (window.ACI = window.ACI || {}).ask = function (o) {
+      o = o || {};
+      var r = o.cls && form.querySelector('input[name="tclass"][value="' + o.cls + '"]');
+      if (r) { r.checked = true; if (more && o.cls !== 'PROSPECT') more.open = true; }
+      /* a line we wrote ourselves is ours to replace: pick Peru after Canada
+         and the tape says Peru */
+      if (o.line && msg && (!msg.value.trim() || OURS.test(msg.value))) msg.value = o.line + '\n';
+      idling = true; sync();
+      var a = $('.tapenav a[href="#contact"]'), tries = 0;
+      if (a && !window.ACI.gliding) a.click(); /* already on the way: the key that called us was a Contact key */
+      /* the caret is waiting in the box when the flight lands, unless the
+         visitor took the wheel on the way */
+      (function land() {
+        if (window.ACI.gliding && tries++ < 30) return setTimeout(land, 150);
+        var b = form.getBoundingClientRect();
+        if (msg && b.top < innerHeight && b.bottom > 0) try { msg.focus({ preventScroll: true }); msg.setSelectionRange(msg.value.length, msg.value.length); } catch (x) {}
+      })();
+    };
 
     /* the operative card: a client-side vCard, ejected */
     if (eject) eject.addEventListener('click', function () {
@@ -2269,8 +2527,8 @@
         a.href = url; a.download = 'andrew-caleb-aci.vcf';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        if (statusEl) statusEl.textContent = 'Contact card ejected — check your downloads.';
-        if (AE.blip) AE.blip();
+        say('Contact card saved. Check your downloads.');
+        if (AE.ui) AE.ui('eject');
       } catch (e) {}
     });
 
@@ -2317,14 +2575,16 @@
          committed the radio on during this gesture, don't toggle it off */
       if (AE.on && autoOnAt >= 0 && performance.now() - autoOnAt < 400) { audioWanted = true; return; }
       audioWanted = !AE.on;
+      if (!audioWanted && DESK) DESK.ui('off');
       setAudio(audioWanted);
+      if (audioWanted && DESK) DESK.ui('on');
     });
     var rcShare = $('#rcShare');
     var rcStatus = $('#rcStatus');
     if (rcShare) rcShare.addEventListener('click', function () {
       var ch = hudCh ? hudCh.textContent : 'CH 01';
       var sec = null;
-      $$('[data-ch][id]').forEach(function (s) { if (s.dataset.ch === ch) sec = s; });
+      $$(CHANNELS).forEach(function (s) { if (s.dataset.ch === ch) sec = s; });
       var url = location.origin + location.pathname
         + (sec && sec.id !== 'top' ? '#' + sec.id : '');
       var lbl = rcShare.querySelector('i');
@@ -2383,9 +2643,8 @@
   };
   ACI.halt = function () { if (glide) glide.stop(false); };
   ACI.burst = burst;
-  ACI.log = function (m) { if (window.__aciLog) window.__aciLog(m); };
+  ACI.log = function (m) { if (tripLog) tripLog(m); };
   ACI.store = store;
-  ACI.daySeed = daySeed;
   ACI.radio = {
     on: function () { return AE.on; },
     set: function (v) { audioWanted = v; setAudio(v); },
@@ -2394,20 +2653,45 @@
     cue: function (when) { if (AE.on) return; radioCueT = when; audioWanted = true; setAudio(true, true); },
     tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
     index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
-    /* immediate cut to record i; safe while off (cues it for next play) */
+    /* immediate cut to record i, from its top; safe while off (cues it for next play) */
     tune: function (i) {
       i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
-      if (!radioTimer) { trackIdx = i; emit('track'); return; }
-      pendingTrack = i; radioStep = 0; rotate();
+      if (!radioTimer || !player) { trackIdx = i; emit('track'); return; }
+      spin(i, audioCtx.currentTime + 0.18, { cut: true });
+    },
+    /* how far through the record that is on, 0..1 (the deck's reels read this) */
+    progress: function () { return player ? player.progress() : 0; },
+    /* the box's knobs, kept by the desk for both sides: volume 0..1 (0.8 is
+       0 dB), bass and treble -1..1; called bare they return the setting */
+    vol: function (v) { return DESK ? DESK.vol(v) : 0.8; },
+    tone: function (b, t) { return DESK ? DESK.tone(b, t) : [0, 0]; },
+    /* Record i exactly as it will be heard, rendered offline through the
+       same desk: how the numbers in docs/sound.md were measured.
+       cb(AudioBuffer or null); o.block starts at that block of the form. */
+    bounce: function (i, cb, o) {
+      o = o || {};
+      var def = TRACK_DEFS[i], spb = 60 / def.bpm / 4, first = o.block || 0;
+      var off = DESK && DESK.offline((def.form.length - first) * 64 * spb + 4, { rate: o.rate });
+      if (!off) { cb(null); return; }
+      var pl = off.desk.player(def, { block: first }), t = 0.1, more = true, c = off.ctx;
+      /* booked a second at a time as the render reaches it, the way the live
+         clock does: ten thousand idle oscillators would take minutes */
+      function ahead(to) { while (more && t < to) { more = pl.book(t); t += spb; } }
+      function hop(at) {
+        if (!more || !c.suspend) return;
+        c.suspend(at).then(function () { ahead(at + 2); hop(at + 1); c.resume(); }, function () {});
+      }
+      ahead(c.suspend ? 2 : 1e9); hop(1);
+      off.render(cb);
     },
     /* ms from now to the grid line (every `steps` sixteenths) nearest `ms`:
        whatever is timed with it cuts on the beat of the record that is on */
     beatIn: function (ms, steps) {
-      if (!radioTimer || !audioCtx || audioCtx.state !== 'running') return ms;
-      var g = SPB * steps, at = radioNextT - (radioStep % steps) * SPB, want = audioCtx.currentTime + ms / 1000;
+      if (!radioTimer || !player || !audioCtx || audioCtx.state !== 'running') return ms;
+      var g = SPB * steps, at = radioNextT - (player.n % steps) * SPB, want = audioCtx.currentTime + ms / 1000;
       return Math.max(0, (at + Math.round((want - at) / g) * g - audioCtx.currentTime) * 1000);
     },
-    intercept: function () { return window.__aciIntercept(); }
+    intercept: function () { return forceIntercept(); }
   };
   /* Audio features, computed at most once per frame however many ask.
      With the radio off every value eases to a slow idle breath so the
@@ -2438,24 +2722,30 @@
     FE.beat *= Math.exp(-dt * 6);
     return FE;
   };
-  /* Raw synth access for modules with their own sounds (the arcade).
-     Call wake() inside a real click/keydown; returns {ctx, bus} or null.
-     The bus is independent of the radio switch. */
+  /* Raw synth access for modules with their own sounds (the arcade, the
+     cold open). Call wake() inside a real click/keydown; returns
+     {ctx, bus, noise, desk} or null. The bus is the desk's effects input,
+     independent of the radio switch; desk.tape takes a tape that was
+     already mastered on this desk. */
   var fxOut = null;
   ACI.wake = function () {
     if (!audioCtx && !buildAudio()) return null;
-    if (!fxOut) { fxOut = audioCtx.createGain(); fxOut.gain.value = 0.8; fxOut.connect(comp); }
-    if (!AE.on && hissGain) hissGain.gain.value = 0.0001;
-    try { audioCtx.resume(); } catch (e) {}
-    return { ctx: audioCtx, bus: fxOut, noise: noiseBuf };
+    if (!fxOut) { fxOut = audioCtx.createGain(); fxOut.gain.value = 1.7; fxOut.connect(desk.sfx); }
+    if (!AE.on) desk.hiss(false);
+    DESK.wake();
+    return { ctx: audioCtx, bus: fxOut, noise: noiseBuf, desk: desk };
   };
   /* A module running its own heavy canvas claims the GPU; the world
-     behind the page throttles while anyone holds a claim. */
+     behind the page throttles while anyone holds a claim. A claim made with
+     `cover` says more: it is opaque and fills the screen, so the world
+     behind it stops drawing until it lets go (ACI.cover). */
   var claims = {};
-  ACI.claim = function (who, held) {
-    if (held) claims[who] = 1; else delete claims[who];
-    ACI.claimed = Object.keys(claims).length;
+  ACI.claim = function (who, held, cover) {
+    if (held) claims[who] = cover ? 2 : 1; else delete claims[who];
+    var k = Object.keys(claims);
+    ACI.claimed = k.length; ACI.claims = k.join(' ');
+    ACI.cover = k.some(function (n) { return claims[n] === 2; }) ? 1 : 0;
   };
-  ACI.claimed = 0;
+  ACI.claimed = 0; ACI.cover = 0; ACI.claims = '';
 })();
 </script>

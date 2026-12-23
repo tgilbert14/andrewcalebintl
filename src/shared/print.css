@@ -1,0 +1,83 @@
+/* ============================================================
+   PAPER — both sides, printed or saved as a PDF.
+   A printer drops every background and the tape's copy is near-white over
+   a film, so both sides used to come out as blank sheets with the HUD
+   stamped on each. On paper the film, the chrome and every control stay
+   behind; what the pages say prints in order, in ink.
+   Written against the structure, not the modules: the copy lives in #page
+   on Side A and in <main> on Side B, decoration is aria-hidden, a control
+   is a button or a form. A new module that keeps to that needs no rule here.
+   ============================================================ */
+@media print {
+  @page { margin: 16mm 15mm; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+
+  /* Everything outside the copy's container is set or chrome. Fixed layers
+     would otherwise repeat on every sheet. */
+  body > :not(#page):not(main) { display: none !important; }
+  /* Inside it: no decoration, no machines. The script under the name is
+     marked decorative for screen readers but is half of the name on paper. */
+  [aria-hidden="true"]:not(.hero-script), canvas, svg, img, form, button, dialog, [popover], [class*="btn"],
+  .skip-link, .actions, .hero-side, .rewind, .cheat, .feed, .fleet-wrap, .fleet-log, .tt-keys, .tt-fast, .tt-ix { display: none !important; }
+  /* Side B: how to steer means nothing on paper, nor does the end card's screen padding */
+  .scene .cue { display: none !important; }
+  .endcard .inner { padding-top: 8px !important; padding-bottom: 0 !important; }
+  /* The radio and the arcade are machines: paper keeps what they are called
+     and what they are, not the cabinet */
+  #deck > :not(.ch-tab):not(.section-title):not(.section-kicker),
+  #arcade > :not(.ch-tab):not(.section-title):not(.section-kicker) { display: none !important; }
+
+  /* Ink. Scroll reveals (opacity, transform) are forced open: nothing has
+     scrolled on a sheet of paper. Display is never forced, so what a module
+     keeps shut with display:none (the cabinet's overlays, a closed panel)
+     stays shut. */
+  #page, #page *, main, main * {
+    color: #000 !important; -webkit-text-fill-color: #000 !important; -webkit-text-stroke: 0 !important;
+    background: none !important; border-color: #9a9a9a !important; border-image: none !important;
+    text-shadow: none !important; box-shadow: none !important;
+    filter: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    animation: none !important; transition: none !important;
+    opacity: 1 !important; visibility: visible !important; transform: none !important;
+    position: static !important; float: none !important; overflow: visible !important;
+    height: auto !important; min-height: 0 !important; max-height: none !important; aspect-ratio: auto !important;
+  }
+  /* Generated content on this site is frames, glows and tape furniture. The
+     containers' own are named as well, and the page's: Side A hangs a fixed
+     scrim on #page for the HUD to sit on, and a fixed box is stamped on
+     every sheet. */
+  html::before, html::after, body::before, body::after,
+  #page::before, #page::after, #page *::before, #page *::after,
+  main::before, main::after, main *::before, main *::after { content: none !important; }
+
+  /* One column, the width of the sheet, without a screen's worth of air
+     around each section */
+  #page, main { display: block !important; width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  #page header, #page section, #page footer, main section {
+    display: block !important; width: auto !important; height: auto !important; max-width: none !important;
+    margin: 0 0 9mm !important; padding: 0 !important; text-align: left !important;
+  }
+  #page :is(h1, h2, h3, h4, p, div, ul, ol, dl, a, span), main :is(h1, h2, h3, h4, p, div, ul, ol, dl, a, span) {
+    max-width: 170mm !important; margin-left: 0 !important; margin-right: 0 !important; text-align: left !important;
+  }
+  h1, h2, h3, h4, .ch-tab { break-after: avoid; }
+  .ch-tab { display: block !important; }
+  p, li, article, dl > div, [class*="item"] { break-inside: avoid; orphans: 3; widows: 3; }
+  a { text-decoration: none !important; }
+
+  /* SIDE A. The teletext set shows one page at a time; paper takes them all,
+     except the one that is not in the index. */
+  html.js .tt-page { display: block !important; }
+  html.js #tt-888, #tt-888 { display: none !important; }
+  .tt-page { margin: 0 0 6mm !important; }
+  /* The channel wall keeps a picture's worth of padding above each caption */
+  .monitor, .monitor * { padding: 0 !important; border-radius: 0 !important; }
+  #page .mon-head .badge { margin-left: .9em !important; padding: 0 .4em !important; }
+  .monitor { margin: 0 0 5mm !important; }
+
+  /* SIDE B. The scroll track is seven screens of nothing but length, and the
+     six scenes are fixed layers that fade in over it: on paper they are six
+     paragraphs, one after the other. */
+  #track { height: auto !important; }
+  main .scene { width: auto !important; inset: auto !important; margin: 0 0 9mm !important; padding: 0 !important; }
+  .scene .meta span { margin-right: 1.4em !important; }
+}

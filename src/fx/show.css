@@ -1,12 +1,44 @@
 /* ============================================================
-   SHOWTIME: the lower third, the strip, the way out
+   SHOWTIME: the door, the key that follows, the lower third, the strip,
+   the way out
+   Classes on <html>, all set by src/fx/show.js:
+     sw-can     the script is up and the door is on offer
+     sw-on      the tape is rolling
+     sw-idle    rolling, and nobody has moved the mouse for a while
+     sw-played  the tape has been played this visit
+     sw-dock    the small Play key is standing in the chrome
    ============================================================ */
-/* The door only exists where the show can run: script up, motion on. The fleet
-   link keeps its chair warm everywhere else. */
-.sw-go { display: none; }
-html.sw-can:not(.rm) .hero .sw-go { display: inline-flex; }
+/* The door only exists where the script is up. The hero's is the Play key
+   (src/shared/playkey.css, which arrives after this sheet: hence the second
+   selector, so that key stays away too). With motion off the tour cannot
+   run: the hero's key stays, still, and plays the radio (show.js changes
+   its words), the handset's copy goes, and the fleet link stands beside
+   Make Contact as it does where there is no script at all. */
+.sw-go, .hero .sw-go { display: none; }
+html.sw-can .hero .sw-go { display: inline-flex; }
 html.sw-can:not(.rm) .sw-else { display: none; }
-html.sw-can:not(.rm) #remote .sw-go { display: flex; }
+html.sw-can:not(.rm) #remote .sw-go { display: grid; }
+/* While the Play key has its offer to make, Make Contact is the same key in
+   white outline: there is one amber thing on the first screen. Played once,
+   the amber goes back to the ask (the key itself turns quiet: .pk-spent). */
+html.sw-can:not(.sw-played):not(:has(#heroPlay.pk-spent)) .hero-ctas .btn-primary {
+  color: var(--c-copy); background: var(--c-glass); border-color: rgba(255,255,255,.5); box-shadow: none;
+}
+html.sw-can:not(.sw-played):not(:has(#heroPlay.pk-spent)) .hero-ctas .btn-primary:hover { background: rgba(60,30,90,.72); border-color: #fff; box-shadow: 0 0 18px rgba(255,255,255,.35); }
+
+/* ---------- the key that follows ----------
+   #playMini, in the HUD's bottom row (its place is set with the rest of the
+   HUD, in the house stylesheet). It is on show only while html.sw-dock: the
+   hero's key has left the screen, the tape has not been played, the tour is
+   not running and motion is on. Otherwise it is not there for a pointer, a
+   keyboard or a reader. `inherit`, not `visible`: when the HUD itself is
+   put away (the cabinet, the tour, the cold open) the key goes with it. */
+.hud .pk--mini {
+  opacity: 0; visibility: hidden; translate: 0 var(--sw-mini-from, -8px);
+  transition: opacity .3s ease, translate .3s ease, visibility 0s .3s;
+}
+html.sw-dock .hud .pk--mini { opacity: 1; visibility: inherit; translate: none; transition: opacity .3s ease, translate .3s ease; }
+html.rm .hud .pk--mini { transition: none; }
 
 .sw {
   position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
@@ -26,7 +58,7 @@ html.sw-can:not(.rm) #remote .sw-go { display: flex; }
 }
 .sw-cap.on { opacity: 1; translate: 0 0; transition: opacity .3s ease, translate .55s cubic-bezier(.16, .84, .3, 1); }
 .sw-cap small {
-  display: block; font-family: var(--font-osd); font-size: 18px; line-height: 1.2;
+  display: block; font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1.2;
   letter-spacing: .2em; text-transform: uppercase; color: var(--osd-amber);
 }
 .sw-cap b {
@@ -37,14 +69,29 @@ html.sw-can:not(.rm) #remote .sw-go { display: flex; }
   position: absolute; top: 10px; left: 50%; translate: -50% 0;
   display: inline-flex; align-items: center; gap: 10px;
   min-height: 44px; padding: 3px 22px 0; cursor: pointer; pointer-events: auto;
-  font-family: var(--font-osd); font-size: 19px; letter-spacing: .18em; text-transform: uppercase;
+  font-family: var(--font-osd); font-size: var(--fs-osd-l); letter-spacing: .18em; text-transform: uppercase;
   color: var(--osd-amber); background: rgba(10,2,28,.86);
   border: 1px solid rgba(255,204,0,.6); border-radius: 6px;
   transition: opacity .4s ease;
 }
 .sw-stop i { width: 10px; height: 10px; background: currentColor; translate: 0 -1px; }
+/* time left on this side: a tape counter, so it never changes width */
+.sw-stop em { font-style: normal; font-variant-numeric: tabular-nums; letter-spacing: .08em; opacity: .8; padding-left: 10px; border-left: 1px solid currentColor; }
 .sw-stop:hover { background: var(--osd-amber); color: var(--void); }
-.sw-stop:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+.sw-stop:focus-visible, .sw-ask:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+/* The last card's key. Amber and solid: it is the one action on screen. It
+   rides inside the lower third, where the eye already is, so it can never
+   land on top of the line it answers. */
+.sw-ask {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: 100%;
+  min-height: 48px; margin: 12px 0 5px; padding: 0 26px; pointer-events: auto; cursor: pointer; text-decoration: none;
+  font-family: var(--font-display); font-size: 16px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--void); background: var(--osd-amber); border: 1px solid var(--osd-amber); border-radius: 6px;
+  box-shadow: 0 0 26px rgba(255,204,0,.5);
+}
+.sw-ask[hidden] { display: none; }
+.sw-ask::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--red-rec); }
+.sw-ask:hover { background: #fff; border-color: #fff; }
 .sw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(10,2,28,.7); }
 .sw-bar i {
   display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(0);
@@ -55,19 +102,35 @@ html.sw-can:not(.rm) #remote .sw-go { display: flex; }
 html.sw-on .tapenav, html.sw-on .hud .bl, html.sw-on .hud .br {
   opacity: 0; visibility: hidden; transition: opacity .4s ease, visibility 0s .4s;
 }
-/* a clean title shot: nobody needs the buttons while the tape is rolling */
-html .hero-ctas, html .hero-side { transition: opacity .5s ease, visibility 0s; }
-html.sw-on .hero-ctas, html.sw-on .hero-side { opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; }
+/* a clean title shot: nobody needs the buttons while the tape is rolling,
+   and the lead would only sit under the caption that says it better
+   (the Play key is seen to go down and then leaves by itself: show.js asks
+   ACI.playKey.gone) */
+html .hero-ctas, html .hero-sub { transition: opacity .5s ease, visibility 0s; }
+html.sw-on .hero-ctas, html.sw-on .hero-sub { opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s .5s; }
 html.sw-idle, html.sw-idle * { cursor: none !important; }
 html.sw-idle .sw-stop { opacity: .85; }
 /* one way out at a time: these keys sit where Stop does on a phone */
 html.sw-on .fd-keys { visibility: hidden; }
 html.sw-on .fd-view :focus-visible { outline: none; }
 .sw-press { filter: brightness(1.7); box-shadow: 0 0 22px currentColor !important; }
-/* In the feed viewer and the cabinet the lower third belongs to them */
+/* The lower third names every stop, so the channel number sits the show out:
+   up there it would only be printed across the copy each stop opens on */
+html.sw-on .fx-chlabel { display: none; }
+/* Phones: Stop comes down into the lower third, beside the caption, so the
+   top of the picture (where every section title lands) is clean. The counter
+   drops under the word to keep the key narrow and the caption wide. */
 @media (max-width: 640px) {
   html.sw-on .hud .tr { visibility: hidden; }
   .sw-cap { background: #0d0322; }
   .sw-stop, html.sw-idle .sw-stop { background: #0d0322; opacity: 1; }
-  .sw-cap { left: 12px; right: 12px; bottom: 22px; max-width: none; padding: 11px 16px 11px 14px; }
+  .sw-cap { left: 12px; right: 96px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); max-width: none; min-height: 56px; padding: 9px 14px 9px 12px; }
+  .sw-cap small { font-size: var(--fs-osd); letter-spacing: .14em; }
+  .sw-stop {
+    top: auto; left: auto; right: 12px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); translate: none;
+    display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 0 8px;
+    width: 76px; min-height: 56px; padding: 4px 0 2px; font-size: var(--fs-osd); letter-spacing: .1em;
+  }
+  .sw-stop em { grid-column: 1 / -1; padding: 0; border: 0; text-align: center; font-size: var(--fs-osd); }
+  .sw-ask { width: 100%; margin-top: 10px; }
 }

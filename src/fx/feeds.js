@@ -292,7 +292,10 @@
   var feeds = cards.map(function (card, i) {
     var q = function (s) { return card.querySelector(s); };
     var f = {
-      i: i, card: card, seen: false, lit: false, last: -1e9, hv: 0, thv: 0,
+      /* off: the held frequency. It keeps its static as texture and opens
+         nothing: a tile that says there is nothing to see must not offer a
+         full screen of it. */
+      i: i, card: card, off: card.classList.contains('nosignal'), seen: false, lit: false, last: -1e9, hv: 0, thv: 0,
       mx: 0, my: 0, tmx: 0, tmy: 0, rx: 0, ry: 0, trx: 0, tryy: 0, w: 0, h: 0,
       /* copy is read once at load: the hover scramble rewrites titles live */
       fq: q('.ch').textContent.trim(), name: q('.mon-title').textContent.trim(),
@@ -309,11 +312,14 @@
     var body = el('div', 'fd-copy');
     kids.forEach(function (k) { body.appendChild(k); });
     glass.appendChild(body);
-    f.btn = el('button', 'fd-tune', '<i aria-hidden="true"></i>Tune in');
+    /* One venture is on the air and gets the primary verb; the ones still
+       warming up offer a preview, which is what it is. */
+    var verb = i ? 'Preview' : 'Tune in';
+    f.btn = el('button', 'fd-tune', '<i aria-hidden="true"></i>' + verb);
     f.btn.type = 'button';
-    f.btn.setAttribute('aria-label', 'Tune in: ' + f.name + ', ' + f.fq);
+    f.btn.setAttribute('aria-label', verb + ': ' + f.name + ', ' + f.fq);
     f.btn.setAttribute('aria-haspopup', 'dialog');
-    f.btn.hidden = !can;
+    f.btn.hidden = !can || f.off;
     body.appendChild(f.btn);
     glass.appendChild(el('div', 'fd-tube'));
     set.appendChild(glass);
@@ -426,8 +432,7 @@
 
   /* ---------- GL ---------- */
   var gc = null, gl = null, progs = [], noise = null, posts = {}, ready = false, dead = !can, booting = false, boots = 0;
-  var gov = GL.governor({ max: 1.25, min: 0.5 });
-  var gov2 = GL.governor({ max: 1.5, min: 0.45, px: GL.coarse ? 7.5e5 : 1.7e6 });
+  var gov = GL.governor('wall'), gov2 = GL.governor('viewer'); /* budgets live in GL.TIERS */
   var sizes = { L: [2, 2], S: [2, 2] };
   var clock = 0, prevT = 0, running = false, turn = 0, slow = 16;
 
@@ -459,7 +464,7 @@
   function src(i) { return COMMON.replace('float sn', GL.NOISE + 'float sn') + S[i] + MAIN; }
   function prog(i) { return progs[i] || (progs[i] = GL.prog(gl, GL.QUAD_VS, src(i))); }
   function giveUp() {
-    dead = true; ready = false;
+    dead = true; ready = false; GL.note('feeds', 'retired');
     if (viewer.open) shut(true);
     wall.classList.remove('fd-gl');
     feeds.forEach(function (f) { f.btn.hidden = true; art(f); });
@@ -472,9 +477,9 @@
     try {
       if (!gc) {
         gc = el('canvas', 'fd-gl-canvas'); gc.setAttribute('aria-hidden', 'true');
-        gl = GL.create(gc, {
+        gl = GL.create(gc, { name: 'feeds',
           onLost: function () { if (gl) gl.__q = null; progs = []; posts = {}; noise = null; giveUp(); },
-          onRestored: function () { dead = booting = false; wall.classList.add('fd-gl'); feeds.forEach(function (f) { f.btn.hidden = false; }); boot(); }
+          onRestored: function () { dead = booting = false; wall.classList.add('fd-gl'); feeds.forEach(function (f) { f.btn.hidden = f.off; }); boot(); }
         });
       }
       if (!gl) return giveUp();
@@ -559,8 +564,11 @@
     var s0 = gov.scale(); gov.tick(dt); if (gov.scale() !== s0) fit();
     /* ~30 fps a tile. When someone else holds the GPU, or the frame is
        already long, the wall takes one tile a frame and waits its turn. */
-    if (slow > 22) hog(true);
-    var left = (ACI.claimed > hogging || slow > 24) ? 1 : 3;
+    /* "long" is what the governor settled at, never milliseconds: a display
+       capped at 30 has long frames and nothing wrong with it */
+    var tight = gov.head() < 0.8;
+    if (tight) hog(true);
+    var left = (ACI.claimed > hogging || tight) ? 1 : 3;
     for (var n = 0; n < 6 && left; n++) {
       var f = feeds[turn = (turn + 1) % 6];
       ease(f, dt);
@@ -627,7 +635,7 @@
     f.btn.addEventListener('blur', function () { f.thv = 0; });
     f.btn.addEventListener('click', function () { tune(f); });
     f.card.addEventListener('click', function (e) {
-      if (dead || e.target.closest('button,a')) return;
+      if (dead || f.off || e.target.closest('button,a')) return;
       if (String(window.getSelection && getSelection()).length) return; /* they were copying the blurb */
       tune(f);
     });
@@ -644,14 +652,27 @@
       '<div class="fd-top"><p class="fd-fq"><b></b><span class="fd-live" aria-hidden="true"><i></i>Receiving</span></p>' +
       '<div class="fd-keys"><button type="button" class="fd-key fd-fm" aria-pressed="false">FM [Off]</button>' +
       '<button type="button" class="fd-key fd-close">Close <kbd aria-hidden="true">Esc</kbd></button></div></div>' +
-      '<div class="fd-low"><div class="fd-id" aria-live="polite"><p class="fd-stat"></p><h2 id="fdName"></h2><p class="fd-desc"></p></div>' +
+      '<div class="fd-low"><div class="fd-id" aria-live="polite"><p class="fd-stat"></p><h2 id="fdName"></h2><p class="fd-desc"></p>' +
+      '<a class="fd-go" href="#contact"></a></div>' +
       '<div class="fd-deck"><div class="fd-tc" aria-hidden="true"><canvas width="132" height="26"></canvas><span></span></div>' +
       '<div class="fd-dial" role="group" aria-label="Frequencies"><button type="button" class="fd-key fd-prev" aria-label="Previous frequency">&#9664;</button><span class="fd-pre"></span>' +
       '<button type="button" class="fd-key fd-next" aria-label="Next frequency">&#9654;</button></div></div></div></div>';
     document.body.appendChild(dlg);
     var q = function (s) { return dlg.querySelector(s); };
-    ui = { stage: q('.fd-stage'), fq: q('.fd-fq b'), stat: q('.fd-stat'), name: q('#fdName'), desc: q('.fd-desc'), tc: q('.fd-tc span'), fm: q('.fd-fm'), next: q('.fd-next'), m: q('.fd-tc canvas').getContext('2d') };
+    ui = { stage: q('.fd-stage'), fq: q('.fd-fq b'), stat: q('.fd-stat'), name: q('#fdName'), desc: q('.fd-desc'), go: q('.fd-go'), tc: q('.fd-tc span'), fm: q('.fd-fm'), next: q('.fd-next'), m: q('.fd-tc canvas').getContext('2d') };
+    /* The way forward: the viewer used to end at Close. The venture on the
+       air takes a question; the ones warming up take a name for the list. */
+    ui.go.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      var f = viewer.f;
+      shut(true);
+      if (!ACI.ask) return; /* the plain link still lands on the desk */
+      e.preventDefault();
+      ACI.ask(f.i ? { cls: 'VENTURE', line: 'Tell me when it airs: ' + f.name + ' (' + f.fq + ')' }
+        : { cls: 'PROSPECT', line: 'About ' + f.name + ' (' + f.fq + '):' });
+    });
     ui.pre = feeds.map(function (f) {
+      if (f.off) return null;
       var b = el('button', 'fd-key fd-num'); b.type = 'button'; b.textContent = String(f.i + 1);
       b.setAttribute('aria-label', f.fq + ', ' + f.name);
       b.addEventListener('click', function () { flip(f.i); });
@@ -668,7 +689,7 @@
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       var k = e.key, d = k === 'ArrowRight' || k === 'ArrowUp' ? 1 : k === 'ArrowLeft' || k === 'ArrowDown' ? -1 : 0;
       if (d) flip(viewer.f.i + d);
-      else if (k >= '1' && k <= '6') flip(+k - 1);
+      else if (k >= '1' && k <= '6') { if (!feeds[+k - 1].off) flip(+k - 1); }
       else if (!/^(PageUp|PageDown|Home|End)$/.test(k)) return;
       /* keep arrows and digits away from the page's own key games */
       e.preventDefault(); e.stopPropagation();
@@ -693,13 +714,16 @@
   function label() {
     var f = viewer.f;
     dlg.style.setProperty('--acc', f.acc); ui.fq.textContent = f.fq; ui.name.textContent = f.name; ui.desc.textContent = f.desc; ui.stat.textContent = f.stat;
-    ui.pre.forEach(function (b, i) { if (i === f.i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    ui.go.textContent = (f.i ? 'Tell me when it airs' : 'Open a line about this') + '\u00A0\u25B6';
+    ui.pre.forEach(function (b, i) { if (!b) return; if (i === f.i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   }
   function flip(i) {
     var n = performance.now();
     /* spaced so that leaning on an arrow key can't strobe the static */
     if (!viewer.open || viewer.closing || n - viewer.last < 380) return;
-    i = (i + 6) % 6; if (i === viewer.f.i) return;
+    i = (i + 6) % 6;
+    if (feeds[i].off) i = (i + (i === (viewer.f.i + 1) % 6 ? 1 : 5)) % 6; /* step past the held frequency, either way round */
+    if (i === viewer.f.i) return;
     viewer.last = n;
     var o = viewer.f, f = feeds[i];
     f.mx = f.tmx = o.tmx; f.my = f.tmy = o.tmy; o.tmx = o.tmy = o.mx = o.my = 0;
@@ -770,7 +794,7 @@
     dlg.style.setProperty('--ox', (r.left + r.width / 2) + 'px'); dlg.style.setProperty('--oy', (r.top + r.height / 2) + 'px');
     var vt = morph(f.glass, (dlg.classList.remove('fd-pop'), ui.stage), function () {
       viewer.open = true; viewer.closing = false; viewer.st = rm() ? 0 : 0.7; viewer.last = performance.now();
-      ACI.claim('feeds', true);
+      ACI.claim('feeds', true, 1); /* 1: the viewer is opaque and fills the screen, so the world behind it stops drawing */
       ui.stage.appendChild(gc); dlg.showModal(); viewSize();
       try { ui.next.focus({ preventScroll: true }); } catch (e) {}
       drawViewer(); wake();
@@ -807,15 +831,15 @@
   };
 
   /* ---------- wiring ---------- */
-  var ro, rz = 0;
+  var ro, rz = 0, painted = false;
   function resized() {
+    if (!painted) return;
     clearTimeout(rz);
     rz = setTimeout(function () {
       if (viewer.open) { viewSize(); if (rm()) drawViewer(); }
       measure(); if (rm() && !viewer.open) stills();
     }, 120);
   }
-  measure(); feeds.forEach(art);
   try { ro = new ResizeObserver(resized); ro.observe(wall); } catch (e) {}
   window.addEventListener('resize', resized);
 
@@ -835,12 +859,19 @@
     wake();
   });
   cards.forEach(function (c) { power.observe(c); watch.observe(c); });
-  if (can) {
-    var near = new IntersectionObserver(function (es) {
-      if (es.some(function (e) { return e.isIntersecting; })) { near.disconnect(); boot(); }
-    }, { rootMargin: '900px 0px' });
-    near.observe(wall);
-  }
+  /* Nothing on the wall is painted until it is a screen away. At load it sits
+     three screens under a cold open that wants the main thread, and six
+     canvases of 2D art (the no-GL picture, and what shows until GL is warm)
+     are 400 ms of it. fit() paints each tile as it sizes it; the canvases
+     start at 2 px so that it always has a size change to see. */
+  var near = new IntersectionObserver(function (es) {
+    if (!es.some(function (e) { return e.isIntersecting; })) return;
+    near.disconnect(); painted = true;
+    feeds.forEach(function (f) { f.cv.width = f.cv.height = 2; });
+    measure();
+    if (can) boot();
+  }, { rootMargin: GL.NEAR });
+  near.observe(wall);
   ACI.on('fx', function () {
     if (rm()) { flat(); feeds.forEach(function (f) { f.hv = f.thv = f.mx = f.my = 0; }); viewer.st = 0; stills(); } else wake();
   });

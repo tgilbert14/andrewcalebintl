@@ -2,8 +2,11 @@
 
 A reference for reusing this site's radio (the look **and** the engine) on another
 project (Tim's portfolio). Everything below is extracted from `src/01-style-a.html`
-(chip + ticker CSS) and `src/05-app.html` (the WebAudio engine); the live original is
-CH-hopping at [andrewcalebintl.com](https://www.andrewcalebintl.com/).
+(chip + ticker CSS) and `src/05-app.html` (the records and their voices); the live
+original is CH-hopping at
+[tgilbert14.github.io/andrewcalebintl](https://tgilbert14.github.io/andrewcalebintl/).
+What the site itself does with the sound after the voices (buses, mastering, the
+rule for when it may play) is in [`sound.md`](sound.md).
 
 ## The look
 
@@ -79,9 +82,12 @@ progress bar, no album art. It reads like text burned into a CRT by the tuner:
 All synthesized at runtime — no MP3s, nothing to host. Architecture in
 `src/05-app.html`, search `ACI SKYWAVE`:
 
-- **Graph:** voices → `musicBus` / `sfxBus` → one `DynamicsCompressor`
-  (threshold −20, ratio 4) → `masterGain 0.12` → destination. A looped noise
-  buffer low-passed at 6kHz sits under everything at gain 0.01 (tape hiss floor).
+- **Graph:** voices → a music bus and an effects bus → one `DynamicsCompressor`
+  (threshold −20, ratio 4) → a master gain around 0.12 → destination is all a
+  single page needs. A looped noise buffer low-passed at 6kHz sits under
+  everything at gain 0.01 (tape hiss floor). This site puts its own mastering
+  desk where that compressor is (`src/shared/desk.js`, drawn in `sound.md`,
+  "Signal flow"); take the desk too only if you want its strips and knobs.
 - **Data-driven tracks:** `TRACK_DEFS` — each record is pure data: `bpm`, an 8-bar
   `prog` of chord names, `chords` (pad voicings + bass root per name), `arps`
   (8-step figures per chord), `kick/snare/hat` 16-step patterns (hat `2` = open),
@@ -122,6 +128,6 @@ All synthesized at runtime — no MP3s, nothing to host. Architecture in
    rotation timer.
 5. Keep the a11y contract: `aria-pressed`, dynamic `aria-label`, no aria-hidden
    ancestors, reduced-motion kills for the blink/marquee.
-6. Decide the start policy. This site arms on scroll-down and starts on the next
-   real activation; a portfolio is probably better off click-to-play only (skip
-   the primer block entirely).
+6. Decide the start policy. This site is opt-in: nothing sounds until the
+   visitor presses a key that says so (the FM chip, a Play key). Do the same:
+   click-to-play only.

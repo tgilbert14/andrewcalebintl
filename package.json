@@ -1,0 +1,10 @@
+{
+  "name": "andrewcalebintl",
+  "private": true,
+  "description": "Andrew Caleb International: the site, both sides of the tape. Hand-written, no dependencies; build.js joins src/ into the pages GitHub Pages serves.",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js --check",
+    "prove": "node --expose-internals tools/strip-proof.js"
+  }
+}

@@ -1,0 +1,23 @@
+/* ============================================================
+   THE RISE, WITHOUT SCROLL TIMELINES (src/fx/rise.js)
+   Firefox, and Safari before 26, have no animation-timeline, so the
+   channel entrances in the house stylesheet never run there and the page
+   stands still. rise.js marks the same elements (.rz) and an observer
+   lifts each one (.in) as it comes into view: the same 30px, the same
+   ease. Nothing is hidden until that script has said so on <html>, so a
+   failed or blocked script leaves a complete, static page.
+   ============================================================ */
+html.no-sda .rz {
+  opacity: 0; translate: 0 30px;
+  transition: opacity .6s ease, translate .6s cubic-bezier(.2, .6, .25, 1);
+  transition-delay: calc(var(--rz, 0) * 70ms);
+}
+html.no-sda .rz[data-rz="l"] { translate: -34px 16px; }
+html.no-sda .rz[data-rz="r"] { translate: 34px 16px; }
+html.no-sda .rz.in { opacity: 1; translate: none; }
+/* whatever holds the keyboard is lit, wherever on the screen it sits */
+html.no-sda .rz:focus-within, html.no-sda .rz:focus-visible { opacity: 1; translate: none; transition: none; }
+/* FX off, reduced motion, print: the finished state, at once */
+html.no-sda.rm .rz { opacity: 1; translate: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { html.no-sda .rz { opacity: 1; translate: none; transition: none; } }
+@media print { html.no-sda .rz { opacity: 1; translate: none; transition: none; } }

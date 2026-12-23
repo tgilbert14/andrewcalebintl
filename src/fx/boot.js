@@ -1,195 +1,16 @@
 /* ============================================================
-   THE WORKSHOP (ACI.kit): the prop department shared by the cold
-   open and the Skywave Deck. Both are studio product shots of 1986
-   hardware, so they share one geometry builder and one lighting rig.
-   Lives in this file because boot sorts before deck in the build;
-   deck.js falls back to its flat version if this block ever fails.
-   ============================================================ */
-(function () {
-  'use strict';
-  var ACI = window.ACI = window.ACI || {};
-  if (!ACI.GL) return;
-
-  /* Everything these props are made of (slabs, bezels, knobs, speaker
-     cones, reels) is one operation: a rounded-rect outline swept through a
-     profile of [inset, z]. A circle is just the rounded rect whose radius
-     is half its width. */
-  function Geo() { this.P = []; this.N = []; this.C = []; this.K = []; this.I = []; }
-  function loop(w, h, R, inset, seg) {
-    var k = Math.max(R, inset), r = Math.max(0, R - inset), out = [];
-    var X = [w / 2 - k, -(w / 2 - k)], Y = [h / 2 - k, -(h / 2 - k)];
-    for (var q = 0; q < 4; q++) {
-      var cx = (q === 0 || q === 3) ? X[0] : X[1], cy = q < 2 ? Y[0] : Y[1];
-      for (var i = 0; i <= seg; i++) {
-        var a = (q + i / seg) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
-        out.push([cx + c * r, cy + s * r, c, s]);
-      }
-    }
-    return out;
-  }
-  Geo.prototype = {
-    vert: function (p, n, m, ao) {
-      this.P.push(p[0], p[1], p[2]); this.N.push(n[0], n[1], n[2]);
-      this.C.push(m.c[0], m.c[1], m.c[2], ao === undefined ? 1 : ao);
-      this.K.push(m.m || 0, m.r === undefined ? 0.5 : m.r, m.e || 0, m.k || 0);
-      return this.P.length / 3 - 1;
-    },
-    sweep: function (cx, cy, w, h, R, prof, mat, seg) {
-      seg = seg || 6;
-      var S = [], i, j;
-      for (j = 0; j < prof.length - 1; j++) {
-        /* profile walks out and back: outward normal is the left-hand side */
-        var tx = -(prof[j + 1][0] - prof[j][0]), tz = prof[j + 1][1] - prof[j][1], l = Math.hypot(tx, tz) || 1;
-        S.push([-tz / l, tx / l]);
-      }
-      function nrm(j, side) {
-        /* neighbours within ~50 degrees read as one curved surface */
-        var a = S[j], b = S[j + side];
-        if (!b || a[0] * b[0] + a[1] * b[1] < 0.64) return a;
-        var x = a[0] + b[0], z = a[1] + b[1], l = Math.hypot(x, z);
-        return [x / l, z / l];
-      }
-      for (j = 0; j < prof.length - 1; j++) {
-        var A = loop(w, h, R, prof[j][0], seg), B = loop(w, h, R, prof[j + 1][0], seg), n = A.length;
-        var na = nrm(j, -1), nb = nrm(j, 1), b0 = this.P.length / 3;
-        for (i = 0; i < n; i++) {
-          this.vert([cx + A[i][0], cy + A[i][1], prof[j][1]], [A[i][2] * na[0], A[i][3] * na[0], na[1]], mat, prof[j][2]);
-          this.vert([cx + B[i][0], cy + B[i][1], prof[j + 1][1]], [B[i][2] * nb[0], B[i][3] * nb[0], nb[1]], mat, prof[j + 1][2]);
-        }
-        for (i = 0; i < n; i++) {
-          var p = b0 + i * 2, q = b0 + ((i + 1) % n) * 2;
-          this.I.push(p, p + 1, q + 1, p, q + 1, q);
-        }
-      }
-      return this;
-    },
-    /* solid with softened edges; front face at z1, back at z0 */
-    slab: function (cx, cy, z0, z1, w, h, R, b, mat, seg) {
-      var m = Math.min(w, h) / 2, k = 0.3 * b;
-      return this.sweep(cx, cy, w, h, R, [[m, z1], [b, z1], [k, z1 - k], [0, z1 - b], [0, z0 + b], [b, z0], [m, z0]], mat, seg);
-    },
-    disc: function (cx, cy, r, prof, mat, seg) { return this.sweep(cx, cy, r * 2, r * 2, r, prof, mat, seg || 12); },
-    /* round bar between two points */
-    bar: function (a, b, r0, r1, mat, seg) {
-      var M = ACI.GL.m4, d = M.norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-      var u = M.norm(M.cross(Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], d)), v = M.cross(d, u), b0 = this.P.length / 3;
-      seg = seg || 12;
-      for (var i = 0; i <= seg; i++) {
-        var t = i / seg * 6.28319, c = Math.cos(t), s = Math.sin(t);
-        var n = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s];
-        this.vert([a[0] + n[0] * r0, a[1] + n[1] * r0, a[2] + n[2] * r0], n, mat);
-        this.vert([b[0] + n[0] * r1, b[1] + n[1] * r1, b[2] + n[2] * r1], n, mat);
-        if (i) { var p = b0 + i * 2; this.I.push(p - 2, p - 1, p + 1, p - 2, p + 1, p); }
-      }
-      return this;
-    },
-    mesh: function (gl, prog) {
-      return ACI.GL.mesh(gl, prog, {
-        pos: { data: new Float32Array(this.P), size: 3 }, nrm: { data: new Float32Array(this.N), size: 3 },
-        col: { data: new Float32Array(this.C), size: 4 }, mat: { data: new Float32Array(this.K), size: 4 }
-      }, new Uint32Array(this.I));
-    }
-  };
-
-  /* The studio: an analytic environment every prop reflects. Overhead
-     softbox, a pink tube stage left, a cyan tube stage right, sunset
-     behind the set. Roughness widens each light instead of sampling. */
-  var ENV = [
-    'uniform vec4 uRig;', /* x overhead, y pink tube, z cyan tube, w sunset */
-    'float band(float x,float a,float b,float r){return smoothstep(a-r,a+r,x)*(1.-smoothstep(b-r,b+r,x));}',
-    'vec3 env(vec3 d,float r){',
-    ' float w=.03+r*.55;',
-    ' vec3 c=mix(vec3(.030,.006,.075),vec3(.20,.085,.36),smoothstep(-.55-r,.75,d.y))*(.35+.65*uRig.x);',
-    ' c+=vec3(.92,.90,1.)*uRig.x*1.5*band(d.y,.40,.86,w)*band(d.x,-.75,.75,w+.05)/(1.+r*1.2);',
-    ' c+=vec3(1.,.10,.86)*uRig.y*1.9*band(d.x,-.82,-.60,w)*band(d.y,-.75,.8,w)/(1.+r*2.2);',
-    ' c+=vec3(.05,.86,1.)*uRig.z*1.7*band(d.x,.60,.82,w)*band(d.y,-.75,.8,w)/(1.+r*2.2);',
-    ' float b=smoothstep(.25,-.45,d.z);',
-    ' c+=mix(vec3(.85,.05,.70),vec3(1.,.26,.52),smoothstep(.25,.0,abs(d.y)))*uRig.w*1.6*b*exp(-abs(d.y-.06)*mix(7.,2.4,r));',
-    ' return c;}',
-    'vec3 lit(vec3 base,float metal,float rough,vec3 N,vec3 V,float ao){',
-    ' float nv=clamp(dot(N,V),0.,1.);vec3 R=reflect(-V,N);',
-    ' float fr=pow(1.-nv,5.)*(1.-rough*.8);',
-    ' vec3 F=mix(vec3(.045),base,metal)+(1.-mix(vec3(.045),base,metal))*fr;',
-    ' vec3 dif=vec3(.62,.58,.78)*uRig.x*(.30+.70*max(dot(N,vec3(.13,.78,.61)),0.))',
-    '  +vec3(1.,.10,.80)*uRig.y*.55*max(dot(N,vec3(-.86,.18,.48)),0.)',
-    '  +vec3(.05,.80,1.)*uRig.z*.45*max(dot(N,vec3(.86,.12,.50)),0.);',
-    ' return (base*(1.-metal)*dif+env(R,rough)*F)*ao;}',
-    ''
-  ].join('\n');
-
-  /* One vertex shader for all of it. uMir draws the wet-floor reflection:
-     only the clip position flips, the lighting stays with the real prop. */
-  var VS = [
-    'in vec3 pos,nrm;in vec4 col,mat;out vec3 vP,vL,vN;out vec4 vC;flat out vec4 vK;',
-    'uniform mat4 uVP,uM;uniform float uMir,uTime;',
-    'void main(){vec4 w=uM*vec4(pos,1.);vP=w.xyz;vL=pos;vN=mat3(uM)*nrm;vC=col;vK=mat;',
-    ' if(uMir>0.){w.x+=sin(w.y*7.+uTime*1.3)*.012*w.y;w.y=-w.y;}',
-    ' gl_Position=uVP*w;}'
-  ].join('\n');
-
-  function tex2d(gl, src, o) {
-    o = o || {};
-    var t = o.into || gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    var af = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-    return t;
-  }
-  function paper(w, h, fn) {
-    var c = document.createElement('canvas'); c.width = w; c.height = h;
-    fn(c.getContext('2d'), w, h); return c;
-  }
-  /* Shrinks a font until the line fits: titles vary, the label does not. */
-  function fit(g, text, face, size, max) {
-    do { g.font = size + 'px ' + face; size -= 2; } while (size > 8 && g.measureText(text).width > max);
-    return size + 2;
-  }
-  ACI.kit = {
-    Geo: Geo, ENV: ENV, VS: VS, tex: tex2d, paper: paper, fit: fit,
-    /* Canvas text silently uses a fallback face unless the fonts are in */
-    fonts: function (cb) {
-      var done = false, go = function () { if (!done) { done = true; cb(); } };
-      try {
-        Promise.all(['40px Yellowtail', '40px VT323', '40px Audiowide'].map(function (f) { return document.fonts.load(f); })).then(go, go);
-      } catch (e) { go(); }
-      setTimeout(go, 400);
-    },
-    /* GL.warm compiles off the main thread where it can; where it can not,
-       linking one program per tick keeps a scroll alive through a cold build.
-       A job returning false abandons the rest. */
-    slices: function (jobs, done, bad) {
-      var i = 0;
-      (function next() {
-        try {
-          if (i === jobs.length) { done(); return; }
-          if (jobs[i++]() !== false) setTimeout(next, 12);
-        } catch (e) { bad(e); }
-      })();
-    }
-  };
-})();
-
-/* ============================================================
    THE SCORE (ACI.score). One cue sheet for the cold open: the picture reads
    its times from the same table the sound does, so a clunk can not drift off
    its slam. Everything is counted in beats at 102 bpm, because beat zero of
    the station's first record ("Chrome Horizon", Am7) lands on `arr`, the
    moment we go through the glass.
 
-   build() writes the cues into any BaseAudioContext. The show renders it once
-   into an OfflineAudioContext while the visitor is still looking at standby,
-   and plays the finished tape: that costs a phone one buffer source instead
-   of two hundred nodes, and it can be dropped in at any second of the film.
+   build() writes the cues onto a desk (ACI.desk, src/shared/desk.js). The
+   show renders it once, offline, while the visitor is still looking at
+   standby, and plays the finished tape: that costs a phone one buffer source
+   instead of two hundred nodes, and it can be dropped in at any second of
+   the film. The dynamics are the story: a small bed, a hole, the slam, then
+   a climb to the level of the record that takes over.
    ============================================================ */
 (function () {
   'use strict';
@@ -228,31 +49,35 @@
     bursts: function (b) { return [[b(2) + 0.015, 0.7, 0.30], [b(3), 0.4, 0.24], [b(4), 1, 0.55], [b(5), 0.3, 0.25]]; }
   });
 
-  function build(c, out, T, t0, only) {
+  var MUSIC = { drone: 1, brass: 1, theme: 1, arp: 1, heart: 1, toms: 1, riser: 1, arrive: 1 };
+  /* The foley mix: how far each of the machine's noises is pushed up so it
+     is heard over the bed (measured against the music stem: docs/sound.md). */
+  var FOLEY = { whoosh: 2.5, rattle: 3, sparks: 1.5, motor: 1.5, seat: 1.5, thread: 2, capstan: 2, play: 1.5, tracking: 1.4, glass: 1.5 };
+  function build(c, desk, T, t0, only) {
     var rnd = ACI.GL && ACI.GL.mulberry ? ACI.GL.mulberry(1986) : Math.random, sr = c.sampleRate, u = T.n / 12, B = BEAT;
     var hz = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
     /* one house noise reel, long enough that nobody hears it loop */
     var nb = c.createBuffer(1, sr * 3, sr), nd = nb.getChannelData(0), i;
     for (i = 0; i < nd.length; i++) nd[i] = rnd() * 2 - 1;
 
-    /* ---- the desk: dry + plate -> glue -> ceiling ---- */
-    var mix = c.createGain(), plate = c.createConvolver(), send = c.createGain(), sum = c.createGain();
-    var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 28; hp.Q.value = 0.5;
-    var lim = c.createDynamicsCompressor(), trim = c.createGain(), clip = c.createWaveShaper(), i2;
-    lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.16;
-    trim.gain.value = 0.95; sum.gain.value = 0.36; /* into the limiter with room: it catches the slam, it does not flatten the swell */
-    /* straight wire to 0.6, then a shoulder that can not pass 0.86 (-1.3 dBFS) */
-    var cv = new Float32Array(2049);
-    for (i = 0; i < 2049; i++) { var x = (i / 1024 - 1) * 1.6, a = Math.abs(x); cv[i] = (x < 0 ? -1 : 1) * (a < 0.6 ? a : 0.6 + 0.26 * Math.tanh((a - 0.6) / 0.26)); }
-    clip.curve = cv; var pre = c.createGain(); pre.gain.value = 1 / 1.6;
-    /* the plate: 2.8 s, two decorrelated sides, darker as it dies */
-    var n = Math.floor(sr * 2.8), ir = c.createBuffer(2, n, sr);
-    for (i2 = 0; i2 < 2; i2++) {
-      var d = ir.getChannelData(i2), lp = 0;
-      for (i = 0; i < n; i++) { var q = i / n, k = 0.55 * Math.pow(1 - q, 1.5) + 0.05; lp += ((rnd() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - q, 3.2) * Math.min(1, i / (sr * 0.012)); }
-    }
-    plate.buffer = ir; send.gain.value = 0.62;
-    mix.connect(sum); send.connect(plate); plate.connect(sum); sum.connect(hp); hp.connect(lim); lim.connect(trim); trim.connect(pre); pre.connect(clip); clip.connect(out);
+    /* ---- the desk ----
+       The station's own (src/shared/desk.js, docs/sound.md): the film is
+       mastered on the chain the records play through, plate and gated room
+       included, so the hand-off is one tape changing subject and not two
+       machines. Foley goes straight in. The music has a fader of its own. */
+    var mix = c.createGain(), send = c.createGain(), mus = c.createGain(), musSend = c.createGain(), room = c.createGain();
+    mix.gain.value = 0.84; send.gain.value = 0.38;
+    mix.connect(desk.sfx); send.connect(desk.plate); room.connect(desk.gate); mus.connect(mix); musSend.connect(send);
+    /* The music's fader writes the story. A bed under the machine while the
+       tape flies in; a hole a tenth of a second long for the slam to land in
+       (a loud thing is loud because of what it follows); then the climb, to
+       the level of the record that takes over, by the time the tape plays. */
+    [mus, musSend].forEach(function (g) {
+      var s = t0 + T.slam;
+      g.gain.setValueAtTime(0.4, t0); g.gain.setValueAtTime(0.4, s - 0.14); g.gain.linearRampToValueAtTime(0.05, s - 0.02);
+      g.gain.setValueAtTime(0.05, s + 0.10); g.gain.linearRampToValueAtTime(0.6, s + 0.9); g.gain.linearRampToValueAtTime(1, Math.max(s + 0.95, t0 + T.play));
+    });
+    var bus = mix, wetBus = send; /* where the cue being written plays: set per cue, below */
 
     /* ---- patch leads ---- */
     function pan(p) {
@@ -269,9 +94,10 @@
       });
       return g;
     }
-    function lead(g, wet, p) {
+    function lead(g, amt, p) {
       var o = g, s = p === undefined ? null : pan(p); if (s) { g.connect(s); o = s; }
-      o.connect(mix); if (wet) { var w = c.createGain(); w.gain.value = wet; o.connect(w); w.connect(send); }
+      o.connect(bus); if (amt) { var w = c.createGain(); w.gain.value = amt; o.connect(w); w.connect(wetBus); }
+      return o;
     }
     function filt(type, f, qv) { var b = c.createBiquadFilter(); b.type = type; b.Q.value = qv || 0.7; if (typeof f === 'number') b.frequency.value = f; else f.forEach(function (v, j) { if (j) b.frequency.exponentialRampToValueAtTime(v[1], v[0]); else b.frequency.setValueAtTime(v[1], v[0]); }); return b; }
     function osc(type, f, a, b, dest, cents) {
@@ -281,8 +107,8 @@
     }
     function hiss(a, b, dest) { var s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.connect(dest); s.start(a, rnd() * 2.5); s.stop(b); }
     /* filtered noise with an envelope: most of the foley is one of these */
-    function puff(e, type, f, qv, wet, p) { var g = env(e), b = filt(type, f, qv); hiss(e[0][0], e[e.length - 1][0] + 0.02, b); b.connect(g); lead(g, wet, p); }
-    function tone(type, f, e, wet, p, cents) { var g = env(e); osc(type, f, e[0][0], e[e.length - 1][0] + 0.02, g, cents); lead(g, wet, p); }
+    function puff(e, type, f, qv, wet, p) { var g = env(e), b = filt(type, f, qv); hiss(e[0][0], e[e.length - 1][0] + 0.02, b); b.connect(g); return lead(g, wet, p); }
+    function tone(type, f, e, wet, p, cents) { var g = env(e); osc(type, f, e[0][0], e[e.length - 1][0] + 0.02, g, cents); return lead(g, wet, p); }
     /* a small hard plastic thing touching another one */
     function tick(t, amp, f, p) { puff([[t, 0], [t + 0.0012, amp], [t + 0.022, amp * 0.03], [t + 0.03, 0]], 'bandpass', f, 2.2, 0.10, p); }
 
@@ -312,16 +138,19 @@
       }],
       rattle: [T.tip, function (t) {
         /* reels loose in their wells as the shell tips over */
-        [0, 0.045, 0.075, 0.16, 0.19, 0.31, 0.335, 0.47].forEach(function (d, j) { tick(t + d, 2.6 * [0.20, 0.12, 0.15, 0.11, 0.13, 0.08, 0.10, 0.07][j], 1700 + rnd() * 2300, 0.2 - j * 0.07); });
-        puff([[t, 0], [t + 0.10, 0.030], [t + 0.5, 0.006], [t + 0.6, 0]], 'bandpass', 2600, 1.4, 0.1, -0.1);
+        [0, 0.045, 0.075, 0.16, 0.19, 0.31, 0.335, 0.47].forEach(function (d, j) { tick(t + d, 5.2 * [0.20, 0.12, 0.15, 0.11, 0.13, 0.08, 0.10, 0.07][j], 1700 + rnd() * 2300, 0.2 - j * 0.07); });
+        puff([[t, 0], [t + 0.10, 0.060], [t + 0.5, 0.012], [t + 0.6, 0]], 'bandpass', 2600, 1.4, 0.1, -0.1);
       }],
-      thrust: [T.slam - 0.17, function (t) { puff([[t, 0.001], [T.slam - 0.012, 0.42], [T.slam, 0]], 'bandpass', [[t, 420], [T.slam, 2100]], 0.8, 0.1, -0.2); }],
+      thrust: [T.slam - 0.17, function (t) { puff([[t, 0.001], [T.slam - 0.012, 0.7], [T.slam, 0]], 'bandpass', [[t, 420], [T.slam, 2100]], 0.8, 0.1, -0.2); }],
       slam: [T.slam, function (t) {
-        /* five parts: chest, cabinet, contact, chassis ring, then the latch */
-        tone('sine', [[t, 128], [t + 0.05, 58], [t + 0.30, 38]], [[t, 0], [t + 0.002, 1.15], [t + 0.10, 0.46], [t + 0.42, 0.004], [t + 0.46, 0]], 0.18, -0.08);
-        puff([[t, 0], [t + 0.0015, 1.5], [t + 0.045, 0.30], [t + 0.16, 0.003], [t + 0.18, 0]], 'bandpass', 330, 0.9, 0.30, -0.12);
-        puff([[t, 0], [t + 0.0008, 1.0], [t + 0.012, 0.09], [t + 0.05, 0.002], [t + 0.06, 0]], 'highpass', 2300, 0.7, 0.25, -0.12);
-        [[417, 0.13, 0.42], [1183, 0.085, 0.38], [1846, 0.055, 0.50], [2957, 0.030, 0.30], [4210, 0.014, 0.2]].forEach(function (r, j) { tone('sine', r[0], [[t, 0], [t + 0.0015, r[1]], [t + r[2], r[1] * 0.004], [t + r[2] + 0.03, 0]], 0.5, j % 2 ? 0.25 : -0.3); });
+        /* five parts: chest, cabinet, contact, chassis ring, then the latch.
+           The chest rings on for most of a second and the cabinet goes to the
+           gated room, so the loudest thing in the film is also the longest. */
+        tone('sine', [[t, 128], [t + 0.05, 58], [t + 0.60, 34]], [[t, 0], [t + 0.002, 2.0], [t + 0.10, 0.85], [t + 0.90, 0.004], [t + 0.95, 0]], 0.18, -0.08);
+        var cab = puff([[t, 0], [t + 0.0015, 2.6], [t + 0.045, 0.52], [t + 0.16, 0.003], [t + 0.18, 0]], 'bandpass', 330, 0.9, 0.30, -0.12), toRoom = c.createGain();
+        toRoom.gain.value = 0.5; cab.connect(toRoom); toRoom.connect(room);
+        puff([[t, 0], [t + 0.0008, 1.7], [t + 0.012, 0.15], [t + 0.05, 0.002], [t + 0.06, 0]], 'highpass', 2300, 0.7, 0.25, -0.12);
+        [[417, 0.22, 0.42], [1183, 0.14, 0.38], [1846, 0.09, 0.50], [2957, 0.05, 0.30], [4210, 0.024, 0.2]].forEach(function (r, j) { tone('sine', r[0], [[t, 0], [t + 0.0015, r[1]], [t + r[2], r[1] * 0.004], [t + r[2] + 0.03, 0]], 0.5, j % 2 ? 0.25 : -0.3); });
         tick(t + 0.048, 0.36, 1250, 0.05); tone('sine', [[t + 0.048, 150], [t + 0.09, 80]], [[t + 0.048, 0], [t + 0.051, 0.24], [t + 0.12, 0.004], [t + 0.14, 0]]);
         [0.13, 0.17, 0.235].forEach(function (d, j) { tick(t + d, 0.12 - j * 0.03, 2300 + j * 500, -0.2); });
       }],
@@ -332,17 +161,17 @@
       }],
       motor: [T.pull, function (t) {
         /* the carriage takes it: a small geared motor under load, then home */
-        var e = T.seat, f = filt('bandpass', 620, 1.1), g = env([[t, 0], [t + 0.05, 0.24], [e - 0.05, 0.24], [e + 0.02, 0.001], [e + 0.05, 0]]);
+        var e = T.seat, f = filt('bandpass', 620, 1.1), g = env([[t, 0], [t + 0.05, 0.40], [e - 0.05, 0.40], [e + 0.02, 0.001], [e + 0.05, 0]]);
         osc('sawtooth', [[t, 62], [t + 0.12, 118], [e, 104]], t, e + 0.06, f); osc('square', [[t, 124], [t + 0.12, 237], [e, 209]], t, e + 0.06, f); f.connect(g); lead(g, 0.12, -0.12);
-        for (var q = t + 0.03; q < e - 0.03; q += 0.041) tick(q, 0.20, 2500 + rnd() * 500, -0.12);
+        for (var q = t + 0.03; q < e - 0.03; q += 0.041) tick(q, 0.32, 2500 + rnd() * 500, -0.12);
       }],
       seat: [T.seat, function (t) {
         tick(t, 0.36, 1050, -0.05); tone('sine', [[t, 104], [t + 0.12, 52]], [[t, 0], [t + 0.003, 0.52], [t + 0.20, 0.004], [t + 0.22, 0]], 0.15); tick(t + 0.07, 0.18, 2100, 0.1);
       }],
       thread: [T.seat + 0.10, function (t) {
-        var e = T.play - 0.02, f = filt('bandpass', [[t, 380], [e, 950]], 1.4), g = env([[t, 0], [t + 0.06, 0.17], [e - 0.06, 0.20], [e, 0]]);
+        var e = T.play - 0.02, f = filt('bandpass', [[t, 380], [e, 950]], 1.4), g = env([[t, 0], [t + 0.06, 0.30], [e - 0.06, 0.34], [e, 0]]);
         osc('sawtooth', [[t, 74], [e, 172]], t, e + 0.02, f); f.connect(g); lead(g, 0.12, 0.05);
-        for (var q = t + 0.05, s = 0.070; q < e; q += s, s *= 0.94) tick(q, 0.17, 3100, 0.05);
+        for (var q = t + 0.05, s = 0.070; q < e; q += s, s *= 0.94) tick(q, 0.27, 3100, 0.05);
       }],
       capstan: [T.play - 0.24, function (t) {
         /* the head drum coming up to speed, and the wow that comes with it */
@@ -355,7 +184,7 @@
       tracking: [T.bursts[0][0], function (t) {
         /* sampled off the same curve that tears the picture */
         var g = c.createGain(), f = filt('bandpass', 2700, 0.5), a = c.createGain(), last = T.bursts[T.bursts.length - 1], N = 160, D = last[0] + last[2] - T.bursts[0][0], cu = new Float32Array(N);
-        for (var j = 0; j < N; j++) cu[j] = T.tear(T.bursts[0][0] + D * j / (N - 1)) * 0.62;
+        for (var j = 0; j < N; j++) cu[j] = T.tear(T.bursts[0][0] + D * j / (N - 1)) * 0.8;
         cu[0] = cu[N - 1] = 0; g.gain.value = 0; g.gain.setValueCurveAtTime(cu, t, D);
         /* 30 Hz head-switching flutter keeps it a video fault, not surf */
         a.gain.value = 0.7; var lf = c.createOscillator(), lg = c.createGain(); lf.type = 'square'; lf.frequency.value = 29.97; lg.gain.value = 0.3; lf.connect(lg); lg.connect(a.gain); lf.start(t); lf.stop(t + D);
@@ -380,7 +209,7 @@
         /* the big polysynth: three saws a note, filter swelling per chord. At
            PLAY it dips flat and pulls up to pitch, like everything on a tape. */
         CH.forEach(function (ch, j) {
-          var a = h(j * L), b = h((j + 1) * L), top = [1000, 1700, 3000][j], v = [0.42, 0.54, 0.74][j];
+          var a = h(j * L), b = h((j + 1) * L), top = [500, 1100, 3200][j], v = [0.16, 0.30, 0.74][j];
           var f = filt('lowpass', [[a, 240 + j * 160], [a + (b - a) * 0.75, top], [b, top * (j === 2 ? 1.15 : 0.75)]], 1.1);
           var g = env([[a, 0], [a + (j ? 0.10 : 1.3 * u), v], [b - 0.04, v * 0.92], [b + (j === 2 ? 0.12 : 0.30), 0]]);
           ch.forEach(function (m, q) {
@@ -434,26 +263,29 @@
            letting go slowly while the station's own pad fades up under it. */
         tone('sine', [[t, 82], [t + 0.35, 44], [t + 1.4, 41]], [[t, 0], [t + 0.012, 0.42], [t + 0.40, 0.20], [t + 1.5, 0.003], [t + 1.6, 0]], 0.06);
         [-0.5, 0.5].forEach(function (p) { puff([[t, 0], [t + 0.004, 0.15], [t + 0.35, 0.050], [t + 1.9, 0.001], [t + 2.0, 0]], 'highpass', [[t, 3600], [t + 1.8, 6000]], 0.5, 0.35, p); });
-        var f = filt('lowpass', [[t, 3200], [t + 2.4, 420]], 0.9), g = env([[t, 0], [t + 0.012, 0.95], [t + 0.9, 0.50], [t + 2.7, 0.002], [t + 2.8, 0]]);
+        var f = filt('lowpass', [[t, 3200], [t + 2.4, 420]], 0.9), g = env([[t, 0], [t + 0.012, 0.70], [t + 0.9, 0.38], [t + 2.7, 0.002], [t + 2.8, 0]]);
         AM.concat([69, 76]).forEach(function (m, q) { var s = pan(q % 2 ? 0.5 : -0.5), ng = c.createGain(); ng.gain.value = q > 3 ? 0.10 : 0.15; if (s) { ng.connect(s); s.connect(f); } else ng.connect(f); [-8, 7].forEach(function (ct) { osc('sawtooth', hz(m), t, t + 2.82, ng, ct); }); });
         f.connect(g); lead(g, 0.5);
       }]
     };
     var list = {};
-    for (var name in cue) { if (only && only.indexOf(name) < 0) continue; cue[name][1](t0 + cue[name][0]); list[name] = cue[name][0]; }
+    for (var name in cue) {
+      if (only && only.indexOf(name) < 0) continue;
+      bus = MUSIC[name] ? mus : mix; wetBus = MUSIC[name] ? musSend : send;
+      if (FOLEY[name]) { bus = c.createGain(); bus.gain.value = FOLEY[name]; bus.connect(mix); }
+      cue[name][1](t0 + cue[name][0]); list[name] = cue[name][0];
+    }
     return list;
   }
 
   ACI.score = {
     FULL: FULL, BLUE: BLUE, build: build,
-    /* the finished tape as an AudioBuffer (null if this browser can't) */
+    /* the finished tape as an AudioBuffer, mastered (null if this browser can't) */
     render: function (T, cb) {
-      try {
-        var O = window.OfflineAudioContext || window.webkitOfflineAudioContext, SR = 44100, c = new O(2, Math.ceil((T.arr + 3.6) * SR), SR);
-        build(c, c.destination, T, 0);
-        c.oncomplete = function (e) { cb(e.renderedBuffer); };
-        var p = c.startRendering(); if (p && p.catch) p.catch(function () { cb(null); });
-      } catch (e) { cb(null); }
+      var off = ACI.desk && ACI.desk.offline(T.arr + 3.6, { rate: 44100 });
+      if (!off) { cb(null); return; }
+      try { build(off.ctx, off.desk, T, 0); } catch (e) { if (ACI.GL) ACI.GL.oops('score', e); cb(null); return; }
+      off.render(cb);
     }
   };
 })();
@@ -509,6 +341,8 @@
     'in vec2 v;out vec4 o;uniform vec4 uP;uniform float uTime,uAsp;uniform sampler2D uTex;uniform vec4 uQ;',
     'float rr(vec2 p,vec2 h,float r){vec2 d=abs(p)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
     /* uP: x line width, y raster height, z tracking, w picture
+       uQ: xy the tube's size, z its corner, w how far the foot of the caption
+           page (standby's chevron) has sunk, in page heights
        uS: x which caption page, y caption level, z how live the picture is, w raster level
        uF: the picture is drawn in PAGE space, so that when the live page
            fades up behind the glass its sun is already standing in this one:
@@ -528,7 +362,7 @@
     ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16*(1.-uS.z));',
     ' float row=floor(q.y*96.),bq=(fract(q.y*.8+uTime*.95)-.5)*5.,band=exp(-bq*bq);float tr=uP.z;',
     ' q.x+=(hash2(vec2(row,floor(uTime*30.)))-.5)*.16*tr*band+sin(q.y*30.+uTime*22.)*.006*tr;',
-    ' vec3 blue=vec3(.085,.010,.80);vec2 tq=vec2(q.x,(clamp(q.y,.01,.99)+2.-uS.x)/3.);blue=mix(blue,vec3(.96,.95,1.)*mix(1.75,1.,uS.w),texture(uTex,tq).a*uS.y);',
+    ' vec3 blue=vec3(.085,.010,.80);float cy=clamp(q.y,.01,.99);cy=min(cy+step(cy,.41)*uQ.w,.99);vec2 tq=vec2(q.x,(cy+2.-uS.x)/3.);blue=mix(blue,vec3(.96,.95,1.)*mix(1.75,1.,uS.w),texture(uTex,tq).a*uS.y);',
     ' float wipe=smoothstep(uP.w*1.25-.2,uP.w*1.25,1.-q.y+(hash2(vec2(row,3.))-.5)*.16);vec3 c=mix(pic(q),blue,uP.w<=0.?1.:wipe);',
     ' float sn=hash2(floor(q*vec2(170.,96.))+floor(uTime*28.)*7.);c=mix(c,vec3(.52,.48,.60)*sn+.05,tr*(.18+.68*band)*step(.28,hash2(vec2(row*.5,floor(uTime*18.)))));',
     ' float y=abs(v.y-.5)*2.,x=abs(v.x-.5)*2.;float open=smoothstep(uP.y+.015,uP.y-.015,y);',
@@ -578,7 +412,7 @@
   var FS_DOT = 'in vec2 v;in vec3 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC*exp(-r*2.6)*step(r,1.),0.);}';
 
   var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT], [VS_RECT, FS_IRIS]];
-  ACI.reelOne = function (boot, ready, bad) {
+  ACI.reelOne = function (boot, ready, bad, begun) {
     K.fonts(function () {
       var cv = document.createElement('canvas'), gl = null, dead = false;
       function strike() {
@@ -588,23 +422,23 @@
         var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
         cv.width = cv.height = 1;
       }
-      function fail(e) { if (dead) return; if (e && GL.force) console.error('boot', e); strike(); bad(); }
+      function fail(e) { if (dead) return; if (e) GL.oops('boot', e); strike(); bad(); }
       if (!boot.isConnected || boot.classList.contains('out')) return;
       cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
       boot.insertBefore(cv, boot.firstChild);
       /* alpha: the glass becomes a real hole at the end, not a picture of one */
-      gl = GL.create(cv, { alpha: true, onLost: function () { fail(); } });
+      gl = GL.create(cv, { name: 'boot', alpha: true, onLost: function () { fail(); } });
       if (!gl) { fail(); return; }
       GL.warm(gl, GL.POST.concat(LIST), function () {
         if (dead) return;
         if (!boot.isConnected || boot.classList.contains('out')) { strike(); return; }
         var film; try { film = shoot(gl, cv); film.draw(0, 0, 0); } catch (e) { fail(e); return; }
         film.strike = strike;
-        root.classList.add('gl-boot');
         /* nobody can see the world until the glass opens: let it rest until then */
         ACI.claim('boot', true);
         ready(film);
       });
+      if (begun) begun(); /* the shaders are with the driver; the main thread is free for a moment */
     });
   };
 
@@ -673,11 +507,17 @@
       function page(i, fn) { g.save(); g.translate(0, i * 768); fn(); g.restore(); }
       function corners() { g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.font = '84px VT323'; g.fillText('CH 01', 96, 150); g.textAlign = 'right'; g.font = '64px VT323'; g.fillText('ACI VIDEO', 928, 676); }
       g.fillStyle = '#fff';
+      /* Standby has no play triangle of its own: the amber key under the
+         set holds the only one on the curtain. The tube says what to do and
+         a chevron points down at the key. The chevron is the foot of the
+         page (everything below .41 of its height), which FS_TUBE lets sink
+         and rise with the tube's slow breath (uQ.w). */
       page(0, function () {
         g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-        g.beginPath(); g.moveTo(452, 176); g.lineTo(600, 262); g.lineTo(452, 348); g.closePath(); g.fill();
-        g.font = '176px VT323'; g.fillText('PRESS PLAY', 512, 520);
-        g.font = '68px VT323'; g.fillText('SOUND ON', 512, 616);
+        g.font = '176px VT323'; g.fillText('PRESS PLAY', 512, 336);
+        g.font = '68px VT323'; g.fillText('SOUND ON', 512, 432);
+        g.strokeStyle = '#fff'; g.lineWidth = 18; g.lineJoin = 'miter'; g.lineCap = 'butt';
+        g.beginPath(); g.moveTo(440, 486); g.lineTo(512, 544); g.lineTo(584, 486); g.stroke();
       });
       page(1, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('INSERT TAPE', 512, 424); });
       page(2, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('LOADING', 512, 424); });
@@ -716,18 +556,35 @@
     }
 
     /* ---- the camera, as numbers, so its curves can be checked without it ---- */
-    var F = 0.62, TN = Math.tan(F / 2), PUSH = 4.62;
-    function shot(t, s, asp) {
+    /* While the doors are on offer the Play key stands at the foot of the
+       picture on the television's axis, and the set has to stand above it.
+       `need` is how much of the frame's height the doors take, from the
+       foot up (the show measures it, see lay()). The standby camera is
+       framed so that the television's foot comes no lower than that: the
+       key sits on the deck and clears the glass. With `deck` the deck
+       stands clear as well (the key is lying beside the axis, not on it).
+       First the camera aims under its MARK. If that would carry the
+       television's head into the name (above HEAD of the frame's height),
+       it also stands further back, so the set fits between the two. A
+       frame with floor to spare is left alone. Both ease in as the camera
+       backs out of the glass and are gone 1.4 s into the film, which is
+       framed as it always was. */
+    var F = 0.62, TN = Math.tan(F / 2), PUSH = 4.62, MARK = 2.42, TOP = TUBE[1] + 1.86, HEAD = 0.865;
+    function shot(t, s, asp, need, deck) {
       var fit = Math.max(7.0, 6.1 / asp) / 2 / TN, wide = asp > 1;
       /* out of the glass at the top of standby */
       var back = io5(seg(s, 0.10, 2.3)), near = Math.min(TUBE[3], TUBE[2] / asp) * 0.80 / 2 / TN;
-      var set = io5(seg(t, 0.2, PUSH)), far = fit * mix(1.04 + 0.012 * Math.sin(s * 0.31), 0.965, set);
+      /* V: the frame's height in the room, at the set, in standby */
+      var V = Math.max(7.0, 6.1 / asp) * 1.04, foot = deck ? 0.09 : TOP - 3.72, at = foot - V * ((need = need || 0) - 0.5), room = 1, ease = back * (1 - io5(seg(t, 0, 1.4)));
+      if (at >= MARK) at = MARK;
+      else if (0.5 + (TOP - at) / V > HEAD) { room = (TOP - foot) / (HEAD - need) / V; at = foot - V * room * (need - 0.5); }
+      var set = io5(seg(t, 0.2, PUSH)), far = fit * mix(1.04 + 0.012 * Math.sin(s * 0.31), 0.965, set) * (1 + (room - 1) * ease);
       /* and back in. The dolly works in log space, so what grows on screen is
          the exponent: from rest, gathering all the way through the glass. The
          stop happens a beat later, behind the page, where nobody can see it */
       var u = seg(t, PUSH, T.arr + 0.7), v = Math.pow(u, 2.5), k = Math.pow((T.arr - PUSH) / (T.arr + 0.7 - PUSH), 2.5);
       var dist = Math.exp(mix(Math.log(near), Math.log(far), back) + (Math.log(3.25) - Math.log(fit * 0.965)) * v / k);
-      return { wide: wide, dist: dist, back: back, yaw: (0.17 + Math.sin(s * 0.29) * 0.10) * back * (1 - io5(seg(t, 0.1, PUSH + 0.7))), aim: Math.max(1 - back, io5(seg(t, T.slam + 0.2, PUSH + 1.0))), v: u * u };
+      return { wide: wide, dist: dist, back: back, yaw: (0.17 + Math.sin(s * 0.29) * 0.10) * back * (1 - io5(seg(t, 0.1, PUSH + 0.7))), aim: Math.max(1 - back, io5(seg(t, T.slam + 0.2, PUSH + 1.0))), v: u * u, low: (MARK - at) * ease };
     }
 
     /* The page behind the glass is shrunk to the size of the glass and grows
@@ -760,11 +617,12 @@
       level = Math.max(level, intro);
       var crt = mix3([0.20 * level * rast, 0.10 * level * rast, 1.25 * level * rast], [1.05, 0.12, 0.62], pict).map(function (x) { return x * (0.92 + 0.22 * gl_) * (1 - 0.35 * track); });
       /* ---- camera ---- */
-      var f = F, tn = TN, cam = shot(t, s, asp), dist = cam.dist, yaw = cam.yaw, push = cam.v;
-      var look = mix3([0, 2.42, 0.9], [TUBE[0], TUBE[1], TUBE[4]], cam.aim);
+      var f = F, tn = TN, cam = shot(t, s, asp, film.need, film.deck), dist = cam.dist, yaw = cam.yaw, push = cam.v;
+      var look = mix3([0, MARK, 0.9], [TUBE[0], TUBE[1], TUBE[4]], cam.aim);
       /* the hit is felt through the floor: down first, then a dying wobble */
       var sh = t > T.slam ? 0.085 * Math.exp(-(t - T.slam) * 7) : 0;
       var eye = [look[0] + Math.sin(yaw) * dist + Math.sin((t - T.slam) * 51) * sh * 0.5, look[1] + 0.55 * (1 - cam.aim) - Math.sin((t - T.slam) * 43) * sh, look[2] + Math.cos(yaw) * dist];
+      look[1] -= cam.low; /* a tilt: the eye stays where it is */
       var VW = M.look(eye, look), VP = M.mul(M.persp(f, asp, 0.08, 60), VW);
       var uX = [VW[0], VW[4], VW[8]], uY = [VW[1], VW[5], VW[9]], uZ = [VW[2], VW[6], VW[10]];
       var beat = 0.9 + 0.2 * gl_ * on, rig = [0.14 + 0.72 * lamp, (0.10 + 1.15 * lamp) * beat, (0.10 + 1.1 * lamp) * beat, 0.7 * lamp];
@@ -779,7 +637,7 @@
       post.begin(w, h);
       gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-      pTube.use().tex('uTex', 2, tOsd).set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uP: [line * 1.15, rast * 1.05, track, pict], uTime: s, uS: [t < T.power - 0.02 ? 0 : t < T.slam + 0.05 ? 1 : 2, 1 - intro, calm, level * (0.94 + 0.10 * gl_)], uF: [mix(0.283, 0.272, sunk), mix(0.414, 0.369, sunk), mix(0.133, 0.214, sunk), TUBE[3] * ppu / (H * pg)], uAsp: TUBE[2] / TUBE[3], uQ: [TUBE[2], TUBE[3], TUBE[5], 0] });
+      pTube.use().tex('uTex', 2, tOsd).set({ uVP: VP, uR: [TUBE[0], TUBE[1], TUBE[2], TUBE[3]], uZ: TUBE[4], uP: [line * 1.15, rast * 1.05, track, pict], uTime: s, uS: [t < T.power - 0.02 ? 0 : t < T.slam + 0.05 ? 1 : 2, 1 - intro, calm, level * (0.94 + 0.10 * gl_)], uF: [mix(0.283, 0.272, sunk), mix(0.414, 0.369, sunk), mix(0.133, 0.214, sunk), TUBE[3] * ppu / (H * pg)], uAsp: TUBE[2] / TUBE[3], uQ: [TUBE[2], TUBE[3], TUBE[5], t > 0 ? 0 : 0.02 * breath] });
       pLcd.use().tex('uTex', 3, tLcd).set({ uVP: VP, uR: LCD, uZ: 1.15, uRow: t > T.play ? 0 : t > T.slam + 0.04 ? 1 : 2, uOn: t > T.slam && t < T.play ? 0.55 + 0.45 * Math.cos((t - T.slam) * 10.68) : 1 });
       pRoom.use().set({ uEye: eye, uX: uX, uY: uY, uZ: uZ, uTan: [tn * asp, tn], uCrt: crt, uOn: lamp * beat, uTime: s });
       /* reflection first, wet floor glazed over it, then a clean depth buffer
@@ -826,15 +684,29 @@
    THE SHOW. Runs the curtain from first paint to the live page:
 
      warm   blue screen while the film is being developed (or refused)
-     stand  standby: everything lit, waiting for somebody to press Play
+     stand  standby: everything lit, two doors on offer
      roll   the film, on its clock, with or without its score
      done   curtain down
 
-   Browsers will not make a sound before a real press, so the press is the
-   show: standby exists to earn it. Nobody has to: after WAIT seconds the film
-   rolls silent, and a tap at any point brings the score in at that second.
-   Skip and Escape leave at once from anywhere, and the house's own deadline
-   (ACI.holdBoot) lifts the curtain even if everything in here dies.
+   Sound is a choice, and browsers will not make any before a real press, so
+   the curtain offers two doors: Play with sound (the Play key, also any
+   press on the picture, and Enter) and Play silent. Nobody has to choose:
+   after WAIT seconds the film rolls silent, the last five of them counted
+   down on the key, and the clock waits for anybody who is reaching for a
+   door (the wait, below). The key stays for the whole silent film, small,
+   as "Turn sound on": a press at any point brings the score in on the next
+   beat. Skip and Escape leave at once from anywhere; so does a scroll, a
+   swipe or a scroll key, because somebody reaching for the page should get
+   the page. The house's own deadline (ACI.holdBoot) lifts the curtain even
+   if everything in here dies.
+
+   The Play key is the shared one (ACI.playKey, src/shared/playkey.js): it
+   owns its look and its answer to a press. This file tells it what the
+   score promises, turns its lamp, and passes it the press.
+
+   The film gets the stage to itself: nothing else heavy on the page starts
+   until it is standing and has been judged (ACI.stage), and its score goes
+   into the bath as soon as its shaders are with the driver, not on a press.
 
    Two pictures share these controls: the 3D room below, and the plain blue
    screen for browsers without WebGL. Reduced motion gets a still card.
@@ -848,9 +720,10 @@
     var by = document.getElementById('rewBtn');
     if (!by || !by.parentNode) return;
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'rewind bt-again'; b.textContent = '\u25B6 Replay Intro';
+    b.type = 'button'; b.className = 'rewind bt-again'; b.innerHTML = '<span aria-hidden="true">\u25B6&nbsp;</span>Replay Intro';
     b.addEventListener('click', function () {
       try { sessionStorage.removeItem('aci_boot'); } catch (e) {}
+      try { localStorage.removeItem('aci_boot'); } catch (e) {} /* the week's memory of having seen it, too */
       /* top of the tape: no #channel left in the address, and no browser
          putting the old scroll position back (handed back to it on arrival) */
       try { history.replaceState(history.state, '', location.pathname + location.search); history.scrollRestoration = 'manual'; } catch (e) {}
@@ -864,20 +737,56 @@
   if (!boot || !boot.isConnected || boot.classList.contains('out') || !ACI.endBoot) return;
   ACI.bootShow = true;
 
-  var GL = ACI.GL, S = ACI.score, RM = !!(ACI.rm && ACI.rm());
-  var stage = document.getElementById('bootPlay'), skip = document.getElementById('bootSkip'), note = document.getElementById('bootNote'), stat = document.getElementById('bootStatus');
-  var TOUCH = !!(GL && GL.coarse), WAIT = 7, PATIENCE = GL && GL.force ? 60000 : 2600;
+  var GL = ACI.GL, S = ACI.score, RM = !!(ACI.rm && ACI.rm()), PK = ACI.playKey || null;
+  var el = function (id) { return document.getElementById(id); };
+  var stage = el('bootStage') || boot, play = el('bootPlay'), quiet = el('bootQuiet'), skip = el('bootSkip'), note = el('bootNote'), stat = el('bootStatus'), playText = el('bootPlayText'), countEl = el('bootCount');
+  /* The capture rig (?gl=1) may hold one frame for minutes, so it switches the
+     gates off. ?gl=1&gates=1 forces the context and keeps every gate real. */
+  var RIG = !!(GL && GL.force) && !/[?&]gates=1/.test(location.search);
+  /* WAIT      seconds of standby before the film rolls silent by itself:
+               three of plain invitation, then COUNT counted down. With
+               motion off there is no film to roll and nothing is counted:
+               the card goes after 3.5 s, as it always has.
+     COUNT     the last seconds of the wait, shown: a lamp walks once round
+               the key's ring and the line under the doors counts them.
+     CAP       a mouse left lying by the key can not keep the wait open past
+               this many seconds of standby in all.
+     AFTER     seconds the clock stays stopped once whatever held it lets go.
+     SEEN      ms the pressed key stays on the curtain: down for a third of
+               a second (playkey.js), then its fade.
+     PATIENCE  how long the plain blue screen waits for the room before it
+               offers its own doors; a phone links shaders slower than a desk.
+               A room that turns up later is still swapped in (trial, below).
+     HOLD      how long a press for sound will wait for the score's reel: a
+               phone develops it slower, and a film somebody chose to hear
+               is worth a longer standby than a silent one. */
+  var TOUCH = !!(GL && GL.coarse), WAIT = RM ? 3.5 : 8, COUNT = 5, CAP = 20, AFTER = 1.5, SEEN = (PK ? PK.SEEN_MS : 340) + 460;
+  var HOLD = TOUCH ? 3500 : 2500, PATIENCE = RIG ? 60000 : TOUCH ? 4000 : 2600;
   /* ?bt=2.1 holds the film on one second, ?bt=-3 holds standby (capture rig) */
   var fz = GL && GL.force && /[?&]bt=(-?[0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
 
-  var T = S.FULL, state = 'warm', film = null, want = false, born = performance.now();
+  var T = S.FULL, state = 'warm', film = null, want = false, asked = false, wantT = 0, born = performance.now();
   var idle = 0, t = 0, last = 0;             /* seconds of standby, seconds of film */
+  /* idle is the camera's clock and never jumps: a slow frame moves it a
+     quarter second at most. stood is the visitor's clock, and it does not
+     lie: every decision about how long they have waited is taken on it, or a
+     machine at three frames a second would wait three times as long. */
+  var stood = 0;
+  /* left is what remains of WAIT, and it is stood with the seconds somebody
+     was reaching for a door taken out (the wait, below) */
+  var left = WAIT, since = 1e9, capped = false, finger = -1e9, shown = 0;
   var A = null, reel = {}, src = null, vol = null, zero = 0, loud = 0, dry = 0, handed = false, stalled = 0;
 
   function up() { return boot.isConnected && !boot.classList.contains('out'); }
   function hold(ms) { if (ACI.holdBoot) ACI.holdBoot(ms); }
-  function say(text, label) { if (note) note.textContent = text; if (label) stage.setAttribute('aria-label', label); }
+  function say(text) { if (note) note.textContent = text; }
+  /* asked only of somebody who pressed the sound door (want). Anything but
+     a stored "off" counts: with storage disabled there is nothing to read
+     back, and the press itself was the choice. */
   function radioWanted() { return ACI.store.get('aci_audio') !== '0'; }
+  /* the cue the rest of the page is waiting for: the stage is free */
+  var cued = false;
+  function staged() { if (cued) return; cued = true; if (ACI.stage) ACI.stage(); }
 
   /* ---------------- sound ---------------- */
   /* Developed during standby, off the main thread; one take per cut. */
@@ -889,7 +798,7 @@
   /* Only ever called from inside a press: this is what unlocks the audio. */
   function arm() {
     want = true;
-    try { A = A || ACI.wake(); if (A) A.ctx.resume(); } catch (e) { A = null; }
+    try { A = A || ACI.wake(); if (A) A.ctx.resume(); } catch (e) { A = null; if (GL) GL.oops('boot sound', e); }
   }
   function lag() { var c = A.ctx, l = c.outputLatency || c.baseLatency || 0; return l > 0 && l < 0.4 ? l : 0; }
   /* Put the needle down at the current second of the film. */
@@ -900,23 +809,36 @@
     if (off > T.arr - 0.2) return;
     vol = c.createGain(); vol.gain.setValueAtTime(0, at);
     vol.gain.linearRampToValueAtTime(LEVEL, at + (off < 0.25 ? 0.004 : 0.18)); /* mid-film it swells in rather than bursting in */
-    src = c.createBufferSource(); src.buffer = buf; src.connect(vol); vol.connect(A.bus); src.start(at, off);
+    src = c.createBufferSource(); src.buffer = buf; src.connect(vol); vol.connect(A.desk.tape); src.start(at, off);
     zero = at - off; loud = performance.now();
     src.onended = function () { try { vol.disconnect(); } catch (e) {} };
   }
-  /* Through the shared bus the score sits level with the records it leads into. */
-  var LEVEL = 0.85;
+  /* The reel was mastered on the station's desk when it was developed: it
+     plays at unity on the desk's tape input, level with the record it leads into. */
+  var LEVEL = 1;
   function hush() {
-    if (!src || handed) return;
-    var c = A.ctx, g = vol.gain, n = c.currentTime;
-    if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(n); else { g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); }
-    g.setTargetAtTime(0, n, 0.055);
-    try { src.stop(n + 0.4); } catch (e) {}
-    rest(700);
+    if (handed) return;
+    if (src) {
+      var c = A.ctx, g = vol.gain, n = c.currentTime;
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(n); else { g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); }
+      g.setTargetAtTime(0, n, 0.055);
+      try { src.stop(n + 0.4); } catch (e) {}
+    }
+    /* woken by a press, with or without a needle down: asleep again, unless the record is about to take over */
+    if (A && !(want && radioWanted())) rest(700);
+  }
+  /* The curtain went before the film was over (Skip, Escape, a scroll, a
+     second press, the house's own deadline). Somebody who asked for sound
+     and then for the page gets both: the record starts from its top. */
+  function early() {
+    hush(); root.classList.add('bt-fast');
+    if (handed) return;
+    handed = true;
+    if (want && A && radioWanted()) ACI.radio.set(true);
   }
   /* Radio off and nobody else playing: let the audio hardware sleep. */
   function rest(ms) {
-    setTimeout(function () { if (A && !ACI.radio.on() && !ACI.claimed && !document.hidden) try { A.ctx.suspend(); } catch (e) {} }, ms);
+    setTimeout(function () { if (A && !ACI.radio.on() && !ACI.claimed && !document.hidden) try { A.ctx.suspend(); ACI.desk.rest(); } catch (e) {} }, ms);
   }
   /* The record's first beat is booked on the audio clock while the film is
      still running, so no frame, however late, can move it. */
@@ -942,115 +864,361 @@
     t = Math.max(t, nt);
   }
 
+  /* ---------------- the wait ---------------- */
+  /* The clock that rolls the film silent waits for anybody who is plainly
+     on their way to a door: a mouse within the Play key's reach, a finger
+     or a mouse button that is down, the keyboard's focus on any of the
+     three keys, a tab that is not showing. It runs again AFTER seconds
+     after the last of them lets go. Focus may hold it for as long as it
+     likes. A mouse may not: it stops counting once the seconds still on
+     the clock are all that is left of CAP, so a pointer parked by the key
+     has the film by CAP at the latest. A press counts for ten seconds, in
+     case its release is never heard. With motion off nothing is counted
+     and a mouse nearby holds nothing, but focus, a press and a hidden tab
+     still do: three seconds is no time to reach a key by keyboard. */
+  function reaching() {
+    var a = document.activeElement;
+    if (document.hidden || performance.now() - finger < 1e4 || (a && a !== boot && boot.contains(a))) return true;
+    if (RM || capped || !PK || !(PK.near(play) > 0)) return false;
+    if (stood + left < CAP) return true;
+    capped = true; since = AFTER; /* out of time: what is left runs now, not a second and a half from now */
+    return false;
+  }
+  function wait(dt) {
+    if (reaching()) { since = 0; hold((left + 14) * 1000); } /* the house's deadline waits with it */
+    else if ((since += dt) >= AFTER) left -= dt;
+    tally();
+  }
+  /* The last COUNT seconds, on the key (its lamp) and in words. The words
+     are for the eye only: read out, five numbers would be all anybody heard. */
+  function tally() {
+    var n = !RM && state === 'stand' && !asked && left <= COUNT ? Math.max(1, Math.ceil(left)) : 0;
+    if (PK && play) { if (n) PK.count(play, Math.max(0, left), COUNT); else if (shown) PK.count(play, null); }
+    if (n === shown) return;
+    shown = n; if (countEl) countEl.textContent = n ? 'Starts silent in 0:0' + n : '';
+  }
+  /* What the key promises is read off the score that will play: the room's
+     film, the blue screen's cut, or with motion off the one bar that goes
+     under the still card. To the nearest second; the markup carries the
+     room's figure for the moment before this runs. */
+  function bill() {
+    if (!play || asked) return;
+    var n = Math.max(1, Math.round(T.arr - (RM ? T.at(4) : 0))), line = n + ' second intro \u00B7 radio stays on', l;
+    if (PK) PK.text(play, null, line); else if ((l = play.querySelector('.pk-line'))) l.textContent = line;
+    play.setAttribute('aria-label', 'Play with sound: a ' + n + ' second intro ' + (RM ? '' : 'film ') + 'with music, then the radio stays on');
+  }
+  /* How much of the picture the doors take: from its foot to the top of
+     the key's disc and a little air, as a fraction of its height. The
+     room's standby camera stands the set above that (shot(), in the
+     picture); where the key lies beside the axis and not on it, the deck
+     is to stand clear too. Measured once the doors are laid out and again
+     whenever the window changes, while they are on offer. */
+  var need = 0, deck = false, laid = false;
+  function lay() {
+    laid = true;
+    var d = play && play.querySelector('.pk-disc'), r = d && d.getBoundingClientRect();
+    if (!r || !r.height || !innerHeight) return;
+    need = Math.min(0.6, Math.max(0, (innerHeight - r.top) / innerHeight + 0.014));
+    deck = Math.abs(r.left + r.width / 2 - innerWidth / 2) > r.width / 2;
+  }
+  addEventListener('resize', function () { laid = false; });
+  /* The curtain is going: the lamp goes out, and the key says it has
+     nothing more to offer (playkey.js keeps html.pk-first by that). */
+  function retire() { tally(); if (PK && play) PK.gone(play, true); }
+
   /* ---------------- states ---------------- */
   function standby() {
     if (state !== 'warm' || !up()) return;
-    state = 'stand'; idle = 0; hold((WAIT + 14) * 1000);
-    if (want) { roll(); return; }
+    state = 'stand'; idle = stood = 0; last = 0; /* the wait starts now, not at the last frame before the room was built */
+    left = WAIT; since = 1e9; capped = false;
+    hold((WAIT + 14) * 1000);
     boot.classList.add('bt-stand');
     if (stat) stat.textContent = RM ? 'Ready' : 'Standby';
-    say(RM ? 'Sound on' : (TOUCH ? 'Tap anywhere' : 'Click anywhere or hit Enter') + ' \u00B7 Sound on', RM ? 'Press play. Opens the site with sound.' : 'Press play. Rolls the intro, sound on.');
+    if (asked) roll(); /* a door was chosen while the picture was still developing */
+  }
+  /* A door has been chosen: the offer comes down, and the wait gets a name. */
+  function chosen() {
+    asked = true; boot.classList.remove('bt-ask'); boot.classList.add('bt-cue');
+    if (stat) stat.textContent = 'Loading';
+    say('Cueing tape'); tally();
   }
   function roll() {
     if (state !== 'stand' || !up()) return;
-    if (RM) { card(); return; }
-    state = 'roll'; t = 0; dry = 0; hold((T.arr + 5) * 1000);
-    boot.classList.remove('bt-stand'); boot.classList.add('bt-roll');
+    /* Sound was asked for and its reel is still in the bath: hold the first
+       frame for it, briefly. Past that the film goes without, and the score
+       joins it on a beat (due, in the loop). */
+    if (want && reel[T === S.FULL ? 'full' : 'blue'] === null && performance.now() - wantT < HOLD) return;
+    if (cand) { cand.strike(); cand = null; } /* a late room has missed its chance */
+    boot.classList.remove('bt-stand', 'bt-ask', 'bt-cue');
+    if (RM) { if (want) card(); else leave(false); return; }
+    state = 'roll'; asked = true; t = 0; dry = 0; hold((T.arr + 5) * 1000);
+    boot.classList.add('bt-roll');
     if (stat) stat.textContent = 'Loading';
-    caption();
+    caption(); tally(); staged();
   }
+  /* With sound, any press is a way out. Silent, the offer of sound stays up
+     for as long as there is a film to put it to: the same key, small, bottom
+     centre, under a new name. (A key that was pressed for sound is on its
+     way out and keeps the name it was pressed under.) */
   function caption() {
-    if (want) say(TOUCH ? 'Tap to skip' : 'Any key to skip', 'Intro playing. Press to skip.');
-    else say(TOUCH ? 'Tap for sound' : 'Click for sound', 'Intro playing silent. Press for sound.');
+    say(want ? (TOUCH ? 'Tap to skip' : 'Any key to skip') : '');
+    if (!want && play) {
+      if (playText) playText.textContent = 'Turn sound on';
+      play.setAttribute('aria-label', 'Turn sound on');
+      if (PK) PK.form(play, 'compact');
+    }
     boot.classList.toggle('bt-mute', !want);
   }
   /* Reduced motion: no film to score, so just the last bar of it under a still
      card, and the record on its beat. */
   function card() {
-    state = 'roll'; t = T.at(4); hold(6000); boot.classList.remove('bt-stand'); boot.classList.add('bt-play');
+    state = 'roll'; asked = true; t = T.at(4); hold(6000); boot.classList.add('bt-play');
     if (stat) stat.textContent = 'Play';
-    say('', 'Opening. Press to skip.');
+    say('');
   }
   function leave(skipped) {
     if (state === 'done') return;
-    state = 'done';
-    if (skipped) hush();
+    state = 'done'; retire();
+    if (skipped) early();
     if (film && film.live) film.live(1, true);
     boot.classList.add(skipped ? 'bt-cut' : 'bt-end');
+    staged();
     ACI.endBoot();
-    land(skipped);
+    land();
     setTimeout(strike, 700);
   }
-  /* the hero takes its place: once, on the downbeat, or at once on a skip */
+  /* The hero takes its place: once, on the downbeat. After a skip it is
+     simply there (bt-fast): they asked for the page, not for a reveal. */
   var landed = false;
   function land() {
     if (landed) return; landed = true;
     root.classList.remove('bt-on');
+    free();
     if (RM) return;
     root.classList.add('bt-land');
-    setTimeout(function () { root.classList.remove('bt-land'); }, 2200);
+    setTimeout(function () { root.classList.remove('bt-land', 'bt-fast'); }, root.classList.contains('bt-fast') ? 900 : 2200);
   }
-  function strike() { if (film) { var f = film; film = null; f.strike(); } root.classList.remove('gl-boot'); }
+  function strike() {
+    if (cand) { cand.strike(); cand = null; }
+    if (film) { var f = film; film = null; f.strike(); }
+    root.classList.remove('gl-boot');
+  }
+
+  /* ---------------- the page behind ---------------- */
+  /* Nothing behind the curtain can be seen, so nothing behind it may take
+     focus or be read out. inert does both where the browser has it; where it
+     does not, the Tab rule in the key handler still keeps focus up here. */
+  var veiled = [];
+  function veil() {
+    [].forEach.call(document.body.children, function (n) {
+      if (n === boot || n.inert || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(n.tagName)) return;
+      n.inert = true; veiled.push(n);
+    });
+  }
+  function free() {
+    if (!veiled) return;
+    veiled.forEach(function (n) { n.inert = false; }); veiled = null;
+    /* Focus goes back to the top of the document, not to where the curtain
+       stood in it: the next Tab finds the skip link, as on any page. */
+    var a = document.activeElement, b = document.body;
+    if (a && a !== b && !boot.contains(a)) return;
+    try {
+      var had = b.hasAttribute('tabindex');
+      if (!had) b.setAttribute('tabindex', '-1');
+      b.focus({ preventScroll: true });
+      if (!had) b.removeAttribute('tabindex');
+    } catch (e) {}
+  }
 
   /* ---------------- presses ---------------- */
-  /* One rule per state, and a moment's grace so a double click is not a skip */
-  function press() {
-    if (state === 'warm') { arm(); if (stat) stat.textContent = 'Loading'; boot.classList.add('bt-want'); return; }
-    if (state === 'stand') { arm(); roll(); return; }
-    if (state !== 'roll') return;
-    if (!want) { arm(); loud = performance.now(); caption(); if (handed) hand(); return; } /* too late for the score is not too late for the record */
-    if (performance.now() - Math.max(loud, pressed) > 700) leave(true);
+  /* Which door a press is: the amber key, the picture itself and Enter are
+     "with sound"; Play silent is its own key. The visitor's choice of sound
+     is stored only here, by the door that says so. The silent door tells
+     the house "off" (ACI.radio.set), so the radio stays off behind it
+     whatever it was before, on this side of the tape and the other; Skip
+     and the film rolling by itself store nothing. */
+  function sound() {
+    if (!want) wantT = performance.now();
+    ACI.store.set('aci_audio', '1');
+    arm();
+    if (ACI.desk) ACI.desk.sound(true); /* said outright: where storage is blocked the desk has nothing else to go by */
+    answer();
   }
-  var ours = false, keyT = -1e9, pressed = -1e9;
-  function act(isSkip) { if (isSkip) leave(true); else { var n = performance.now(); press(); if (state !== 'done' && n - pressed > 700) pressed = n; } }
+  /* The sound door has been chosen, by the key itself, a press on the
+     picture or Enter: the Play key answers for all of them. It goes down
+     and latches, a ring leaves its tube, the phone buzzes and the deck
+     clunks (ACI.playKey; the clunk is the desk's 'play', heard because
+     arm() has just woken the desk inside this same press). The key gives
+     that answer to a click, and the gate lets no click through to the
+     page, so it is sent one of its own (relay; see the listeners below).
+     Then it is kept on the curtain for SEEN ms (bt-seen), so the press is
+     seen to land, while playkey.js fades it. */
+  var relay = false, seenT = 0;
+  function answer() {
+    if (!PK || !play) return;
+    boot.classList.add('bt-seen');
+    relay = true; try { play.click(); } catch (e) {} relay = false;
+    PK.gone(play, true);
+    clearTimeout(seenT); seenT = setTimeout(function () { boot.classList.remove('bt-seen'); }, SEEN);
+  }
+  function press(silent) {
+    var n = performance.now();
+    if (state === 'warm' || state === 'stand') {
+      if (!silent) { if (!want) sound(); }
+      else if (asked) return;
+      else { ACI.radio.set(false); quietT = n; }
+      if (!asked) chosen();
+      if (state === 'stand') roll();
+      return;
+    }
+    if (state !== 'roll' || silent) return;
+    if (!want) {
+      if (n - quietT < 900) return; /* the second half of a double press on Or play silent: Turn sound on has just appeared under it */
+      sound(); loud = n; caption(); if (handed) hand(); return; /* too late for the score is not too late for the record */
+    }
+    if (n - Math.max(loud, pressed) > 700) leave(true); /* a moment's grace, so a double click is not a skip */
+  }
+  var ours = false, keyT = -1e9, pressed = -1e9, quietT = -1e9;
+  function which(n) { return n && n.closest ? (n.closest('#bootSkip') ? 'skip' : n.closest('#bootQuiet') ? 'quiet' : 'sound') : 'sound'; }
+  function act(door) {
+    if (door === 'skip') { leave(true); return; }
+    var n = performance.now(); press(door === 'quiet');
+    if (state !== 'done' && n - pressed > 700) pressed = n;
+  }
   /* Pointers act on click, the one event every browser counts as a gesture.
-     Capture on the window: nothing on the page behind may hear any of it. */
+     Capture on the window: nothing on the page behind may hear any of it.
+     The one exception is the Play key, which hears a press that lands on
+     it (it goes down on that frame, not on the click) and the click the
+     gate sends it (answer, above). Both stop at the key. */
   addEventListener('pointerdown', function (e) {
-    ours = up(); if (!ours) return;
-    e.stopPropagation(); if (!boot.contains(e.target)) e.preventDefault();
+    /* to the end of its fade: a press aimed at Skip as the film ends on its
+       own must not land on the link that was behind the button */
+    ours = boot.isConnected; if (!ours) return;
+    finger = performance.now(); /* the clock waits while it is down (the wait) */
+    if (!(play && play.contains(e.target))) e.stopPropagation();
+    if (!boot.contains(e.target)) e.preventDefault();
   }, true);
+  ['pointerup', 'pointercancel'].forEach(function (ev) { addEventListener(ev, function () { finger = -1e9; }, true); });
+  if (play) ['pointerdown', 'click'].forEach(function (ev) { play.addEventListener(ev, function (e) { e.stopPropagation(); }); });
   addEventListener('click', function (e) {
+    if (relay) return;
     var u = up(); if (!u && !(ours && e.detail)) return;
     ours = false; e.preventDefault(); e.stopPropagation();
     /* a key press on a focused button also arrives here as a click */
-    if (u && !(e.detail === 0 && performance.now() - keyT < 1200)) act(!!(e.target.closest && e.target.closest('#bootSkip')));
+    if (u && !(e.detail === 0 && performance.now() - keyT < 1200)) act(which(e.target));
   }, true);
   addEventListener('keydown', function (e) {
     if (!up() || e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key, go = k === 'Enter' || k === ' ' || k === 'Spacebar', scroll = /^(Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(k);
     if (go || scroll) e.preventDefault(); /* Space also pages the document */
-    /* nothing behind the curtain can be seen, so nothing there takes focus */
-    if (k === 'Tab') { e.preventDefault(); (document.activeElement === stage ? skip : stage).focus(); return; }
+    /* nothing behind the curtain can be seen, so nothing there takes focus:
+       Tab walks the keys that are on offer, and only those */
+    if (k === 'Tab') {
+      e.preventDefault();
+      var keys = [play, quiet, skip].filter(function (b) { return b && b.offsetParent && !b.classList.contains('pk-gone'); }), i = keys.indexOf(document.activeElement), n = keys.length;
+      if (n) keys[(i < 0 ? (e.shiftKey ? n - 1 : 0) : i + (e.shiftKey ? n - 1 : 1)) % n].focus();
+      return;
+    }
     if (e.repeat || /^(Shift|CapsLock|F\d+)$/.test(k)) return;
-    if (k === 'Escape') { leave(true); return; }
-    if (go) { keyT = performance.now(); act(e.target === skip); return; }
+    /* reaching for the page is asking for the page */
+    if (k === 'Escape' || k === 'ArrowDown' || k === 'PageDown' || k === 'End') { leave(true); return; }
+    if (go) { keyT = performance.now(); act(which(e.target)); return; }
     /* "any key" is only an offer while there is something to interrupt */
-    if (state === 'roll' && want) act(false);
+    if (state === 'roll' && want) act('sound');
   }, true);
-  /* The page behind must still be at the top when we get there */
-  ['wheel', 'touchmove'].forEach(function (n) { boot.addEventListener(n, function (e) { if (up() && e.cancelable) e.preventDefault(); }, { passive: false }); });
+  /* The page behind must still be at the top when we get there, so the
+     curtain swallows the scroll itself. What it keeps is the intent: enough
+     travel towards the page lifts the curtain. Counted in bursts, and not in
+     the first half second, so the tail of a fling that started on the page
+     before this one opens nothing; a film somebody chose takes a firmer pull. */
+  var away = 0, awayT = 0, fingerY = null;
+  function reach(px) {
+    var n = performance.now();
+    if (px <= 0 || n - born < 500 || state === 'done') return;
+    if (n - awayT > 500) away = 0;
+    awayT = n; away += px;
+    if (away >= (state === 'roll' && want ? 260 : 90)) leave(true);
+  }
+  boot.addEventListener('wheel', function (e) {
+    if (!up()) return;
+    if (e.cancelable) e.preventDefault();
+    reach(e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1));
+  }, { passive: false });
+  boot.addEventListener('touchstart', function (e) { fingerY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+  boot.addEventListener('touchmove', function (e) {
+    if (!up()) return;
+    if (e.cancelable) e.preventDefault();
+    if (fingerY === null || e.touches.length !== 1) { fingerY = null; return; }
+    var y = e.touches[0].clientY; reach(fingerY - y); fingerY = y; /* finger up the glass = page down */
+  }, { passive: false });
   document.addEventListener('visibilitychange', function () {
     /* the house suspends the shared context with the tab, and only wakes it for the radio */
-    if (!document.hidden) { last = 0; if (src && state === 'roll') try { A.ctx.resume(); } catch (e) {} }
+    if (!document.hidden) { last = 0; since = 0; if (src && state === 'roll') try { A.ctx.resume(); } catch (e) {} }
   });
-  if (ACI.on) ACI.on('fx', function () { if (state !== 'done' && ACI.rm() && !RM) leave(true); });
+  if (ACI.on) {
+    ACI.on('fx', function () { if (state !== 'done' && ACI.rm() && !RM) leave(true); });
+    ACI.on('boot', free); /* however the curtain went, the page is theirs again */
+  }
 
   /* ---------------- the loop ---------------- */
-  var pace = 0; /* smoothed frame time: a slideshow is not a cold open */
+  /* Is this machine fast enough for the room? Asked once, over the film's own
+     first second, while it has the stage to itself: the rest of the page does
+     not start until this verdict is in, so a slow frame here is the film's
+     and not somebody else's start-up. The median frame, because one hitch is
+     not a slideshow and a slideshow is not a cold open.
+     The cue for the rest of the page goes out a little later still, when the
+     camera has finished backing out of the glass: a dropped frame in a held
+     shot is nothing, in the middle of the opening move it is everything. */
+  var paces = [], judged = false;
+  function slow(a) { a.sort(function (x, y) { return x - y; }); return a[a.length >> 1] > 0.11 && !RIG; }
+  function judge(dt) {
+    if (stood < 0.5 || asked) return; /* a door has been chosen: the film goes, and its start-up work is not the film's pace */
+    if (!judged) {
+      paces.push(dt);
+      if (stood < 1.3) return;
+      judged = true;
+      if (slow(paces)) { flat(); return; }
+    }
+    if (stood > 2) staged();
+  }
+  /* The room that misses PATIENCE is not thrown away. Until somebody has
+     chosen a door they are looking at a blue standby screen, and the film
+     opens on that same blue glass, so it can still be swapped in under them.
+     It runs unseen for a few frames first: a machine that was late because it
+     is slow keeps the blue screen, and nobody sees the picture change twice. */
+  var cand = null, tries = [];
+  function trial(dt) {
+    cand.draw(0, 0, dt); tries.push(dt);
+    if (tries.length < 14) return;
+    var f = cand; cand = null;
+    if (slow(tries.slice(4))) { f.strike(); staged(); return; }
+    film = f; T = S.FULL; idle = stood = 0; judged = true;
+    left = WAIT; since = 1e9; capped = false; bill(); /* a new picture, a new wait, and the longer film on the key */
+    root.classList.add('gl-boot'); boot.classList.remove('bt-blue'); hold((WAIT + 14) * 1000);
+  }
+  /* A score that turns up after the film has started comes in the way a band
+     does, on the beat, not on whatever sample its render happened to finish. */
+  var joinK = null;
+  function due() {
+    if (t < 0.25 || RM) return true;
+    var k = Math.floor((t + 0.06 - T.m0) / T.beat);
+    if (joinK === null) joinK = k;
+    return k > joinK;
+  }
   function frame(now) {
     if (state === 'done') return false;
-    if (!up()) { state = 'done'; hush(); land(); setTimeout(strike, 700); return false; } /* the house's deadline got there first */
+    if (!up()) { state = 'done'; retire(); early(); staged(); land(); setTimeout(strike, 700); return false; } /* the house got there first: its deadline, or the operators' code */
     var dt = last ? (now - last) / 1000 : 0; last = now;
     if (state === 'stand') {
-      idle += Math.min(dt, 0.25);
-      if (film) {
-        film.draw(0, idle, dt);
-        if (idle > 0.5) pace += (dt - pace) * 0.12;
-        if (pace > 0.11 && !GL.force) flat();
-      }
-      if (idle > WAIT) { if (RM) leave(false); else roll(); }
+      var step = Math.min(dt, 1);
+      idle += Math.min(dt, 0.25); stood += step;
+      if (!laid && !asked) lay();
+      if (film) { film.need = need; film.deck = deck; film.draw(0, idle, dt); judge(dt); }
+      else if (cand) trial(dt);
+      if (!asked) wait(step);
+      if (asked || left <= 0) roll();
     } else if (state === 'roll') {
-      if (want && A && !src) drop();
+      if (want && A && !src && reel[T === S.FULL ? 'full' : 'blue'] && A.ctx.state === 'running' && due()) drop();
       /* the opening key click is worth holding the first frame for, not long */
       if (t === 0 && want && A && !src && dry < 0.3) { dry += dt; dt = 0; }
       idle += Math.min(dt, 0.25);
@@ -1072,40 +1240,58 @@
     if (stat && t > T.slam) stat.textContent = t > T.play ? 'Play' : t > T.seat ? 'Tracking...' : 'Loading';
   }
   function flat() { /* back to the blue screen, mid-standby, without a cut in what is on offer */
-    strike(); T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue');
+    strike(); T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue'); bill(); staged();
   }
 
   /* ---------------- opening the doors ---------------- */
   if (fz !== null) hold(1e9); else hold(PATIENCE + 12000);
   if (!RM) root.classList.add('bt-on');
+  veil(); boot.classList.add('bt-ask');
   var can = !RM && ACI.reelOne && GL && GL.supported();
-  if (!can) { T = S.BLUE; develop(S.BLUE, 'blue'); if (!RM) boot.classList.add('bt-blue'); standby(); }
+  if (!can) { T = S.BLUE; develop(S.BLUE, 'blue'); if (!RM) boot.classList.add('bt-blue'); bill(); standby(); staged(); }
   else {
+    bill();
     var settled = false, plain = function () { /* no picture in time: the blue screen was always a show of its own */
       if (settled) return; settled = true;
-      T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue'); standby();
+      /* no cue for the rest of the page yet: the room may still be on its
+         way, and it is late because this machine has enough to do */
+      T = S.BLUE; develop(S.BLUE, 'blue'); boot.classList.add('bt-blue'); bill(); standby();
     };
     setTimeout(plain, PATIENCE);
     ACI.reelOne(boot, function (f) {
-      if (settled || !up()) { f.strike(); return; }
-      settled = true; film = f; develop(S.FULL, 'full');
+      if (!up()) { f.strike(); return; }
+      if (settled) { /* late: worth a trial only while the blue standby is still all they have */
+        if (state === 'stand' && !asked && !film && !cand) { cand = f; tries = []; } else f.strike();
+        return;
+      }
+      settled = true; film = f; root.classList.add('gl-boot'); develop(S.FULL, 'full');
       if (fz !== null) {
+        staged(); /* the rig wants the page behind the glass, and has all day */
         ACI.addTask(function () {
           if (!film) return false;
           var v = window.__bt === undefined ? fz : window.__bt, tt = Math.max(0, v);
+          if (!laid && v < 0 && boot.classList.contains('bt-ask')) lay();
+          film.need = need; film.deck = deck;
           film.draw(tt, v < 0 ? -v : 8 + v, 0.016);
-          boot.classList.toggle('bt-stand', v < 0); boot.classList.toggle('bt-play', v > T.play); boot.classList.toggle('bt-hush', v > T.arr - 1.1);
+          boot.classList.toggle('bt-stand', v < 0); boot.classList.toggle('bt-ask', v < 0); boot.classList.toggle('bt-play', v > T.play); boot.classList.toggle('bt-hush', v > T.arr - 1.1);
           root.classList.toggle('bt-on', v < T.arr - 0.14); boot.style.opacity = v > T.arr + 0.08 ? 0 : '';
         });
         return;
       }
       standby();
     }, function () { /* never developed, or the context was lost */
+      cand = null;
       if (!settled) plain();
-      else if (state === 'stand') flat();
-      else if (state === 'roll') { film = null; root.classList.remove('gl-boot'); leave(true); }
+      else if (film && state === 'stand') flat();
+      else if (film && state === 'roll') { film = null; root.classList.remove('gl-boot'); leave(true); }
+      if (!film) staged();
+    }, function () {
+      /* The score goes into the bath now, behind the shaders, not when the
+         picture is ready: both develop off the main thread, and somebody who
+         presses Play the moment they can should hear the film they chose. */
+      develop(S.FULL, 'full');
     });
   }
   if (fz === null) ACI.addTask(frame);
-  if (GL && GL.force) ACI.cold = { get t() { return t; }, get state() { return state; }, get src() { return src; }, get zero() { return zero; }, get want() { return want; }, get film() { return film; }, get A() { return A; }, lag: function () { return lag(); } };
+  if (GL && GL.force) ACI.cold = { get t() { return t; }, get state() { return state; }, get reel() { return reel; }, get idle() { return idle; }, get src() { return src; }, get zero() { return zero; }, get want() { return want; }, get film() { return film; }, get A() { return A; }, get left() { return left; }, lag: function () { return lag(); } };
 })();

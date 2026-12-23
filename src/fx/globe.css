@@ -5,20 +5,26 @@
    ============================================================ */
 .gb-switch { display: flex; justify-content: flex-end; gap: 0; margin: 0 0 12px; }
 .gb-switch button {
-  font-family: var(--font-osd); font-size: 17px; letter-spacing: .14em; text-transform: uppercase;
-  min-height: 44px; padding: 6px 18px; cursor: pointer;
-  color: var(--signal-cyan); background: rgba(18, 2, 48, .72);
-  border: 1px solid rgba(0, 242, 255, .5);
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .14em; text-transform: uppercase;
+  min-height: var(--h-key); padding: 3px 16px 0; cursor: pointer;
+  color: var(--c-copy); background: rgba(8, 1, 24, .78);
+  border: 1px solid rgba(0, 242, 255, .55);
 }
+.gb-switch button:first-child { border-radius: var(--r-chip) 0 0 var(--r-chip); }
+.gb-switch button:last-child { border-radius: 0 var(--r-chip) var(--r-chip) 0; }
 .gb-switch button + button { border-left: 0; }
 .gb-switch button:hover { background: rgba(0, 242, 255, .14); }
 .gb-switch button[aria-pressed="true"] {
-  color: var(--void); background: var(--signal-cyan); border-color: var(--signal-cyan);
-  box-shadow: 0 0 20px rgba(0, 242, 255, .4);
+  color: var(--c-ink); background: var(--c-info); border-color: var(--c-info);
 }
-/* The kicker copy never reaches the right half on a wide screen: tuck the
-   switch beside it instead of pushing the frame down. */
-@media (min-width: 900px) { .gb-switch { margin-top: -50px; position: relative; z-index: 2; } }
+/* On a wide screen the switch belongs to the frame: it hangs in the frame's
+   own top bar, centred between the two readouts, instead of floating over
+   the header. (The row itself has no height, so the frame does not move.) */
+@media (min-width: 900px) {
+  .gb-switch { height: 0; margin: 0; position: relative; z-index: 6; justify-content: center; align-items: flex-start; }
+  .gb-switch button { translate: 0 6px; }
+}
+@media (min-width: 900px) and (pointer: fine) { .gb-switch button { min-height: var(--h-chip); } }
 
 .gb-stage { display: none; }
 .gb-stage, .gb-stage * { box-sizing: border-box; }
@@ -33,9 +39,12 @@ html.gl-globe .fleet-frame {
    the transmission log lives off the same build. */
 html.gl-globe #fleetMap { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 html.gl-globe #fleetMap * { animation: none !important; pointer-events: none !important; }
+/* The stage fills the frame, and the frame's height is the house's
+   (--fleet-h, beside .fleet-frame): the same for the planet as for the map,
+   so the page does not move when one replaces the other. */
 html.gl-globe .gb-stage {
   display: block; position: relative; width: 100%;
-  height: clamp(540px, 82vh, 740px);
+  height: var(--fleet-h);
 }
 /* A blur filter over a live GL surface re-rasterises it every scroll tick. */
 @supports (animation-timeline: view()) {
@@ -60,32 +69,32 @@ html.gl-globe .gb-stage {
   font-family: var(--font-osd); white-space: nowrap; text-transform: uppercase; opacity: 0;
 }
 .gb-lab.hub {
-  font-size: 17px; letter-spacing: .08em; line-height: 1; color: #fff;
+  font-size: var(--fs-osd); letter-spacing: .08em; line-height: 1; color: #fff;
   text-shadow: 0 0 3px #120230, 0 0 3px #120230, 0 1px 4px #120230, 0 0 10px rgba(0, 242, 255, .9);
 }
 .gb-lab.hub { background: rgba(18, 2, 48, .6); padding: 2px 5px 1px; }
 /* the lit station sits on amber city light: it needs a solid plate */
 .gb-lab.hub.on { color: var(--osd-amber); background: rgba(18, 2, 48, .92); }
-.gb-lab.geo { font-size: 15px; letter-spacing: .3em; color: #fff; text-shadow: 0 0 3px #120230, 0 0 5px #120230, 0 0 9px #120230; }
-.gb-lab.geo.sea { color: #35dcf0; font-size: 14px; }
+.gb-lab.geo { font-size: var(--fs-osd-s); letter-spacing: .3em; color: #fff; text-shadow: 0 0 3px #120230, 0 0 5px #120230, 0 0 9px #120230; }
+.gb-lab.geo.sea { color: #35dcf0; font-size: var(--fs-osd-s); }
 .gb-lab.pros {
-  font-size: 17px; letter-spacing: .08em; line-height: 1; color: #120230; background: #ff7bff;
+  font-size: var(--fs-osd); letter-spacing: .08em; line-height: 1; color: #120230; background: #ff7bff;
   padding: 4px 8px 3px; box-shadow: 0 0 18px rgba(255, 0, 255, .65);
 }
 
 /* Hub rail */
 .gb-rail {
-  position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 4;
+  position: absolute; left: 14px; top: max(50%, 193px); transform: translateY(-50%); z-index: 4; /* never up into the frame's label on a short stage */
   display: flex; flex-direction: column; gap: 5px; list-style: none; width: 176px;
 }
 .gb-rail button {
   display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 5px 10px;
-  font-family: var(--font-osd); font-size: 17px; letter-spacing: .08em; text-transform: uppercase; text-align: left;
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .08em; text-transform: uppercase; text-align: left;
   color: var(--chrome); background: rgba(18, 2, 48, .8); border: 1px solid rgba(255, 0, 255, .3);
   border-left: 3px solid var(--neon-pink); cursor: pointer;
   transition: background .15s, border-color .15s, translate .15s;
 }
-.gb-rail button i { margin-left: auto; font-style: normal; color: #ff9dff; font-size: 16px; letter-spacing: .02em; }
+.gb-rail button i { margin-left: auto; font-style: normal; color: #ff9dff; font-size: var(--fs-osd); letter-spacing: .02em; }
 .gb-rail button b { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--violet); box-shadow: 0 0 8px var(--violet); }
 .gb-rail button.day b { background: var(--osd-amber); box-shadow: 0 0 8px var(--osd-amber); }
 .gb-rail button:hover { background: rgba(255, 0, 255, .2); border-color: var(--neon-pink); translate: 3px 0; }
@@ -100,13 +109,13 @@ html.gl-globe .gb-stage {
 }
 .gb-zoom button:hover { background: rgba(0, 242, 255, .18); }
 .gb-rail button:focus-visible, .gb-zoom button:focus-visible, .gb-switch button:focus-visible, .gb-card button:focus-visible {
-  outline: 2px solid var(--osd-amber); outline-offset: 2px;
+  outline: 2px solid #fff; outline-offset: 2px;
 }
 
 /* Station card */
 .gb-card {
   position: absolute; right: 14px; top: 50%; translate: 0 -54%; z-index: 5; width: 268px;
-  font-family: var(--font-osd); font-size: 17px; letter-spacing: .05em; text-transform: uppercase; line-height: 1.3;
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .05em; text-transform: uppercase; line-height: 1.3;
   color: var(--chrome); padding: 16px 16px 14px;
   background: linear-gradient(160deg, rgba(58, 15, 94, .97), rgba(18, 2, 48, .985) 60%);
   border: 1px solid var(--signal-cyan); border-top: 4px solid var(--neon-pink);
@@ -119,12 +128,12 @@ html.gl-globe .gb-stage {
 .gb-card .st { color: var(--signal-cyan); margin: 5px 0 8px; }
 .gb-card .st::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--signal-cyan); box-shadow: 0 0 10px var(--signal-cyan); }
 /* the wheels are down: the line turns into a stamp */
-.gb-card.hit .st { color: #0b001a; background: var(--osd-amber); padding: 4px 10px 2px; margin-inline: -10px; box-shadow: 0 0 22px rgba(255, 204, 0, .5); animation: gb-stamp .4s cubic-bezier(.2, .9, .3, 1); }
+.gb-card.hit .st { color: #0b001a; background: var(--c-info); padding: 4px 10px 2px; margin-inline: -10px; box-shadow: var(--glow-cyan); animation: gb-stamp .4s cubic-bezier(.2, .9, .3, 1); }
 .gb-card.hit .st::before { background: #0b001a; box-shadow: none; }
 @keyframes gb-stamp { from { opacity: 0; scale: 1.35; } }
 html.rm .gb-card.hit .st { animation: none; }
-.gb-card .clk { font-size: 46px; line-height: .95; letter-spacing: .02em; color: var(--osd-amber); text-shadow: 0 0 18px rgba(255, 204, 0, .45); font-variant-numeric: tabular-nums; }
-.gb-card .clk small { font-size: 17px; letter-spacing: .06em; margin-left: 8px; }
+.gb-card .clk { font-size: 46px; line-height: .95; letter-spacing: .02em; color: var(--c-copy); text-shadow: 0 0 18px rgba(255, 255, 255, .35); font-variant-numeric: tabular-nums; }
+.gb-card .clk small { font-size: var(--fs-osd); letter-spacing: .06em; margin-left: 8px; }
 .gb-card dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 14px; margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(255, 0, 255, .4); }
 .gb-card dt { color: #ff9dff; }
 .gb-card dd { text-align: right; }
@@ -132,7 +141,7 @@ html.rm .gb-card.hit .st { animation: none; }
 .gb-card .x:hover { color: #fff; }
 .gb-hint {
   position: absolute; left: 50%; bottom: 10px; translate: -50% 0; z-index: 3; pointer-events: none; white-space: nowrap;
-  font-family: var(--font-osd); font-size: 17px; letter-spacing: .12em; text-transform: uppercase; color: #ff9dff;
+  font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .12em; text-transform: uppercase; color: var(--c-copy);
   text-shadow: 0 0 6px #120230, 0 0 10px rgba(255, 0, 255, .7); transition: opacity .6s;
 }
 .gb-hint.off { opacity: 0; }
@@ -151,29 +160,27 @@ html.rm .gb-card.hit .st { animation: none; }
   .gb-rail li { flex: none; scroll-snap-align: center; }
   .gb-rail button { min-height: 44px; white-space: nowrap; }
   .gb-rail button:hover { translate: 0 0; }
-  html.gl-globe .fleet-osd.bl, html.gl-globe .fleet-osd.br { bottom: 68px; }
+  html.gl-globe .fleet-osd.bl { bottom: 68px; }
   html.gl-globe .fleet-osd.tr { right: 118px; }
   .gb-zoom { bottom: auto; top: 10px; right: 10px; }
-  .gb-card { top: auto; translate: none; right: 8px; left: 8px; bottom: 66px; width: auto; padding: 10px 12px; font-size: 16px; }
-  .gb-card h3 { font-size: 16px; }
+  .gb-card { top: auto; translate: none; right: 8px; left: 8px; bottom: 66px; width: auto; padding: 10px 12px; font-size: var(--fs-osd); }
+  .gb-card h3 { font-size: var(--fs-osd); }
   .gb-card .st { margin: 2px 0 0; }
   /* clock floats beside the title: the planet needs this height more */
   .gb-card .clk { position: absolute; right: 48px; top: 12px; font-size: 26px; text-align: right; }
-  .gb-card .clk small { display: block; font-size: 15px; margin: 3px 0 0; }
+  .gb-card .clk small { display: block; font-size: var(--fs-osd-s); margin: 3px 0 0; }
   .gb-card h3 { padding-right: 140px; }
   .gb-card dl { margin-top: 6px; padding-top: 6px; gap: 0 12px; line-height: 1.2; }
   .gb-card .opt { display: none; }
   @keyframes gb-in { from { opacity: 0; transform: translateY(20px); } }
-  .gb-hint { bottom: 92px; font-size: 16px; letter-spacing: .06em; }
+  .gb-hint { bottom: 92px; font-size: var(--fs-osd); letter-spacing: .06em; }
   /* the card sits on this strip; two layers of text there is noise */
   .gb-stage.carded .gb-hint { visibility: hidden; }
-  html.gl-globe .fleet-frame:has(.gb-stage.carded) .fleet-osd:is(.bl, .br) { visibility: hidden; }
+  html.gl-globe .fleet-frame:has(.gb-stage.carded) .fleet-osd.bl { visibility: hidden; }
 }
 @media (max-width: 620px) {
-  html.gl-globe .fleet-osd { font-size: 15px; letter-spacing: .06em; }
-  html.gl-globe .fleet-osd.tl { display: none; }
-  html.gl-globe .fleet-osd.tr { right: auto; left: 14px; }
-  .gb-lab.geo { font-size: 14px; letter-spacing: .18em; }
+  html.gl-globe .fleet-osd { font-size: var(--fs-osd-s); letter-spacing: .06em; }
+  .gb-lab.geo { font-size: var(--fs-osd-s); letter-spacing: .18em; }
 }
 html.rm .gb-card { animation: none; }
 html.rm .gb-hint, html.rm .gb-rail button { transition: none; }

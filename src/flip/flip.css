@@ -39,9 +39,6 @@
 .fl-well { left: -2.7em; top: -1.44em; width: 5.4em; height: 2.88em; background: #0b0220; }
 .fl-lamp { left: -5.2em; top: -3.4em; width: 10.4em; height: 6.8em; opacity: 0;
   background: radial-gradient(closest-side, rgba(255,0,200,.5), rgba(176,38,255,.26) 55%, transparent); }
-.fl-spin { left: -2.12em; top: 0; width: .5em; height: .5em; margin: -.25em; border-radius: 50%;
-  background: radial-gradient(circle, #0b0220 24%, #8d86b8 28%, #4a3f78 62%, #1a0d38 66%); }
-.fl-spin + .fl-spin { left: 2.12em; }
 .fl-shadow { left: -5.9em; top: -3.7em; width: 11.8em; height: 8em; opacity: 0;
   background: radial-gradient(closest-side, rgba(3,0,12,.92) 42%, rgba(3,0,12,.6) 68%, transparent); }
 
