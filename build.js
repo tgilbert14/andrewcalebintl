@@ -19,9 +19,14 @@ const siteUrl = s => s.split('{{SITE}}').join(SITE);
 // module failing can never take another (or the house script) down with it.
 const readFx = (dir, ext) => (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
   .filter(f => f.endsWith(ext)).sort()
+  .filter(f => !process.env.ONLY || f.startsWith('00-gl') || process.env.ONLY.split(',').includes(path.basename(f, ext)))
   .map(f => ({ name: path.basename(f, ext), text: fs.readFileSync(path.join(dir, f), 'utf8') }));
 const asScripts = list => list.map(f => `<script>\n${f.text}</script>`).join('\n');
 const asStyles = list => list.length ? `<style>\n${list.map(f => f.text).join('\n')}</style>` : '';
+// Dev only: OUT=/some/dir ONLY=globe,deck node build.js builds a page with just
+// those fx modules somewhere else, leaving the served files alone.
+const ROOT = process.env.OUT ? path.resolve(process.env.OUT) : __dirname;
+fs.mkdirSync(ROOT, { recursive: true });
 const FX = path.join(__dirname, 'src', 'fx');
 const GLCORE = readFx(FX, '.js').filter(f => f.name === '00-gl');
 
@@ -66,7 +71,7 @@ if (/__[A-Z]+__/.test(html)) {
   process.exit(1);
 }
 
-fs.writeFileSync(path.join(__dirname, 'fragment.html'), html);
+fs.writeFileSync(path.join(ROOT, 'fragment.html'), html);
 
 /* ---------- SIDE B: /drive/ (Night Drive) ---------- */
 /* Same law as the main tape: concatenate parts, inline fonts, zero external
@@ -121,7 +126,7 @@ ${driveBody}
 </body>
 </html>
 `;
-  const driveDir = path.join(__dirname, 'drive');
+  const driveDir = path.join(ROOT, 'drive');
   if (!fs.existsSync(driveDir)) fs.mkdirSync(driveDir);
   fs.writeFileSync(path.join(driveDir, 'index.html'), driveWrapped);
   console.log('built drive/index.html (' + (driveWrapped.length / 1024).toFixed(0) + 'KB)');
@@ -160,5 +165,5 @@ ${bodyHtml}
 </body>
 </html>
 `;
-fs.writeFileSync(path.join(__dirname, 'index.html'), wrapped);
+fs.writeFileSync(path.join(ROOT, 'index.html'), wrapped);
 console.log('built index.html (' + (wrapped.length / 1024).toFixed(0) + 'KB) + fragment.html');
