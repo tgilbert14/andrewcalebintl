@@ -425,7 +425,7 @@
   }
 
   /* ---------- GL ---------- */
-  var gc = null, gl = null, progs = [], noise = null, posts = {}, ready = false, dead = !can, booting = false;
+  var gc = null, gl = null, progs = [], noise = null, posts = {}, ready = false, dead = !can, booting = false, boots = 0;
   var gov = GL.governor({ max: 1.25, min: 0.5 });
   var gov2 = GL.governor({ max: 1.5, min: 0.45, px: GL.coarse ? 7.5e5 : 1.7e6 });
   var sizes = { L: [2, 2], S: [2, 2] };
@@ -456,17 +456,16 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return t;
   }
-  function prog(i) {
-    return progs[i] || (progs[i] = GL.prog(gl, GL.QUAD_VS, COMMON.replace('float sn', GL.NOISE + 'float sn') + S[i] + MAIN));
-  }
+  function src(i) { return COMMON.replace('float sn', GL.NOISE + 'float sn') + S[i] + MAIN; }
+  function prog(i) { return progs[i] || (progs[i] = GL.prog(gl, GL.QUAD_VS, src(i))); }
   function giveUp() {
     dead = true; ready = false;
     if (viewer.open) shut(true);
     wall.classList.remove('fd-gl');
     feeds.forEach(function (f) { f.btn.hidden = true; art(f); });
   }
-  /* Six programs compiled in one go is a visible hitch; one per slice, while
-     the wall is still a screen away, is not. */
+  /* Six programs compiled in one go is a visible hitch; warmed off the main
+     thread, then one per slice while the wall is still a screen away, is not. */
   function boot() {
     if (dead || booting || ready) return;
     booting = true;
@@ -480,17 +479,19 @@
       }
       if (!gl) return giveUp();
       noise = bake();
-      posts.S = GL.post(gl, { levels: 4, samples: 0 });
-      posts.L = GL.post(gl, { levels: 4, samples: 0 });
     } catch (e) { return giveUp(); }
-    var i = 0;
-    (function step() {
-      if (dead) return;
-      try { prog(i); } catch (e) { return giveUp(); }
+    var i = 0, me = ++boots;
+    GL.warm(gl, GL.POST.concat(S.map(function (s, n) { return [GL.QUAD_VS, src(n)]; })), step);
+    function step() {
+      if (dead || me !== boots) return;
+      try {
+        if (!i) { posts.S = GL.post(gl, { levels: 4, samples: 0 }); posts.L = GL.post(gl, { levels: 4, samples: 0 }); }
+        prog(i);
+      } catch (e) { return giveUp(); }
       if (++i < 6) return setTimeout(step, 24);
       ready = true; booting = false;
       if (rm()) stills(); else wake();
-    })();
+    }
   }
 
   function render(f, post, W, H, big, st, o) {
@@ -549,7 +550,7 @@
   function frame(t) {
     var dt = Math.min(100, t - prevT); prevT = t;
     var any = viewer.open || feeds.some(function (f) { return f.seen; });
-    if (!ready || dead || rm() || !any) { running = false; return false; }
+    if (!ready || dead || rm() || !any) { running = false; hog(false); return false; }
     clock += dt / 1000; slow += (dt - slow) * 0.05;
     if (viewer.open) {
       gov2.tick(dt); ease(viewer.f, dt); drawViewer(t);
@@ -558,7 +559,8 @@
     var s0 = gov.scale(); gov.tick(dt); if (gov.scale() !== s0) fit();
     /* ~30 fps a tile. When someone else holds the GPU, or the frame is
        already long, the wall takes one tile a frame and waits its turn. */
-    var left = (ACI.claimed || slow > 24) ? 1 : 3;
+    if (slow > 22) hog(true);
+    var left = (ACI.claimed > hogging || slow > 24) ? 1 : 3;
     for (var n = 0; n < 6 && left; n++) {
       var f = feeds[turn = (turn + 1) % 6];
       ease(f, dt);
@@ -567,6 +569,10 @@
     }
     return true;
   }
+  /* Where the wall and the world together are too much, the world gives way
+     for as long as the wall is on screen; a machine that copes keeps both. */
+  var hogging = 0;
+  function hog(h) { h = h ? 1 : 0; if (h !== hogging) { hogging = h; ACI.claim('wall', !!h); } }
   function wake() {
     if (running || !ready || dead || rm()) return;
     running = true; prevT = performance.now();

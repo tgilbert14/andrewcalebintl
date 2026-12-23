@@ -51,15 +51,19 @@
       if (o.onLost) o.onLost();
     });
     canvas.addEventListener('webglcontextrestored', function () {
-      gl.__q = null; /* the cached quad VAO died with the old context */
+      gl.__q = gl.__w = gl.__p = null; /* cached quad VAO and programs died with the old context */
       if (o.onRestored) o.onRestored();
     });
     return gl;
   };
 
-  /* prog(gl, vs, fs) -> {p, use(), u(name)}; sources get the 300 es header */
-  var HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
-  GL.prog = function (gl, vs, fs, attribs) {
+  /* prog(gl, vs, fs) -> {p, use(), u(name)}; sources get the 300 es header.
+     pow() of a negative is undefined: some drivers square it, phones return
+     NaN and the bloom smears that into black. Routing every pow through abs()
+     gives the x*x that was meant, and absorbs a 1 - dot() that rounds below 0. */
+  var HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n' +
+    'float aPow(float x,float y){return pow(abs(x),y);}vec2 aPow(vec2 x,vec2 y){return pow(abs(x),y);}vec3 aPow(vec3 x,vec3 y){return pow(abs(x),y);}vec4 aPow(vec4 x,vec4 y){return pow(abs(x),y);}\n#define pow aPow\n';
+  function link(gl, vs, fs, attribs) {
     function sh(type, src) {
       var s = gl.createShader(type);
       gl.shaderSource(s, HEAD + src);
@@ -70,6 +74,31 @@
     gl.attachShader(p, a); gl.attachShader(p, b);
     if (attribs) attribs.forEach(function (n, i) { gl.bindAttribLocation(p, i, n); });
     gl.linkProgram(p);
+    return { p: p, a: a, b: b };
+  }
+  /* warm(gl, [[vs, fs, attribs?], ...], done): compile off the main thread
+     where the driver can, then call done(); prog() and post() pick the
+     finished programs up without a stall. Without the extension, or if it
+     drags on, done() still runs and prog() compiles the ordinary way.
+     GL.POST lists the post chain's own programs. */
+  GL.warm = function (gl, list, done) {
+    var ext = null, t0 = performance.now(), wait = [];
+    try {
+      ext = gl.getExtension('KHR_parallel_shader_compile');
+      if (ext) {
+        var w = gl.__w = gl.__w || {};
+        list.forEach(function (d) { var k = d[0] + d[1]; if (!w[k]) w[k] = link(gl, d[0], d[1], d[2]); wait.push(w[k].p); });
+      }
+    } catch (e) { gl.__w = null; wait = []; }
+    (function poll() {
+      while (wait.length && !gl.isContextLost() && gl.getProgramParameter(wait[0], ext.COMPLETION_STATUS_KHR)) wait.shift();
+      if (wait.length && !gl.isContextLost() && performance.now() - t0 < 8000) setTimeout(poll, 30); else done();
+    })();
+  };
+  GL.prog = function (gl, vs, fs, attribs) {
+    var k = vs + fs, L = gl.__w && gl.__w[k];
+    if (L) delete gl.__w[k]; else L = link(gl, vs, fs, attribs);
+    var p = L.p, a = L.a, b = L.b;
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
       throw new Error('GL: ' + (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + (gl.getProgramInfoLog(p) || ''));
     }
@@ -152,6 +181,27 @@
      var P = GL.post(gl, {levels, samples, depth});
      P.begin(w, h);  ...draw the scene, linear-ish colour, >1 blooms...
      P.end({bloom, thresh, aberr, vig, grain, scan, barrel, expo, fade:[r,g,b,a], t})  -> canvas */
+  /* one bad pixel in the scene must stay one pixel: the bright pass and the
+     grade both drop NaN before the pyramid can spread it */
+  GL.POST = [
+    [GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;uniform float th;void main(){vec3 c=texture(s,v+px*vec2(-.5,-.5)).rgb+texture(s,v+px*vec2(.5,-.5)).rgb+texture(s,v+px*vec2(-.5,.5)).rgb+texture(s,v+px*vec2(.5,.5)).rgb;c=min(c*.25,vec3(12.));if(any(isnan(c)))c=vec3(0.);float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(th*.7,th*1.4,l),1.);}'],
+    [GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v).rgb*4.;c+=texture(s,v+px*vec2(-1.,-1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb;o=vec4(c/8.,1.);}'],
+    [GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v+px*vec2(-2.,0.)).rgb+texture(s,v+px*vec2(2.,0.)).rgb+texture(s,v+px*vec2(0.,-2.)).rgb+texture(s,v+px*vec2(0.,2.)).rgb;c+=2.*(texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,-1.)).rgb);o=vec4(c/12.,1.);}'],
+    [GL.QUAD_VS, [
+    'in vec2 v;out vec4 o;uniform sampler2D s,b;uniform vec2 res;uniform vec4 fade;',
+    'uniform float bloom,aberr,vig,grain,scan,barrel,expo,t;',
+    'float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
+    'void main(){vec2 c=v-.5;float r2=dot(c,c);vec2 q=v+c*r2*barrel;vec2 d=c*(r2*2.+.12)*aberr;',
+    'vec3 k=vec3(texture(s,q+d).r,texture(s,q).g,texture(s,q-d).b);',
+    'vec3 g=vec3(texture(b,q+d).r,texture(b,q).g,texture(b,q-d).b);',
+    'k=min((k+g*bloom)*expo,vec3(64.));if(any(isnan(k)))k=vec3(0.);',
+    /* soft shoulder: keeps neon saturated instead of clipping to white */
+    'float m=max(k.r,max(k.g,k.b));float n=m<=.8?m:.8+.2*(1.-exp(-(m-.8)*1.6));k*=m>0.?n/m:1.;k+=max(m-1.6,0.)*.1;',
+    'k*=1.-vig*r2*1.6;k*=1.-scan*.5*(.5+.5*sin(gl_FragCoord.y*3.14159*2./3.));',
+    'k+=(h(gl_FragCoord.xy+fract(t)*91.)-.5)*(grain+.008);',
+    'k=mix(k,fade.rgb,fade.a);o=vec4(k,1.);}'
+  ].join('')]
+  ];
   GL.post = function (gl, o) {
     o = o || {};
     var hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
@@ -159,24 +209,10 @@
     var IF = hdr ? gl.RGBA16F : gl.RGBA8, TY = hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
     var LV = o.levels || (COARSE ? 4 : 5);
     var SM = o.samples === undefined ? (COARSE ? 2 : 4) : o.samples;
-    var fb = null, rbC = null, rbD = null, W = 0, H = 0, res = null, chain = [];
-    var pBright = GL.prog(gl, GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;uniform float th;void main(){vec3 c=texture(s,v+px*vec2(-.5,-.5)).rgb+texture(s,v+px*vec2(.5,-.5)).rgb+texture(s,v+px*vec2(-.5,.5)).rgb+texture(s,v+px*vec2(.5,.5)).rgb;c=min(c*.25,vec3(12.));float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(th*.7,th*1.4,l),1.);}');
-    var pDown = GL.prog(gl, GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v).rgb*4.;c+=texture(s,v+px*vec2(-1.,-1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb;o=vec4(c/8.,1.);}');
-    var pUp = GL.prog(gl, GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v+px*vec2(-2.,0.)).rgb+texture(s,v+px*vec2(2.,0.)).rgb+texture(s,v+px*vec2(0.,-2.)).rgb+texture(s,v+px*vec2(0.,2.)).rgb;c+=2.*(texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,-1.)).rgb);o=vec4(c/12.,1.);}');
-    var pOut = GL.prog(gl, GL.QUAD_VS, [
-      'in vec2 v;out vec4 o;uniform sampler2D s,b;uniform vec2 res;uniform vec4 fade;',
-      'uniform float bloom,aberr,vig,grain,scan,barrel,expo,t;',
-      'float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
-      'void main(){vec2 c=v-.5;float r2=dot(c,c);vec2 q=v+c*r2*barrel;vec2 d=c*(r2*2.+.12)*aberr;',
-      'vec3 k=vec3(texture(s,q+d).r,texture(s,q).g,texture(s,q-d).b);',
-      'vec3 g=vec3(texture(b,q+d).r,texture(b,q).g,texture(b,q-d).b);',
-      'k=(k+g*bloom)*expo;',
-      /* soft shoulder: keeps neon saturated instead of clipping to white */
-      'float m=max(k.r,max(k.g,k.b));float n=m<=.8?m:.8+.2*(1.-exp(-(m-.8)*1.6));k*=m>0.?n/m:1.;k+=max(m-1.6,0.)*.1;',
-      'k*=1.-vig*r2*1.6;k*=1.-scan*.5*(.5+.5*sin(gl_FragCoord.y*3.14159*2./3.));',
-      'k+=(h(gl_FragCoord.xy+fract(t)*91.)-.5)*(grain+.008);',
-      'k=mix(k,fade.rgb,fade.a);o=vec4(k,1.);}'
-    ].join(''));
+    var fb = null, rbC = null, rbD = null, W = 0, H = 0, res = null, chain = [], smp = -1, proven = false;
+    /* one set of programs per context, however many chains it runs */
+    var PP = gl.__p || (gl.__p = GL.POST.map(function (d) { return GL.prog(gl, d[0], d[1]); }));
+    var pBright = PP[0], pDown = PP[1], pUp = PP[2], pOut = PP[3];
     function tex(w, h) {
       var t = gl.createTexture(), f = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -194,8 +230,8 @@
       if (fb) { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rbC); gl.deleteRenderbuffer(rbD); }
       fb = rbC = rbD = res = null; chain = []; W = H = 0;
     }
-    function size(w, h) {
-      if (w === W && h === H) return;
+    function size(w, h, again) {
+      if (w === W && h === H && !again) return;
       drop(); W = w; H = h;
       res = tex(w, h);
       var cw = w, ch = h;
@@ -203,7 +239,10 @@
         cw = Math.max(2, cw >> 1); ch = Math.max(2, ch >> 1);
         chain.push(tex(cw, ch));
       }
-      var smp = Math.min(SM, gl.getParameter(gl.MAX_SAMPLES) || 0);
+      /* half-float targets often allow fewer samples than MAX_SAMPLES says */
+      if (smp < 0) { smp = SM; if (smp) [IF, gl.DEPTH_COMPONENT24].forEach(function (f) {
+        var n = gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES); smp = Math.min(smp, n && n.length ? n[0] : 0);
+      }); }
       fb = gl.createFramebuffer(); rbC = gl.createRenderbuffer(); rbD = gl.createRenderbuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.bindRenderbuffer(gl.RENDERBUFFER, rbC);
@@ -212,6 +251,11 @@
       gl.bindRenderbuffer(gl.RENDERBUFFER, rbD);
       gl.renderbufferStorageMultisample(gl.RENDERBUFFER, smp, gl.DEPTH_COMPONENT24, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbD);
+      /* a driver that advertises float targets and then refuses them gets 8-bit */
+      if (!proven && IF !== gl.RGBA8 && !gl.isContextLost() && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        IF = gl.RGBA8; TY = gl.UNSIGNED_BYTE; smp = -1; size(w, h, true);
+      }
+      proven = true;
     }
     function pass(P, src, dst, add) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null);
@@ -224,6 +268,8 @@
         size(w, h);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
         gl.viewport(0, 0, w, h);
+        /* end() discarded last frame's samples, so never start from them */
+        gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       },
       end: function (e) {
         e = e || {};
@@ -231,6 +277,8 @@
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, res.f);
         gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        /* resolved: tell tiled phone GPUs not to write the MSAA buffers back */
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
         gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(true);
         pass(pBright, res, chain[0]); pBright.set({ th: d('thresh', 0.8) }); GL.quad(gl);
         for (var i = 1; i < chain.length; i++) { pass(pDown, chain[i - 1], chain[i]); GL.quad(gl); }
@@ -254,9 +302,11 @@
   GL.governor = function (o) {
     o = o || {};
     var max = o.max || (COARSE ? 1.25 : 1.5), min = o.min || 0.5, cap = o.px || (COARSE ? 1.1e6 : 2.4e6);
-    var s = Math.min(max, devicePixelRatio || 1), acc = 0, n = 0, cool = 0, good = 0, ceil = max;
+    var s = Math.min(max, devicePixelRatio || 1), acc = 0, n = 0, cool = 0, good = 0, ceil = max, bad = 0, gap = false;
     return {
       scale: function () { return QPIN || s; },
+      /* already at the floor and still under ~20 fps for several seconds */
+      beaten: function () { return bad > 4; },
       fit: function (c, w, h) {
         var k = QPIN || Math.min(s, Math.sqrt(cap / Math.max(1, w * h)));
         var W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
@@ -264,12 +314,15 @@
         return false;
       },
       tick: function (dt) {
-        if (QPIN || !(dt > 0) || dt > 250) return; /* tab switches aren't slowness */
+        if (QPIN || !(dt > 0)) return;
+        /* one huge gap is a tab switch; two running is a machine at 3 fps */
+        if (dt > 250) { if (!gap) { gap = true; return; } dt = Math.min(dt, 1000); } else gap = false;
         acc += dt; n++;
-        if (n < 40) return;
+        if (n < 40 && (acc < 2000 || n < 5)) return;
         var avg = acc / n; acc = 0; n = 0;
+        bad = avg > 50 && s <= min ? bad + 1 : 0;
         if (cool > 0) { cool--; return; }
-        if (avg > 24 && s > min) { ceil = s; s = Math.max(min, s * 0.8); cool = 1; good = 0; }
+        if (avg > 24 && s > min) { ceil = s; s = Math.max(min, s * (avg > 48 ? 0.6 : 0.8)); cool = 1; good = 0; }
         else if (avg < 17.6 && s < ceil * 0.95 && s < max && s < (devicePixelRatio || 1)) {
           if (++good > 6) { s = Math.min(ceil * 0.95, s * 1.12); good = 0; }
         } else good = 0;

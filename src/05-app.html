@@ -13,24 +13,27 @@
 
   /* Effects state: OS reduced-motion is the default, but the HUD FX toggle
      (this session's explicit choice) wins over it. */
-  var RM = false;
-  try { RM = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var RM = false, rmMq = null;
+  try { rmMq = matchMedia('(prefers-reduced-motion: reduce)'); RM = rmMq.matches; } catch (e) {}
   var fxPref = store.get('aci_fx');
   if (fxPref === '0') RM = true; else if (fxPref === '1') RM = false;
   if (RM) document.documentElement.classList.add('rm');
   /* A prerendered document computed RM before the user may have toggled
      FX on the referring page — re-read at activation. */
   if (document.prerendering) {
-    document.addEventListener('prerenderingchange', function () {
-      var p2 = store.get('aci_fx');
-      if (p2 === '0') RM = true;
-      else if (p2 === '1') RM = false;
-      else { try { RM = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {} }
-      document.documentElement.classList.toggle('rm', RM);
-      if (typeof applyFxUI === 'function') applyFxUI();
-      emit('fx');
-    });
+    document.addEventListener('prerenderingchange', syncFx);
   }
+  /* The same staleness reaches a page restored from the back/forward cache
+     (FX toggled on Side B), and the OS setting can flip mid-visit. */
+  function syncFx() {
+    var p2 = store.get('aci_fx'), was = RM;
+    RM = p2 === '0' ? true : (p2 === '1' ? false : !!(rmMq && rmMq.matches));
+    document.documentElement.classList.toggle('rm', RM);
+    applyFxUI();
+    if (RM !== was) emit('fx');
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) syncFx(); });
+  if (rmMq && rmMq.addEventListener) rmMq.addEventListener('change', syncFx);
 
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -188,7 +191,7 @@
   $$('a[href^="#"][data-ch]').forEach(function (a) {
     a.addEventListener('click', function (ev) {
       var target = $(a.getAttribute('href'));
-      if (!target) return;
+      if (!target || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; /* new tab means new tab */
       ev.preventDefault();
       var go = function () {
         target.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
@@ -280,9 +283,9 @@
   var autotrack = $('#autotrack');
   var page = $('#page');
   function scheduleRoll() {
-    if (RM || !band) return;
+    if (!band) return;
     setTimeout(function () {
-      if (!document.hidden && !fxBusy()) {
+      if (!RM && !document.hidden && !fxBusy()) {
         band.classList.remove('hm', 'hc', 'hy');
         band.classList.add(['hm', 'hc', 'hy'][(Math.random() * 3) | 0]);
         band.classList.add('heavy');
@@ -302,14 +305,16 @@
   /* ---------- Pointer parallax (hero, fine pointers only) ---------- */
   var hero = $('.hero');
   try {
-    if (!RM && hero && matchMedia('(pointer: fine)').matches) {
+    if (hero && matchMedia('(pointer: fine)').matches) {
       var tx = 0, ty = 0, cx = 0, cy = 0, moving = false;
       window.addEventListener('pointermove', function (e) {
+        if (RM) return;
         tx = (e.clientX / innerWidth - 0.5) * 2;
         ty = (e.clientY / innerHeight - 0.5) * 2;
         if (!moving) {
           moving = true;
           addTask(function () {
+            if (RM) { moving = false; return false; }
             cx += (tx - cx) * 0.06; cy += (ty - cy) * 0.06;
             hero.style.setProperty('--px', cx.toFixed(3));
             hero.style.setProperty('--py', cy.toFixed(3));
@@ -1050,14 +1055,35 @@
     el('path', { d: dMain, 'class': 'm-grat-main' }, grat);
 
     /* Land: coast glow, per-country interactive fills, crisp coast, borders */
-    var landG = $('#mLandG');
-    el('path', { d: WORLD_COAST, 'class': 'm-landglow' }, landG);
+    /* Outlines that cross the date line jump a full map-width in one step and
+       used to draw a bar across the whole Arctic. Unwrap each ring past the
+       edge, then draw it on both sides; the viewBox does the cutting. */
+    function unwrap(d) {
+      return d.split('M').slice(1).map(function (sub) {
+        var close = /Z/.test(sub), pts = [], x = 0, y = 0, px = null, off = 0, lo = 1e9, hi = -1e9;
+        ('L' + sub).replace(/([LHV])([^LHVZ]*)/g, function (_, c, a) {
+          var n = (a.match(/-?[\d.]+/g) || []).map(Number);
+          for (var i = 0; i < n.length; i += c === 'L' ? 2 : 1) {
+            if (c === 'H') x = n[i]; else if (c === 'V') y = n[i]; else { x = n[i]; y = n[i + 1]; }
+            if (px !== null) { if (x - px > 500) off -= 1000; else if (x - px < -500) off += 1000; }
+            px = x; lo = Math.min(lo, x + off); hi = Math.max(hi, x + off);
+            pts.push([x + off, y]);
+          }
+        });
+        if (lo >= 0 && hi <= 1000) return 'M' + sub;
+        return [-1000, 0, 1000].filter(function (o) { return hi + o > 0 && lo + o < 1000; }).map(function (o) {
+          return 'M' + pts.map(function (q) { return (q[0] + o).toFixed(1) + ' ' + q[1]; }).join('L') + (close ? 'Z' : '');
+        }).join('');
+      }).join('');
+    }
+    var landG = $('#mLandG'), COAST = unwrap(WORLD_COAST);
+    el('path', { d: COAST, 'class': 'm-landglow' }, landG);
     var countriesG = el('g', { id: 'mCountries' }, landG);
     WORLD_COUNTRIES.forEach(function (c) {
-      var p = el('path', { d: c.d, 'class': 'm-country' }, countriesG);
+      var p = el('path', { d: unwrap(c.d), 'class': 'm-country' }, countriesG);
       p.dataset.n = c.n;
     });
-    el('path', { d: WORLD_COAST, 'class': 'm-coast' }, landG);
+    el('path', { d: COAST, 'class': 'm-coast' }, landG);
     el('path', { d: WORLD_BORDERS, 'class': 'm-borders' }, landG);
 
     /* Country hover: neon-blue highlight + region readout */
@@ -1248,9 +1274,12 @@
       });
       var sp0 = orbitPos(-Math.PI / 2);
       satG.setAttribute('transform', 'translate(' + sp0.x.toFixed(1) + ' ' + sp0.y.toFixed(1) + ')');
-    } else {
+    }
+    /* built either way: FX can be switched back on while the map is up */
+    {
       var lastT = null;
       var mapEnrolled = false;
+      var mapSeen = false;
       var mapTick = function (t) {
         /* Self-remove when the section leaves the viewport so the shared rAF
            loop can actually go idle; the IntersectionObserver re-enrolls us. */
@@ -1282,19 +1311,26 @@
       var enrollMap = function () {
         if (mapActive && !mapEnrolled) { mapEnrolled = true; addTask(mapTick); }
       };
+      (subs.fx = subs.fx || []).push(function () {
+        mapActive = mapSeen && !RM;
+        vehicles.forEach(function (v) { if (v.dwell > 10) { v.dir = -1; v.dwell = Math.random() * 2; } });
+        enrollMap();
+      });
     }
 
     /* Pause everything when the section is off-screen */
     try {
       var mio = new IntersectionObserver(function (es) {
         es.forEach(function (e) {
-          mapActive = e.isIntersecting && !RM;
+          mapSeen = e.isIntersecting;
+          mapActive = mapSeen && !RM;
           frame.classList.toggle('paused', !e.isIntersecting);
           if (typeof enrollMap === 'function') enrollMap();
         });
       }, { threshold: 0.05 });
       mio.observe(frame);
     } catch (e) {
+      mapSeen = true;
       mapActive = !RM;
       if (typeof enrollMap === 'function') enrollMap();
     }
@@ -1367,14 +1403,13 @@
     addLog('CONTACT CONFIRMED, NEW YORK');
     addLog('SIGNAL BOOSTED, LONDON');
     addLog('ALL CHANNELS MONITORED');
-    if (!RM) {
-      (function schedLog() {
-        setTimeout(function () {
-          if (!document.hidden && mapActive) addLog(pickPhrase());
-          schedLog();
-        }, 6000 + Math.random() * 4000);
-      })();
-    } else {
+    (function schedLog() {
+      setTimeout(function () {
+        if (!document.hidden && mapActive) addLog(pickPhrase());
+        schedLog();
+      }, 6000 + Math.random() * 4000);
+    })();
+    if (RM) {
       addLog('UPLINK STABLE, ORBITAL RELAY');
       addLog('INTERCEPT FILED, SEE TEXT P888');
     }
@@ -1621,6 +1656,7 @@
     }
     addTask(function (t) {
       try {
+        if (RM) { parkCar(); return false; }
         if (start === null) start = t;
         var k = Math.min((t - start) / dur, 1);
         var e = 0.3 * (k * k * (3 - 2 * k)) + 0.7 * k;
@@ -1638,9 +1674,8 @@
     });
   }
   (function schedCar() {
-    if (RM) return;
     setTimeout(function () {
-      if (!document.hidden) driveBy(false);
+      if (!RM && !document.hidden) driveBy(false);
       schedCar();
     }, 45000 + Math.random() * 45000);
   })();
@@ -2042,7 +2077,7 @@
         + (word ? '\nCODEWORD: ' + word + (auth === 2 ? ' (VERIFIED)' : '') : '')
         + '\n---\n' + ((msg && msg.value) || '(blank tape)')
         + '\n---\nFiled via Andrew Caleb International · CH 06';
-      return { subj: subj, body: body };
+      return { subj: subj, body: body.replace(/\r?\n/g, '\r\n') }; /* RFC 6068: mailto line breaks are CRLF */
     }
     function sync() {
       var c = compose();

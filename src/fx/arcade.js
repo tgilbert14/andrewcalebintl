@@ -476,7 +476,7 @@
       /* swell as summed slopes; it flattens with distance or it aliases to noise */
       'vec2 s=vec2(0.);float t=uT;s+=vec2(.8,.6)*cos(dot(p,vec2(.21,.16))+t*1.3)*.34;s+=vec2(-.5,.86)*cos(dot(p,vec2(-.24,.43))+t*1.9)*.36;s+=vec2(.2,.98)*cos(dot(p,vec2(.13,.92))+t*2.6+2.*vnoise(p*.12))*.38;',
       's+=(vec2(vnoise(p*1.1+t),vnoise(p*1.1+40.-t))-.5)*1.2*near;s*=mix(.21,.035,st)*(.25+.75*near);',
-      'vec3 n=normalize(vec3(-s.x,1.,-s.y));vec3 r=reflect(V,n);r.y=abs(r.y);float f=.06+.94*pow(1.-max(-dot(V,n),0.),4.);',
+      'vec3 n=normalize(vec3(-s.x,1.,-s.y));vec3 r=reflect(V,n);r.y=abs(r.y);float f=.06+.94*pow(1.-clamp(-dot(V,n),0.,1.),4.);',
       'vec3 rf=skyBase(r);',
       /* the sun road: a wide column broken into glints */
       'vec2 q=vec2(r.x/max(-r.z,.05)-uSun.x/max(-uSun.z,.05),(r.y-uSun.y)*.42);float rd=uP1.x+.02;float col=exp(-dot(q,q)/(rd*rd*.55))*step(.01,uP1.x);',
@@ -549,7 +549,7 @@
   var MOD_FS = [
     'in vec3 vN,vb;in vec4 vC,vI;out vec4 o;uniform float uMir,uJz;',
     'void main(){float h=hash2(floor(gl_FragCoord.xy/2.));if(h>vI.a)discard;if(vb.z>1.5&&h<(vb.z-1.5)/(uJz-6.))discard;vec3 n=normalize(vN),V=normalize(vb-uCam);if(dot(n,V)>0.)n=-n;',
-    'vec3 a=vC.rgb*vI.rgb;float l=max(dot(n,normalize(vec3(uSun.x,.7,-.35))),0.);vec3 lit=a*(.2+.5*l)*(uHor*.6+.55)+skyBase(reflect(V,n))*.12+uGlow*pow(1.-abs(dot(n,V)),3.)*.35;',
+    'vec3 a=vC.rgb*vI.rgb;float l=max(dot(n,normalize(vec3(uSun.x,.7,-.35))),0.);vec3 lit=a*(.2+.5*l)*(uHor*.6+.55)+skyBase(reflect(V,n))*.12+uGlow*pow(max(1.-abs(dot(n,V)),0.),3.)*.35;',
     'vec3 c=mix(lit,a*2.,vC.a);o=vec4(fog(c,vb)*(uMir<0.?.8:1.),uMir<0.?.72:0.);}'
   ].join('\n');
 
@@ -562,7 +562,7 @@
     'void main(){vec3 n=normalize(vN),V=normalize(vb-uCam);if(dot(n,V)>0.)n=-n;vec3 r=reflect(V,n);vec3 e=skyBase(r);',
     /* chrome trick: a hard horizon line inside the reflection */
     'e=mix(uTop*.5,e*1.05,smoothstep(-.06,.06,r.y));e+=vec3(1.,.95,1.)*pow(max(dot(r,normalize(vec3(uSun.x+.3,.8,.5))),0.),24.)*.9;',
-    'float fr=pow(1.-abs(dot(n,V)),3.);float l=.35+.65*max(n.y,0.);vec3 c=vC.rgb*l*mix(vec3(.5,.62,.95),uHor+.15,.18)*.9+e*(.09+.42*fr);c=mix(c,vC.rgb*2.2,vC.a);',
+    'float fr=pow(max(1.-abs(dot(n,V)),0.),3.);float l=.35+.65*max(n.y,0.);vec3 c=vC.rgb*l*mix(vec3(.5,.62,.95),uHor+.15,.18)*.9+e*(.09+.42*fr);c=mix(c,vC.rgb*2.2,vC.a);',
     'vec3 d=fwidth(vB);vec3 g=smoothstep(d*.7,d*2.,vB);float ed=1.-min(g.x,min(g.y,g.z));vec3 ec=mix(vec3(0.,.95,1.),vec3(.45,.75,1.),smoothstep(-1.5,2.6,vP.z));',
     'c+=ec*ed*(1.25+.5*uBeat+uBoost*.8);',
     'c=mix(c,vec3(1.,.12,.22)*(.5+ed*2.),uInv*(.5+.5*sin(uT*12.))*.8);o=vec4(c*(uMir<0.?.75:1.),uMir<0.?.8:0.);}'
@@ -576,7 +576,7 @@
   ].join('\n');
   var SPR_FS = [
     'in vec2 q;in vec4 vC;flat in float k;out vec4 o;',
-    'void main(){float r=length(q),a;if(k<.5){a=pow(max(1.-r,0.),2.4);}else if(k<1.5){a=pow(1.-abs(q.x),2.)*smoothstep(1.,.2,abs(q.y));}else if(k<2.5){a=step(max(abs(q.x),abs(q.y)),.6);}',
+    'void main(){float r=length(q),a;if(k<.5){a=pow(max(1.-r,0.),2.4);}else if(k<1.5){a=pow(max(1.-abs(q.x),0.),2.)*smoothstep(1.,.2,abs(q.y));}else if(k<2.5){a=step(max(abs(q.x),abs(q.y)),.6);}',
     'else if(k<3.5){a=smoothstep(.16,0.,abs(r-.82))+.12*step(r,.82);}else{float m=max(abs(q.x),abs(q.y));a=smoothstep(.1,.02,abs(m-.88))*step(.42,min(abs(q.x),abs(q.y))+.001+step(.42,min(abs(q.x),abs(q.y))));}',
     'o=vec4(vC.rgb*vC.a*a,0.);}'
   ].join('\n');
@@ -592,9 +592,9 @@
     'float j(float s,float k){return (vnoise(vec2(s*k+iA.z*3.,floor(uT*11.)*.7+iA.z))-.5);}',
     'void main(){on=iA.w;float s=c.x;q=vec2(c.y,s);float amp=on>.5?1.:.0;float x=iA.x+amp*(j(s,5.)*3.4+j(s,17.)*1.5)*smoothstep(0.,.06,s);float w=on>.5?1.5:.22;vec3 p=vec3(x+c.y*w,s*62.,-(iA.y-uD));gl_Position=uVP*vec4(bend(p),1.);}'
   ].join('\n');
-  var BOLT_FS = 'in vec2 q;in float on;out vec4 o;uniform float uT;void main(){float a=abs(q.x);vec3 c=on>.5?vec3(1.,.95,1.)*smoothstep(.14,.04,a)*2.6+vec3(1.,.1,.34)*pow(1.-a,2.6)*1.25:vec3(1.,.1,.22)*(1.-a)*step(.5,fract(q.y*22.-uT*1.6))*.8;o=vec4(c*smoothstep(1.,.7,q.y),0.);}';
+  var BOLT_FS = 'in vec2 q;in float on;out vec4 o;uniform float uT;void main(){float a=min(abs(q.x),1.);vec3 c=on>.5?vec3(1.,.95,1.)*smoothstep(.14,.04,a)*2.6+vec3(1.,.1,.34)*pow(1.-a,2.6)*1.25:vec3(1.,.1,.22)*(1.-a)*step(.5,fract(q.y*22.-uT*1.6))*.8;o=vec4(c*smoothstep(1.,.7,q.y),0.);}';
   var FLAME_VS = 'in vec3 pos;uniform mat4 uM;uniform vec4 uE;uniform float uMir;out vec3 q;void main(){q=pos;vec3 p=vec3(pos.xy*uE.y+vec2(uE.x,.02),2.35+pos.z*uE.z);vec4 w=uM*vec4(p,1.);w.y*=uMir;gl_Position=uVP*w;}';
-  var FLAME_FS = 'in vec3 q;out vec4 o;uniform float uT,uBoost;void main(){float f=1.-q.z;float n=vnoise(vec2(q.z*7.-uT*26.,q.x*4.));float dia=.6+.4*sin(q.z*24.-uT*4.);vec3 c=mix(vec3(1.,.08,.95),mix(vec3(1.,.85,1.),vec3(.4,1.,1.),uBoost),pow(f,1.6));o=vec4(c*pow(f,1.3)*(.55+.6*n)*mix(1.,dia,.5)*(1.1+uBoost*.6),0.);}';
+  var FLAME_FS = 'in vec3 q;out vec4 o;uniform float uT,uBoost;void main(){float f=clamp(1.-q.z,0.,1.);float n=vnoise(vec2(q.z*7.-uT*26.,q.x*4.));float dia=.6+.4*sin(q.z*24.-uT*4.);vec3 c=mix(vec3(1.,.08,.95),mix(vec3(1.,.85,1.),vec3(.4,1.,1.),uBoost),pow(f,1.6));o=vec4(c*pow(f,1.3)*(.55+.6*n)*mix(1.,dia,.5)*(1.1+uBoost*.6),0.);}';
   var TRAIL_VS = 'in vec3 pos;in vec4 col;out vec4 vC;void main(){vC=col;gl_Position=uVP*vec4(pos,1.);}';
   var TRAIL_FS = 'in vec4 vC;out vec4 o;void main(){o=vec4(vC.rgb*vC.a,0.);}';
 
@@ -705,21 +705,29 @@
   var cam = { x: 0, y: 10, z: 13, fov: 0, shake: 0, near: 0, ab: 0, flash: 0, fx: 0, fy: .3, fz: -1, flashNext: 4, roll: 0 };
   var VP = null, viewT = 0, bank = 0, pitch = 0;
 
-  function build() {
-    if (!gl) return false;
-    post = GL.post(gl, { levels: GL.coarse ? 4 : 5 });
-    V = {};
+  function sources() {
     var N = GL.NOISE;
-    V.sky = GL.prog(gl, SKY_VS, N + SKY + SKY_FS);
-    V.gnd = GL.prog(gl, N + BEND + GROUND_VS, N + SKY + GROUND_FS);
-    V.box = GL.prog(gl, BEND + BOX_VS, N + SKY + BOX_FS);
-    V.mod = GL.prog(gl, BEND + MOD_VS, N + SKY + MOD_FS);
-    V.jet = GL.prog(gl, BEND + JET_VS, N + SKY + JET_FS);
-    V.spr = GL.prog(gl, BEND + SPR_VS, SPR_FS);
-    V.str = GL.prog(gl, BEND + STR_VS, STR_FS);
-    V.bolt = GL.prog(gl, N + BEND + BOLT_VS, BOLT_FS);
-    V.flame = GL.prog(gl, BEND + FLAME_VS, N + FLAME_FS);
-    V.trail = GL.prog(gl, BEND + TRAIL_VS, TRAIL_FS);
+    return {
+      sky: [SKY_VS, N + SKY + SKY_FS], gnd: [N + BEND + GROUND_VS, N + SKY + GROUND_FS], box: [BEND + BOX_VS, N + SKY + BOX_FS],
+      mod: [BEND + MOD_VS, N + SKY + MOD_FS], jet: [BEND + JET_VS, N + SKY + JET_FS], spr: [BEND + SPR_VS, SPR_FS], str: [BEND + STR_VS, STR_FS],
+      bolt: [N + BEND + BOLT_VS, BOLT_FS], flame: [BEND + FLAME_VS, N + FLAME_FS], trail: [BEND + TRAIL_VS, TRAIL_FS]
+    };
+  }
+  /* Everything is compiled in the background first and linked one per tick,
+     so a visitor scrolling past the cabinet never feels it being built. */
+  function build(done) {
+    var src = sources(), names = Object.keys(src), W = V = {};
+    function job(fn) { return function () { if (V !== W || gl.isContextLost()) return false; fn(); }; }
+    var jobs = names.map(function (k) { return job(function () { W[k] = GL.prog(gl, src[k][0], src[k][1]); }); });
+    jobs.push(job(function () { post = GL.post(gl, { levels: GL.coarse ? 4 : 5 }); }));
+    jobs.push(job(models3d));
+    GL.warm(gl, GL.POST.concat(names.map(function (k) { return src[k]; })), function () {
+      if (ACI.kit && ACI.kit.slices) return ACI.kit.slices(jobs, done, bad);
+      try { if (jobs.every(function (f) { return f() !== false; })) done(); } catch (e) { bad(e); }
+    });
+  }
+  function bad(e) { if (window.console) console.warn('arcade:', e.message); fail(e); }
+  function models3d() {
 
     /* ground: columns fine near the road, coarse at the edges; rows snap to
        the 8-unit chart grid so the mesh never swims under the terrain */
@@ -754,7 +762,6 @@
     V.tP = new Float32Array(TN * 4 * 3 + 12); V.tC = new Float32Array(TN * 4 * 4 + 16);
     V.trailM = GL.mesh(gl, V.trail, { pos: { data: V.tP, size: 3, dyn: 1 }, col: { data: V.tC, size: 4, dyn: 1 } });
     bxRev = -1;
-    return true;
   }
 
   /* ---------- particles: cosmetic, so they may use Math.random ---------- */
@@ -1045,10 +1052,22 @@
     ['attract', 'play', 'paused', 'over'].forEach(function (k) { cab.classList.toggle('ar-' + k, k === m); });
     root.classList.toggle('ar-room', m === 'play');
     canvas.tabIndex = m === 'play' ? 0 : -1;
+    canvas.setAttribute('role', m === 'play' ? 'application' : 'img'); /* screen readers hand the arrows over */
     inp.l = inp.r = inp.u = inp.d = inp.boost = inp.mb = inp.gx = inp.gy = 0; held.pid = held.second = null;
     $('arBoostBtn').classList.remove('down');
-    if (m === 'play') engineOn(); else engineOff();
+    if (m === 'play') engineOn(); else { engineOff(); hush(); }
   }
+  /* The house suspends the audio context when the radio goes off. A game in
+     progress needs it back; a cabinet nobody is playing must let it sleep. */
+  var hushT = 0;
+  function hush() {
+    clearTimeout(hushT);
+    hushT = setTimeout(function () {
+      if (!A || ACI.radio.on()) return;
+      if (mode === 'play') { if (!document.hidden) wake(); } else if (A.ctx.state === 'running') try { A.ctx.suspend(); } catch (e) {}
+    }, mode === 'play' ? 560 : 2600);
+  }
+  ACI.on('radio', function () { if (mode === 'play' && !ACI.radio.on()) hush(); });
 
   /* popups live in the DOM: crisp VT323 beats a texture atlas */
   var pops = [], popI = 0;
@@ -1221,7 +1240,7 @@
   }
   var WHY = { user: 'Paused. The jet will wait.', away: 'You looked away. The jet noticed.' };
   function pause(why) { if (mode !== 'play') return; setMode('paused'); $('arPauseWhy').textContent = WHY[why] || WHY.user; if (why === 'user') $('arResume').focus({ preventScroll: true }); render(1, 0); }
-  function resume() { if (mode !== 'paused') return; wake(); setMode('play'); acc = 0; graceT = performance.now() + 700; if (!document.fullscreenElement) stage.scrollIntoView({ block: 'center', behavior: 'instant' }); canvas.focus({ preventScroll: true }); kick(); }
+  function resume() { if (mode !== 'paused' || !ready) return; wake(); setMode('play'); acc = 0; graceT = performance.now() + 700; if (!document.fullscreenElement) stage.scrollIntoView({ block: 'center', behavior: 'instant' }); canvas.focus({ preventScroll: true }); kick(); }
   function quit() { newGame((Math.random() * 1e9) | 0, true); warmup(); setMode('attract'); cab.classList.remove('ar-sign'); maximise(false); $('arStart').focus({ preventScroll: true }); kick(); }
 
   $('arStart').addEventListener('click', start); $('arRestart').addEventListener('click', start);
@@ -1246,6 +1265,9 @@
   var FS = !!(stage.requestFullscreen && document.fullscreenEnabled);
   function maximise(on) {
     if (FS) { try { if (on) { var p = stage.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(function () {}); } else if (document.fullscreenElement === stage) document.exitFullscreen(); } catch (e) {} return; }
+    /* the screen leaves the flow: hold its place, or the page folds up behind
+       it, the scroll position shifts and the footer thinks it was reached */
+    if (on !== stage.classList.contains('ar-max')) { var bz = stage.parentNode; bz.style.height = on ? bz.offsetHeight + 'px' : ''; }
     stage.classList.toggle('ar-max', on); root.classList.toggle('ar-lock', on); fsUI(on); measure();
   }
   function fsUI(on) { var b = $('arFull'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -1261,7 +1283,8 @@
   var KON = 'arrowup,arrowup,arrowdown,arrowdown,arrowleft,arrowright,arrowleft,arrowright,b,a', kbuf = [];
   window.addEventListener('keydown', function (e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (mode === 'paused') { if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && vis) { e.preventDefault(); resume(); } return; }
+    if (mode === 'paused') { if (e.target !== document.body && e.target !== root && !stage.contains(e.target)) return; /* typing elsewhere on the page */
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && vis) { e.preventDefault(); resume(); } return; }
     if (mode !== 'play') return;
     var onBtn = e.target && e.target.closest && e.target.closest('button,a,input,textarea,select');
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (!e.repeat) { e.preventDefault(); pause('user'); } return; }
@@ -1322,20 +1345,22 @@
   }
 
   /* ---------- the loop ---------- */
-  var ready = false, vis = false, running = false, lastT = 0, graceT = 0, claimed = false, frames = 0, still = false;
+  var ready = false, vis = false, running = false, enrolled = false, lastT = 0, graceT = 0, claimed = false, frames = 0, still = false;
   function claim(on) { if (on !== claimed) { claimed = on; ACI.claim('arcade', on); } }
   function warmup() { for (var i = 0; i < 500; i++) step(); G.pD = G.D; G.px = G.x; G.py = G.y; }
   function kick() {
     if (!ready || running) return;
     if (!vis || document.hidden) return;
-    running = true; lastT = 0; ACI.addTask(frame);
+    running = true; lastT = 0;
+    /* a context lost in a hidden tab leaves its task parked: never add a second */
+    if (!enrolled) { enrolled = true; ACI.addTask(frame); }
   }
-  function stop() { running = false; claim(false); return false; }
+  function stop() { running = enrolled = false; claim(false); return false; }
   /* the shared loop drops a task that throws, silently; catch it here so a
      fault ends in the unplugged panel instead of a frozen picture */
-  function frame(t) { try { return tick(t); } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); return false; } }
+  function frame(t) { try { return tick(t); } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); enrolled = false; return false; } }
   function tick(t) {
-    if (!ready || !vis || document.hidden) return stop();
+    if (!running || !ready || !vis || document.hidden) return stop();
     var idle = mode === 'attract' || mode === 'over';
     if (mode === 'paused' || (idle && ACI.rm() && still)) return stop();
     if (idle && ACI.rm()) { try { render(1, 0); } catch (e) { fail(e); } still = true; return stop(); }
@@ -1358,15 +1383,16 @@
   function boot() {
     if (gl || ready) return;
     cab.classList.add('ar-warming');
-    gl = GL.create(canvas, { onLost: function () { $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live'); }, onRestored: function () { gl.__q = null; try { build(); ready = true; if (mode === 'paused') render(1, 0); cab.classList.add('ar-live'); kick(); } catch (e) { fail(e); } } });
+    gl = GL.create(canvas, { onLost: function () { maximise(false); $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live', 'ar-warming'); }, onRestored: function () { cab.classList.add('ar-warming'); build(live); } });
     if (!gl) { cab.classList.remove('ar-warming'); return; }
-    try {
-      build(); newGame(1986, true); warmup(); setMode('attract'); measure();
-      viewT = 3; render(1, 0);
-      if (gl.getError() && !gl.isContextLost()) throw new Error('GL state');
-      ready = true; cab.classList.remove('ar-warming'); cab.classList.add('ar-live');
-      kick();
-    } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); }
+    build(live);
+  }
+  function live() {
+    if (!G) { newGame(1986, true); warmup(); setMode('attract'); }
+    measure(); viewT = Math.max(3, viewT); render(1, 0);
+    if (gl.getError() && !gl.isContextLost()) throw new Error('GL state');
+    ready = true; cab.classList.remove('ar-warming'); cab.classList.add('ar-live');
+    kick();
   }
 
   /* test hooks: drive the sim without waiting for a renderer */

@@ -782,12 +782,26 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
     put(pm[0], np, u, y, ds, 0); put(pm[1], np++, size, seed, 0, 0);
   }
 
-  function build() {
-    P = {};
-    [['sky', 'skyV', 'skyF'], ['gnd', 'gndV', 'gndF'], ['road', 'roadV', 'roadF'], ['box', 'boxV', 'boxF'], ['sgn', 'sgnV', 'sgnF'], ['plm', 'plmV', 'plmF'], ['tun', 'tunV', 'tunF'],
-      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF']].forEach(function (k) {
-      try { P[k[0]] = GL.prog(gl, S[k[1]], S[k[2]]); } catch (e) { throw new Error(k[0] + ' ' + e.message); }
+  var PROGS = [['sky', 'skyV', 'skyF'], ['gnd', 'gndV', 'gndF'], ['road', 'roadV', 'roadF'], ['box', 'boxV', 'boxF'], ['sgn', 'sgnV', 'sgnF'], ['plm', 'plmV', 'plmF'], ['tun', 'tunV', 'tunF'],
+      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF']];
+  /* sixteen programs linked back to back is a visible freeze: hand them to
+     the driver first and only build once it says they are ready */
+  function warm(done) {
+    GL.warm(gl, PROGS.map(function (k) { return [S[k[1]], S[k[2]]]; }).concat(GL.POST), function () {
+      var i = 0, made = {};
+      /* one program per task: where the driver can only compile in line, the
+         page still gets to breathe (and scroll) between them */
+      (function step() {
+        if (i < PROGS.length && !gl.isContextLost()) {
+          var k = PROGS[i++];
+          try { made[k[0]] = GL.prog(gl, S[k[1]], S[k[2]]); } catch (e) { done(new Error(k[0] + ' ' + e.message)); return; }
+          setTimeout(step, 0); return;
+        }
+        P = made; done();
+      })();
     });
+  }
+  function build() {
     R = GL.post(gl, { samples: GL.coarse ? 2 : 4 });
     var m = E = {}, i, j, p, x, b = GL.box();
     /* ground lattice */
@@ -1216,28 +1230,36 @@ void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP
   ACI.B3D = {
     KM: KM, ready: false, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
     supported: function () { return GL.supported(); },
-    /* init(canvas, {onLost, onRestored}) → bool. A throw means "stay 2D". */
+    /* init(canvas, {onReady, onFail, onLost, onRestored}) → bool. False means
+       "stay 2D" at once; otherwise onReady or onFail follows when the shaders
+       have compiled. */
     init: function (canvas, o) {
       o = o || {};
       cv = canvas;
       gl = GL.create(canvas, {
         onLost: function () { dead = true; ACI.B3D.ready = false; if (o.onLost) o.onLost(); },
-        onRestored: function () {
-          try { rt = null; gl.__q = null; build(); dead = false; ACI.B3D.ready = true; if (o.onRestored) o.onRestored(); } catch (e) { dead = true; }
-        }
+        onRestored: function () { warm(function (err) {
+          if (err || gl.isContextLost()) return;
+          try { rt = null; build(); dead = false; ACI.B3D.ready = true; if (o.onRestored) o.onRestored(); } catch (e) { dead = true; }
+        }); }
       });
       if (!gl) return false;
-      try { build(); } catch (e) { if (window.console) console.warn('B3D', e.message); gl = null; return false; }
       gov = GL.governor({ max: GL.coarse ? 1.15 : 1.5, px: GL.coarse ? 9e5 : 2.3e6, min: .5 });
+      warm(function (err) {
+      if (dead || gl.isContextLost()) return; /* onLost has already gone flat; onRestored picks it up */
+      try { if (err) throw err; build(); } catch (e) { if (window.console) console.warn('B3D', e.message); dead = true; if (o.onFail) o.onFail(); return; }
       /* neon in Arial is not neon: repaint once the tape's faces arrive */
       if (document.fonts && document.fonts.load) Promise.all(["40px Audiowide", "40px Yellowtail", "40px VT323"].map(function (f) { return document.fonts.load(f); })).then(function () {
         if (gl && !dead) { paintAtlas(); if (o.onRepaint) o.onRepaint(); }
       }, function () {});
       ACI.B3D.ready = true;
+      if (o.onReady) o.onReady();
+      });
       return true;
     },
     render: render,
-    resize: function () { if (gov && cv) gov.fit(cv, innerWidth, innerHeight); },
-    tick: function (ms) { if (gov) gov.tick(ms); }
+    tick: function (ms) { if (gov) gov.tick(ms); },
+    beaten: function () { return !!(gov && gov.beaten && !GL.force && gov.beaten()); },
+    quit: function () { dead = true; var x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
   };
 })();

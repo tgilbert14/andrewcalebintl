@@ -291,6 +291,8 @@ html.ar-room .fx-scanlines, html.ar-room .fx-flicker { opacity: 0; animation: no
 html.ar-lock { overflow: hidden; }
 /* .channel sections may sit in their own stacking contexts; lift this one while maximised */
 html.ar-lock .ar-cab { isolation: auto; }
+/* a transform on the page would re-anchor the fixed screen to the document */
+html.ar-lock .page.hjitter { animation: none; }
 
 @media (max-width: 860px) {
   .ar-deck { grid-template-columns: minmax(0, 1fr); gap: 20px; }

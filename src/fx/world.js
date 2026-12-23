@@ -404,9 +404,9 @@
     return { pos: new Float32Array(P), nrm: new Float32Array(Nn) };
   }
 
-  function assets() {
+  function assets(noise) {
     var A = {}, r = GL.mulberry(1984), i, j, s;
-    A.noise = bakeNoise(); A.palm = palmMesh(); A.jet = jetMesh(); A.box = GL.box();
+    A.noise = noise; A.palm = palmMesh(); A.jet = jetMesh(); A.box = GL.box();
     /* the avenue: five deep each side, setback tiers on the tall ones */
     var a = [], b = [];
     for (i = 0; i < 22; i++) for (s = -1; s <= 1; s += 2) for (j = 0; j < 5; j++) {
@@ -793,23 +793,40 @@
   /* ============================================================
      RUNNING IT
      ============================================================ */
-  var running = false, lastT = 0, stillTimer = 0, dead = false, curtain = document.getElementById('boot');
+  var running = false, enrolled = false, builds = 0, lastT = 0, stillTimer = 0, dead = false, curtain = document.getElementById('boot');
   if (curtain && (curtain.style.display === 'none' || curtain.classList.contains('out'))) curtain = null;
 
   function bail(e) { /* any throw: hand the page back to the painted set */
+    /* a context that died mid-call throws too, but that one comes back */
+    if (gl && gl.isContextLost()) { running = false; root.classList.remove('gl-world'); return; }
     dead = true; running = false; root.classList.remove('gl-world');
     if (e && window.console) console.warn('world: ' + (e.message || e));
   }
-  function show() { if (!root.classList.contains('gl-world')) root.classList.add('gl-world'); }
-  function still() { if (dead) return; try { snapTo(); T = 5.5; if (render(true)) show(); } catch (e) { bail(e); } }
+  function show() {
+    if (root.classList.contains('gl-world')) return;
+    root.classList.add('gl-world');
+    /* until now the canvas was display:none and H a guess; on phones the real
+       one is taller by the URL bar, and a wrong H is a squashed horizon */
+    var h = cv.clientHeight; if (h && h !== H) { H = h; if (!running) render(true); }
+  }
+  function still() { if (dead) return; try { snapTo(); T = histT = 5.5; if (render(true)) show(); } catch (e) { bail(e); } }
   function snapTo() { cur = toLeg(window.scrollY); vel = 0; }
   function frame(t) {
-    if (!running || dead) { running = false; return false; }
+    if (!running || dead) { running = enrolled = false; return false; }
     if (document.hidden) { lastT = 0; return; }
     /* somebody else is holding the GPU: every other frame is plenty back here */
     if (ACI.claimed > 0 && (++frameNo & 1)) return;
     var raw = lastT ? t - lastT : 16, d = Math.min(.1, raw / 1000); lastT = t;
-    if (!(ACI.claimed > 0)) gov.tick(raw);
+    if (!(ACI.claimed > 0)) {
+      gov.tick(raw);
+      /* lowest resolution and still a slideshow: the painted set is the better
+         show on this machine, so strike this one and give the memory back */
+      if (gov.beaten() && !GL.force) {
+        enrolled = false; bail();
+        var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+        return false;
+      }
+    }
     var tgt = toLeg(scr), prev = cur; if (cur < 0) cur = tgt;
     /* critically soft, but speed-limited: End-key jumps become a warp run
        through every place instead of a teleport or a strobe */
@@ -818,30 +835,44 @@
     vel += ((cur - (prev < 0 ? cur : prev)) / Math.max(d, .001) - vel) * (1 - Math.exp(-d * 7));
     px += (tpx - px) * (1 - Math.exp(-d * 3.5)); py += (tpy - py) * (1 - Math.exp(-d * 3.5));
     T += d; drift += d * G('spd') * (1 + ACI.audio().bass * .5);
-    try { if (render(false)) show(); } catch (e) { bail(e); return false; }
+    try { if (render(false)) show(); } catch (e) { bail(e); enrolled = false; return false; }
   }
   function sync() { /* one place decides: rolling, or a photograph */
     if (dead || !R || !R.first) return;
     if (curtain || ACI.rm()) { running = false; still(); return; }
-    if (!running) { running = true; lastT = 0; scr = window.scrollY; if (cur < 0) snapTo(); ACI.addTask(frame); }
+    if (!running) { running = true; lastT = 0; scr = window.scrollY; if (cur < 0) snapTo(); }
+    /* a context lost and restored in a hidden tab never let the old task leave */
+    if (!enrolled) { enrolled = true; ACI.addTask(frame); }
   }
 
+  /* What each half of the steps will ask for, so the driver can have it
+     compiled before the main thread ever waits on it. */
   function build() {
-    R = {}; var i = 0;
-    (function next() {
-      if (dead || !gl || gl.isContextLost()) return;
+    var me = ++builds, i = 0; R = {};
+    function next() {
+      if (dead || me !== builds || !R || !gl || gl.isContextLost()) return;
+      if (i === 4 && !R.late) {
+        R.late = true;
+        GL.warm(gl, [[PUF_VS, PUF_FS], [TER_VS, TER_FS], [STR_VS, STR_FS], [STK_VS, STK_FS], [TUN_VS, TUN_FS]], next);
+        return;
+      }
       try { steps[i](); } catch (e) { bail(e); return; }
       if (R.first && i === 3) { measure(); sync(); }
       if (++i < steps.length) setTimeout(next, 0);
       else if (!running) sync(); /* the photograph may need the late programs */
-    })();
+    }
+    GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SKY_FS], [GL.QUAD_VS, SHD_FS], [CITY_VS, CITY_FS], [PALM_VS, PALM_FS], [JET_VS, JET_FS], [ADD_VS, ADD_FS]]), next);
   }
   function start() {
     gl = GL.create(cv, { alpha: false, onLost: function () { running = false; root.classList.remove('gl-world'); R = null; },
-      onRestored: function () { gl.__q = null; cur = -1; build(); } });
+      onRestored: function () { cur = -1; if (A) build(); } });
     if (!gl) return;
-    try { A = assets(); } catch (e) { bail(e); return; }
-    build();
+    /* two slices: together they are a dropped beat in the cold open on a phone */
+    try { var n = bakeNoise(); } catch (e) { bail(e); return; }
+    setTimeout(function () {
+      try { A = assets(n); } catch (e) { bail(e); return; }
+      build();
+    }, 0);
   }
 
   window.addEventListener('scroll', function () {

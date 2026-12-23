@@ -18,6 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>try{if(sessionStorage.getItem('aci_fx')==='0')document.documentElement.classList.add('rm')}catch(e){}</script>
 <noscript><style>.boot{display:none}.fleet-wrap,.fleet-log,.fleet-actions{display:none}</style></noscript>
+<style>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
 <script type="speculationrules">{"prerender":[{"urls":["drive/"],"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -758,6 +759,7 @@ html.rm .hero-cue { animation: none; }
   text-shadow: 0 0 8px var(--acc, transparent);
   display: block; margin-bottom: 8px;
 }
+.ethos-item:nth-child(2) .idx { color: #ff7bff; } /* pure magenta is under 3:1 on night */
 .ethos-item h3 {
   font-family: var(--font-display);
   font-weight: 400;
@@ -1363,6 +1365,8 @@ html:not(.js) .tt-panel { display: none; }
 html:not(.js) .rc-js { display: none; }
 html:not(.js) .boot { display: none; }
 html:not(.js) .fleet-actions { display: none; }
+html:not(.js) #fxBtn, html:not(.js) #audioBtn,
+html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
 .desk { margin-top: 4px; }
 .desk-class {
   border: 1px solid rgba(255,204,0,.35);
@@ -2243,6 +2247,8 @@ html.ar-room .fx-scanlines, html.ar-room .fx-flicker { opacity: 0; animation: no
 html.ar-lock { overflow: hidden; }
 /* .channel sections may sit in their own stacking contexts; lift this one while maximised */
 html.ar-lock .ar-cab { isolation: auto; }
+/* a transform on the page would re-anchor the fixed screen to the document */
+html.ar-lock .page.hjitter { animation: none; }
 
 @media (max-width: 860px) {
   .ar-deck { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -3762,24 +3768,27 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
 
   /* Effects state: OS reduced-motion is the default, but the HUD FX toggle
      (this session's explicit choice) wins over it. */
-  var RM = false;
-  try { RM = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var RM = false, rmMq = null;
+  try { rmMq = matchMedia('(prefers-reduced-motion: reduce)'); RM = rmMq.matches; } catch (e) {}
   var fxPref = store.get('aci_fx');
   if (fxPref === '0') RM = true; else if (fxPref === '1') RM = false;
   if (RM) document.documentElement.classList.add('rm');
   /* A prerendered document computed RM before the user may have toggled
      FX on the referring page — re-read at activation. */
   if (document.prerendering) {
-    document.addEventListener('prerenderingchange', function () {
-      var p2 = store.get('aci_fx');
-      if (p2 === '0') RM = true;
-      else if (p2 === '1') RM = false;
-      else { try { RM = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {} }
-      document.documentElement.classList.toggle('rm', RM);
-      if (typeof applyFxUI === 'function') applyFxUI();
-      emit('fx');
-    });
+    document.addEventListener('prerenderingchange', syncFx);
   }
+  /* The same staleness reaches a page restored from the back/forward cache
+     (FX toggled on Side B), and the OS setting can flip mid-visit. */
+  function syncFx() {
+    var p2 = store.get('aci_fx'), was = RM;
+    RM = p2 === '0' ? true : (p2 === '1' ? false : !!(rmMq && rmMq.matches));
+    document.documentElement.classList.toggle('rm', RM);
+    applyFxUI();
+    if (RM !== was) emit('fx');
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) syncFx(); });
+  if (rmMq && rmMq.addEventListener) rmMq.addEventListener('change', syncFx);
 
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -3937,7 +3946,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   $$('a[href^="#"][data-ch]').forEach(function (a) {
     a.addEventListener('click', function (ev) {
       var target = $(a.getAttribute('href'));
-      if (!target) return;
+      if (!target || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; /* new tab means new tab */
       ev.preventDefault();
       var go = function () {
         target.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
@@ -4029,9 +4038,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var autotrack = $('#autotrack');
   var page = $('#page');
   function scheduleRoll() {
-    if (RM || !band) return;
+    if (!band) return;
     setTimeout(function () {
-      if (!document.hidden && !fxBusy()) {
+      if (!RM && !document.hidden && !fxBusy()) {
         band.classList.remove('hm', 'hc', 'hy');
         band.classList.add(['hm', 'hc', 'hy'][(Math.random() * 3) | 0]);
         band.classList.add('heavy');
@@ -4051,14 +4060,16 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   /* ---------- Pointer parallax (hero, fine pointers only) ---------- */
   var hero = $('.hero');
   try {
-    if (!RM && hero && matchMedia('(pointer: fine)').matches) {
+    if (hero && matchMedia('(pointer: fine)').matches) {
       var tx = 0, ty = 0, cx = 0, cy = 0, moving = false;
       window.addEventListener('pointermove', function (e) {
+        if (RM) return;
         tx = (e.clientX / innerWidth - 0.5) * 2;
         ty = (e.clientY / innerHeight - 0.5) * 2;
         if (!moving) {
           moving = true;
           addTask(function () {
+            if (RM) { moving = false; return false; }
             cx += (tx - cx) * 0.06; cy += (ty - cy) * 0.06;
             hero.style.setProperty('--px', cx.toFixed(3));
             hero.style.setProperty('--py', cy.toFixed(3));
@@ -4799,14 +4810,35 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     el('path', { d: dMain, 'class': 'm-grat-main' }, grat);
 
     /* Land: coast glow, per-country interactive fills, crisp coast, borders */
-    var landG = $('#mLandG');
-    el('path', { d: WORLD_COAST, 'class': 'm-landglow' }, landG);
+    /* Outlines that cross the date line jump a full map-width in one step and
+       used to draw a bar across the whole Arctic. Unwrap each ring past the
+       edge, then draw it on both sides; the viewBox does the cutting. */
+    function unwrap(d) {
+      return d.split('M').slice(1).map(function (sub) {
+        var close = /Z/.test(sub), pts = [], x = 0, y = 0, px = null, off = 0, lo = 1e9, hi = -1e9;
+        ('L' + sub).replace(/([LHV])([^LHVZ]*)/g, function (_, c, a) {
+          var n = (a.match(/-?[\d.]+/g) || []).map(Number);
+          for (var i = 0; i < n.length; i += c === 'L' ? 2 : 1) {
+            if (c === 'H') x = n[i]; else if (c === 'V') y = n[i]; else { x = n[i]; y = n[i + 1]; }
+            if (px !== null) { if (x - px > 500) off -= 1000; else if (x - px < -500) off += 1000; }
+            px = x; lo = Math.min(lo, x + off); hi = Math.max(hi, x + off);
+            pts.push([x + off, y]);
+          }
+        });
+        if (lo >= 0 && hi <= 1000) return 'M' + sub;
+        return [-1000, 0, 1000].filter(function (o) { return hi + o > 0 && lo + o < 1000; }).map(function (o) {
+          return 'M' + pts.map(function (q) { return (q[0] + o).toFixed(1) + ' ' + q[1]; }).join('L') + (close ? 'Z' : '');
+        }).join('');
+      }).join('');
+    }
+    var landG = $('#mLandG'), COAST = unwrap(WORLD_COAST);
+    el('path', { d: COAST, 'class': 'm-landglow' }, landG);
     var countriesG = el('g', { id: 'mCountries' }, landG);
     WORLD_COUNTRIES.forEach(function (c) {
-      var p = el('path', { d: c.d, 'class': 'm-country' }, countriesG);
+      var p = el('path', { d: unwrap(c.d), 'class': 'm-country' }, countriesG);
       p.dataset.n = c.n;
     });
-    el('path', { d: WORLD_COAST, 'class': 'm-coast' }, landG);
+    el('path', { d: COAST, 'class': 'm-coast' }, landG);
     el('path', { d: WORLD_BORDERS, 'class': 'm-borders' }, landG);
 
     /* Country hover: neon-blue highlight + region readout */
@@ -4997,9 +5029,12 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       });
       var sp0 = orbitPos(-Math.PI / 2);
       satG.setAttribute('transform', 'translate(' + sp0.x.toFixed(1) + ' ' + sp0.y.toFixed(1) + ')');
-    } else {
+    }
+    /* built either way: FX can be switched back on while the map is up */
+    {
       var lastT = null;
       var mapEnrolled = false;
+      var mapSeen = false;
       var mapTick = function (t) {
         /* Self-remove when the section leaves the viewport so the shared rAF
            loop can actually go idle; the IntersectionObserver re-enrolls us. */
@@ -5031,19 +5066,26 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       var enrollMap = function () {
         if (mapActive && !mapEnrolled) { mapEnrolled = true; addTask(mapTick); }
       };
+      (subs.fx = subs.fx || []).push(function () {
+        mapActive = mapSeen && !RM;
+        vehicles.forEach(function (v) { if (v.dwell > 10) { v.dir = -1; v.dwell = Math.random() * 2; } });
+        enrollMap();
+      });
     }
 
     /* Pause everything when the section is off-screen */
     try {
       var mio = new IntersectionObserver(function (es) {
         es.forEach(function (e) {
-          mapActive = e.isIntersecting && !RM;
+          mapSeen = e.isIntersecting;
+          mapActive = mapSeen && !RM;
           frame.classList.toggle('paused', !e.isIntersecting);
           if (typeof enrollMap === 'function') enrollMap();
         });
       }, { threshold: 0.05 });
       mio.observe(frame);
     } catch (e) {
+      mapSeen = true;
       mapActive = !RM;
       if (typeof enrollMap === 'function') enrollMap();
     }
@@ -5116,14 +5158,13 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     addLog('CONTACT CONFIRMED, NEW YORK');
     addLog('SIGNAL BOOSTED, LONDON');
     addLog('ALL CHANNELS MONITORED');
-    if (!RM) {
-      (function schedLog() {
-        setTimeout(function () {
-          if (!document.hidden && mapActive) addLog(pickPhrase());
-          schedLog();
-        }, 6000 + Math.random() * 4000);
-      })();
-    } else {
+    (function schedLog() {
+      setTimeout(function () {
+        if (!document.hidden && mapActive) addLog(pickPhrase());
+        schedLog();
+      }, 6000 + Math.random() * 4000);
+    })();
+    if (RM) {
       addLog('UPLINK STABLE, ORBITAL RELAY');
       addLog('INTERCEPT FILED, SEE TEXT P888');
     }
@@ -5370,6 +5411,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     }
     addTask(function (t) {
       try {
+        if (RM) { parkCar(); return false; }
         if (start === null) start = t;
         var k = Math.min((t - start) / dur, 1);
         var e = 0.3 * (k * k * (3 - 2 * k)) + 0.7 * k;
@@ -5387,9 +5429,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     });
   }
   (function schedCar() {
-    if (RM) return;
     setTimeout(function () {
-      if (!document.hidden) driveBy(false);
+      if (!RM && !document.hidden) driveBy(false);
       schedCar();
     }, 45000 + Math.random() * 45000);
   })();
@@ -5791,7 +5832,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         + (word ? '\nCODEWORD: ' + word + (auth === 2 ? ' (VERIFIED)' : '') : '')
         + '\n---\n' + ((msg && msg.value) || '(blank tape)')
         + '\n---\nFiled via Andrew Caleb International · CH 06';
-      return { subj: subj, body: body };
+      return { subj: subj, body: body.replace(/\r?\n/g, '\r\n') }; /* RFC 6068: mailto line breaks are CRLF */
     }
     function sync() {
       var c = compose();
@@ -6122,15 +6163,19 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       if (o.onLost) o.onLost();
     });
     canvas.addEventListener('webglcontextrestored', function () {
-      gl.__q = null; /* the cached quad VAO died with the old context */
+      gl.__q = gl.__w = gl.__p = null; /* cached quad VAO and programs died with the old context */
       if (o.onRestored) o.onRestored();
     });
     return gl;
   };
 
-  /* prog(gl, vs, fs) -> {p, use(), u(name)}; sources get the 300 es header */
-  var HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
-  GL.prog = function (gl, vs, fs, attribs) {
+  /* prog(gl, vs, fs) -> {p, use(), u(name)}; sources get the 300 es header.
+     pow() of a negative is undefined: some drivers square it, phones return
+     NaN and the bloom smears that into black. Routing every pow through abs()
+     gives the x*x that was meant, and absorbs a 1 - dot() that rounds below 0. */
+  var HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n' +
+    'float aPow(float x,float y){return pow(abs(x),y);}vec2 aPow(vec2 x,vec2 y){return pow(abs(x),y);}vec3 aPow(vec3 x,vec3 y){return pow(abs(x),y);}vec4 aPow(vec4 x,vec4 y){return pow(abs(x),y);}\n#define pow aPow\n';
+  function link(gl, vs, fs, attribs) {
     function sh(type, src) {
       var s = gl.createShader(type);
       gl.shaderSource(s, HEAD + src);
@@ -6141,6 +6186,31 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     gl.attachShader(p, a); gl.attachShader(p, b);
     if (attribs) attribs.forEach(function (n, i) { gl.bindAttribLocation(p, i, n); });
     gl.linkProgram(p);
+    return { p: p, a: a, b: b };
+  }
+  /* warm(gl, [[vs, fs, attribs?], ...], done): compile off the main thread
+     where the driver can, then call done(); prog() and post() pick the
+     finished programs up without a stall. Without the extension, or if it
+     drags on, done() still runs and prog() compiles the ordinary way.
+     GL.POST lists the post chain's own programs. */
+  GL.warm = function (gl, list, done) {
+    var ext = null, t0 = performance.now(), wait = [];
+    try {
+      ext = gl.getExtension('KHR_parallel_shader_compile');
+      if (ext) {
+        var w = gl.__w = gl.__w || {};
+        list.forEach(function (d) { var k = d[0] + d[1]; if (!w[k]) w[k] = link(gl, d[0], d[1], d[2]); wait.push(w[k].p); });
+      }
+    } catch (e) { gl.__w = null; wait = []; }
+    (function poll() {
+      while (wait.length && !gl.isContextLost() && gl.getProgramParameter(wait[0], ext.COMPLETION_STATUS_KHR)) wait.shift();
+      if (wait.length && !gl.isContextLost() && performance.now() - t0 < 8000) setTimeout(poll, 30); else done();
+    })();
+  };
+  GL.prog = function (gl, vs, fs, attribs) {
+    var k = vs + fs, L = gl.__w && gl.__w[k];
+    if (L) delete gl.__w[k]; else L = link(gl, vs, fs, attribs);
+    var p = L.p, a = L.a, b = L.b;
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
       throw new Error('GL: ' + (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + (gl.getProgramInfoLog(p) || ''));
     }
@@ -6223,6 +6293,27 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
      var P = GL.post(gl, {levels, samples, depth});
      P.begin(w, h);  ...draw the scene, linear-ish colour, >1 blooms...
      P.end({bloom, thresh, aberr, vig, grain, scan, barrel, expo, fade:[r,g,b,a], t})  -> canvas */
+  /* one bad pixel in the scene must stay one pixel: the bright pass and the
+     grade both drop NaN before the pyramid can spread it */
+  GL.POST = [
+    [GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;uniform float th;void main(){vec3 c=texture(s,v+px*vec2(-.5,-.5)).rgb+texture(s,v+px*vec2(.5,-.5)).rgb+texture(s,v+px*vec2(-.5,.5)).rgb+texture(s,v+px*vec2(.5,.5)).rgb;c=min(c*.25,vec3(12.));if(any(isnan(c)))c=vec3(0.);float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(th*.7,th*1.4,l),1.);}'],
+    [GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v).rgb*4.;c+=texture(s,v+px*vec2(-1.,-1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb;o=vec4(c/8.,1.);}'],
+    [GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v+px*vec2(-2.,0.)).rgb+texture(s,v+px*vec2(2.,0.)).rgb+texture(s,v+px*vec2(0.,-2.)).rgb+texture(s,v+px*vec2(0.,2.)).rgb;c+=2.*(texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,-1.)).rgb);o=vec4(c/12.,1.);}'],
+    [GL.QUAD_VS, [
+    'in vec2 v;out vec4 o;uniform sampler2D s,b;uniform vec2 res;uniform vec4 fade;',
+    'uniform float bloom,aberr,vig,grain,scan,barrel,expo,t;',
+    'float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
+    'void main(){vec2 c=v-.5;float r2=dot(c,c);vec2 q=v+c*r2*barrel;vec2 d=c*(r2*2.+.12)*aberr;',
+    'vec3 k=vec3(texture(s,q+d).r,texture(s,q).g,texture(s,q-d).b);',
+    'vec3 g=vec3(texture(b,q+d).r,texture(b,q).g,texture(b,q-d).b);',
+    'k=min((k+g*bloom)*expo,vec3(64.));if(any(isnan(k)))k=vec3(0.);',
+    /* soft shoulder: keeps neon saturated instead of clipping to white */
+    'float m=max(k.r,max(k.g,k.b));float n=m<=.8?m:.8+.2*(1.-exp(-(m-.8)*1.6));k*=m>0.?n/m:1.;k+=max(m-1.6,0.)*.1;',
+    'k*=1.-vig*r2*1.6;k*=1.-scan*.5*(.5+.5*sin(gl_FragCoord.y*3.14159*2./3.));',
+    'k+=(h(gl_FragCoord.xy+fract(t)*91.)-.5)*(grain+.008);',
+    'k=mix(k,fade.rgb,fade.a);o=vec4(k,1.);}'
+  ].join('')]
+  ];
   GL.post = function (gl, o) {
     o = o || {};
     var hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
@@ -6230,24 +6321,10 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     var IF = hdr ? gl.RGBA16F : gl.RGBA8, TY = hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
     var LV = o.levels || (COARSE ? 4 : 5);
     var SM = o.samples === undefined ? (COARSE ? 2 : 4) : o.samples;
-    var fb = null, rbC = null, rbD = null, W = 0, H = 0, res = null, chain = [];
-    var pBright = GL.prog(gl, GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;uniform float th;void main(){vec3 c=texture(s,v+px*vec2(-.5,-.5)).rgb+texture(s,v+px*vec2(.5,-.5)).rgb+texture(s,v+px*vec2(-.5,.5)).rgb+texture(s,v+px*vec2(.5,.5)).rgb;c=min(c*.25,vec3(12.));float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(th*.7,th*1.4,l),1.);}');
-    var pDown = GL.prog(gl, GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v).rgb*4.;c+=texture(s,v+px*vec2(-1.,-1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb;o=vec4(c/8.,1.);}');
-    var pUp = GL.prog(gl, GL.QUAD_VS, 'in vec2 v;out vec4 o;uniform sampler2D s;uniform vec2 px;void main(){vec3 c=texture(s,v+px*vec2(-2.,0.)).rgb+texture(s,v+px*vec2(2.,0.)).rgb+texture(s,v+px*vec2(0.,-2.)).rgb+texture(s,v+px*vec2(0.,2.)).rgb;c+=2.*(texture(s,v+px*vec2(-1.,1.)).rgb+texture(s,v+px*vec2(1.,1.)).rgb+texture(s,v+px*vec2(1.,-1.)).rgb+texture(s,v+px*vec2(-1.,-1.)).rgb);o=vec4(c/12.,1.);}');
-    var pOut = GL.prog(gl, GL.QUAD_VS, [
-      'in vec2 v;out vec4 o;uniform sampler2D s,b;uniform vec2 res;uniform vec4 fade;',
-      'uniform float bloom,aberr,vig,grain,scan,barrel,expo,t;',
-      'float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
-      'void main(){vec2 c=v-.5;float r2=dot(c,c);vec2 q=v+c*r2*barrel;vec2 d=c*(r2*2.+.12)*aberr;',
-      'vec3 k=vec3(texture(s,q+d).r,texture(s,q).g,texture(s,q-d).b);',
-      'vec3 g=vec3(texture(b,q+d).r,texture(b,q).g,texture(b,q-d).b);',
-      'k=(k+g*bloom)*expo;',
-      /* soft shoulder: keeps neon saturated instead of clipping to white */
-      'float m=max(k.r,max(k.g,k.b));float n=m<=.8?m:.8+.2*(1.-exp(-(m-.8)*1.6));k*=m>0.?n/m:1.;k+=max(m-1.6,0.)*.1;',
-      'k*=1.-vig*r2*1.6;k*=1.-scan*.5*(.5+.5*sin(gl_FragCoord.y*3.14159*2./3.));',
-      'k+=(h(gl_FragCoord.xy+fract(t)*91.)-.5)*(grain+.008);',
-      'k=mix(k,fade.rgb,fade.a);o=vec4(k,1.);}'
-    ].join(''));
+    var fb = null, rbC = null, rbD = null, W = 0, H = 0, res = null, chain = [], smp = -1, proven = false;
+    /* one set of programs per context, however many chains it runs */
+    var PP = gl.__p || (gl.__p = GL.POST.map(function (d) { return GL.prog(gl, d[0], d[1]); }));
+    var pBright = PP[0], pDown = PP[1], pUp = PP[2], pOut = PP[3];
     function tex(w, h) {
       var t = gl.createTexture(), f = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -6265,8 +6342,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       if (fb) { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rbC); gl.deleteRenderbuffer(rbD); }
       fb = rbC = rbD = res = null; chain = []; W = H = 0;
     }
-    function size(w, h) {
-      if (w === W && h === H) return;
+    function size(w, h, again) {
+      if (w === W && h === H && !again) return;
       drop(); W = w; H = h;
       res = tex(w, h);
       var cw = w, ch = h;
@@ -6274,7 +6351,10 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         cw = Math.max(2, cw >> 1); ch = Math.max(2, ch >> 1);
         chain.push(tex(cw, ch));
       }
-      var smp = Math.min(SM, gl.getParameter(gl.MAX_SAMPLES) || 0);
+      /* half-float targets often allow fewer samples than MAX_SAMPLES says */
+      if (smp < 0) { smp = SM; if (smp) [IF, gl.DEPTH_COMPONENT24].forEach(function (f) {
+        var n = gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES); smp = Math.min(smp, n && n.length ? n[0] : 0);
+      }); }
       fb = gl.createFramebuffer(); rbC = gl.createRenderbuffer(); rbD = gl.createRenderbuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.bindRenderbuffer(gl.RENDERBUFFER, rbC);
@@ -6283,6 +6363,11 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       gl.bindRenderbuffer(gl.RENDERBUFFER, rbD);
       gl.renderbufferStorageMultisample(gl.RENDERBUFFER, smp, gl.DEPTH_COMPONENT24, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbD);
+      /* a driver that advertises float targets and then refuses them gets 8-bit */
+      if (!proven && IF !== gl.RGBA8 && !gl.isContextLost() && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        IF = gl.RGBA8; TY = gl.UNSIGNED_BYTE; smp = -1; size(w, h, true);
+      }
+      proven = true;
     }
     function pass(P, src, dst, add) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null);
@@ -6295,6 +6380,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         size(w, h);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
         gl.viewport(0, 0, w, h);
+        /* end() discarded last frame's samples, so never start from them */
+        gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       },
       end: function (e) {
         e = e || {};
@@ -6302,6 +6389,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, res.f);
         gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        /* resolved: tell tiled phone GPUs not to write the MSAA buffers back */
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
         gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(true);
         pass(pBright, res, chain[0]); pBright.set({ th: d('thresh', 0.8) }); GL.quad(gl);
         for (var i = 1; i < chain.length; i++) { pass(pDown, chain[i - 1], chain[i]); GL.quad(gl); }
@@ -6325,9 +6414,11 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   GL.governor = function (o) {
     o = o || {};
     var max = o.max || (COARSE ? 1.25 : 1.5), min = o.min || 0.5, cap = o.px || (COARSE ? 1.1e6 : 2.4e6);
-    var s = Math.min(max, devicePixelRatio || 1), acc = 0, n = 0, cool = 0, good = 0, ceil = max;
+    var s = Math.min(max, devicePixelRatio || 1), acc = 0, n = 0, cool = 0, good = 0, ceil = max, bad = 0, gap = false;
     return {
       scale: function () { return QPIN || s; },
+      /* already at the floor and still under ~20 fps for several seconds */
+      beaten: function () { return bad > 4; },
       fit: function (c, w, h) {
         var k = QPIN || Math.min(s, Math.sqrt(cap / Math.max(1, w * h)));
         var W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k));
@@ -6335,12 +6426,15 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         return false;
       },
       tick: function (dt) {
-        if (QPIN || !(dt > 0) || dt > 250) return; /* tab switches aren't slowness */
+        if (QPIN || !(dt > 0)) return;
+        /* one huge gap is a tab switch; two running is a machine at 3 fps */
+        if (dt > 250) { if (!gap) { gap = true; return; } dt = Math.min(dt, 1000); } else gap = false;
         acc += dt; n++;
-        if (n < 40) return;
+        if (n < 40 && (acc < 2000 || n < 5)) return;
         var avg = acc / n; acc = 0; n = 0;
+        bad = avg > 50 && s <= min ? bad + 1 : 0;
         if (cool > 0) { cool--; return; }
-        if (avg > 24 && s > min) { ceil = s; s = Math.max(min, s * 0.8); cool = 1; good = 0; }
+        if (avg > 24 && s > min) { ceil = s; s = Math.max(min, s * (avg > 48 ? 0.6 : 0.8)); cool = 1; good = 0; }
         else if (avg < 17.6 && s < ceil * 0.95 && s < max && s < (devicePixelRatio || 1)) {
           if (++good > 6) { s = Math.min(ceil * 0.95, s * 1.12); good = 0; }
         } else good = 0;
@@ -6894,7 +6988,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       /* swell as summed slopes; it flattens with distance or it aliases to noise */
       'vec2 s=vec2(0.);float t=uT;s+=vec2(.8,.6)*cos(dot(p,vec2(.21,.16))+t*1.3)*.34;s+=vec2(-.5,.86)*cos(dot(p,vec2(-.24,.43))+t*1.9)*.36;s+=vec2(.2,.98)*cos(dot(p,vec2(.13,.92))+t*2.6+2.*vnoise(p*.12))*.38;',
       's+=(vec2(vnoise(p*1.1+t),vnoise(p*1.1+40.-t))-.5)*1.2*near;s*=mix(.21,.035,st)*(.25+.75*near);',
-      'vec3 n=normalize(vec3(-s.x,1.,-s.y));vec3 r=reflect(V,n);r.y=abs(r.y);float f=.06+.94*pow(1.-max(-dot(V,n),0.),4.);',
+      'vec3 n=normalize(vec3(-s.x,1.,-s.y));vec3 r=reflect(V,n);r.y=abs(r.y);float f=.06+.94*pow(1.-clamp(-dot(V,n),0.,1.),4.);',
       'vec3 rf=skyBase(r);',
       /* the sun road: a wide column broken into glints */
       'vec2 q=vec2(r.x/max(-r.z,.05)-uSun.x/max(-uSun.z,.05),(r.y-uSun.y)*.42);float rd=uP1.x+.02;float col=exp(-dot(q,q)/(rd*rd*.55))*step(.01,uP1.x);',
@@ -6967,7 +7061,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var MOD_FS = [
     'in vec3 vN,vb;in vec4 vC,vI;out vec4 o;uniform float uMir,uJz;',
     'void main(){float h=hash2(floor(gl_FragCoord.xy/2.));if(h>vI.a)discard;if(vb.z>1.5&&h<(vb.z-1.5)/(uJz-6.))discard;vec3 n=normalize(vN),V=normalize(vb-uCam);if(dot(n,V)>0.)n=-n;',
-    'vec3 a=vC.rgb*vI.rgb;float l=max(dot(n,normalize(vec3(uSun.x,.7,-.35))),0.);vec3 lit=a*(.2+.5*l)*(uHor*.6+.55)+skyBase(reflect(V,n))*.12+uGlow*pow(1.-abs(dot(n,V)),3.)*.35;',
+    'vec3 a=vC.rgb*vI.rgb;float l=max(dot(n,normalize(vec3(uSun.x,.7,-.35))),0.);vec3 lit=a*(.2+.5*l)*(uHor*.6+.55)+skyBase(reflect(V,n))*.12+uGlow*pow(max(1.-abs(dot(n,V)),0.),3.)*.35;',
     'vec3 c=mix(lit,a*2.,vC.a);o=vec4(fog(c,vb)*(uMir<0.?.8:1.),uMir<0.?.72:0.);}'
   ].join('\n');
 
@@ -6980,7 +7074,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     'void main(){vec3 n=normalize(vN),V=normalize(vb-uCam);if(dot(n,V)>0.)n=-n;vec3 r=reflect(V,n);vec3 e=skyBase(r);',
     /* chrome trick: a hard horizon line inside the reflection */
     'e=mix(uTop*.5,e*1.05,smoothstep(-.06,.06,r.y));e+=vec3(1.,.95,1.)*pow(max(dot(r,normalize(vec3(uSun.x+.3,.8,.5))),0.),24.)*.9;',
-    'float fr=pow(1.-abs(dot(n,V)),3.);float l=.35+.65*max(n.y,0.);vec3 c=vC.rgb*l*mix(vec3(.5,.62,.95),uHor+.15,.18)*.9+e*(.09+.42*fr);c=mix(c,vC.rgb*2.2,vC.a);',
+    'float fr=pow(max(1.-abs(dot(n,V)),0.),3.);float l=.35+.65*max(n.y,0.);vec3 c=vC.rgb*l*mix(vec3(.5,.62,.95),uHor+.15,.18)*.9+e*(.09+.42*fr);c=mix(c,vC.rgb*2.2,vC.a);',
     'vec3 d=fwidth(vB);vec3 g=smoothstep(d*.7,d*2.,vB);float ed=1.-min(g.x,min(g.y,g.z));vec3 ec=mix(vec3(0.,.95,1.),vec3(.45,.75,1.),smoothstep(-1.5,2.6,vP.z));',
     'c+=ec*ed*(1.25+.5*uBeat+uBoost*.8);',
     'c=mix(c,vec3(1.,.12,.22)*(.5+ed*2.),uInv*(.5+.5*sin(uT*12.))*.8);o=vec4(c*(uMir<0.?.75:1.),uMir<0.?.8:0.);}'
@@ -6994,7 +7088,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   ].join('\n');
   var SPR_FS = [
     'in vec2 q;in vec4 vC;flat in float k;out vec4 o;',
-    'void main(){float r=length(q),a;if(k<.5){a=pow(max(1.-r,0.),2.4);}else if(k<1.5){a=pow(1.-abs(q.x),2.)*smoothstep(1.,.2,abs(q.y));}else if(k<2.5){a=step(max(abs(q.x),abs(q.y)),.6);}',
+    'void main(){float r=length(q),a;if(k<.5){a=pow(max(1.-r,0.),2.4);}else if(k<1.5){a=pow(max(1.-abs(q.x),0.),2.)*smoothstep(1.,.2,abs(q.y));}else if(k<2.5){a=step(max(abs(q.x),abs(q.y)),.6);}',
     'else if(k<3.5){a=smoothstep(.16,0.,abs(r-.82))+.12*step(r,.82);}else{float m=max(abs(q.x),abs(q.y));a=smoothstep(.1,.02,abs(m-.88))*step(.42,min(abs(q.x),abs(q.y))+.001+step(.42,min(abs(q.x),abs(q.y))));}',
     'o=vec4(vC.rgb*vC.a*a,0.);}'
   ].join('\n');
@@ -7010,9 +7104,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     'float j(float s,float k){return (vnoise(vec2(s*k+iA.z*3.,floor(uT*11.)*.7+iA.z))-.5);}',
     'void main(){on=iA.w;float s=c.x;q=vec2(c.y,s);float amp=on>.5?1.:.0;float x=iA.x+amp*(j(s,5.)*3.4+j(s,17.)*1.5)*smoothstep(0.,.06,s);float w=on>.5?1.5:.22;vec3 p=vec3(x+c.y*w,s*62.,-(iA.y-uD));gl_Position=uVP*vec4(bend(p),1.);}'
   ].join('\n');
-  var BOLT_FS = 'in vec2 q;in float on;out vec4 o;uniform float uT;void main(){float a=abs(q.x);vec3 c=on>.5?vec3(1.,.95,1.)*smoothstep(.14,.04,a)*2.6+vec3(1.,.1,.34)*pow(1.-a,2.6)*1.25:vec3(1.,.1,.22)*(1.-a)*step(.5,fract(q.y*22.-uT*1.6))*.8;o=vec4(c*smoothstep(1.,.7,q.y),0.);}';
+  var BOLT_FS = 'in vec2 q;in float on;out vec4 o;uniform float uT;void main(){float a=min(abs(q.x),1.);vec3 c=on>.5?vec3(1.,.95,1.)*smoothstep(.14,.04,a)*2.6+vec3(1.,.1,.34)*pow(1.-a,2.6)*1.25:vec3(1.,.1,.22)*(1.-a)*step(.5,fract(q.y*22.-uT*1.6))*.8;o=vec4(c*smoothstep(1.,.7,q.y),0.);}';
   var FLAME_VS = 'in vec3 pos;uniform mat4 uM;uniform vec4 uE;uniform float uMir;out vec3 q;void main(){q=pos;vec3 p=vec3(pos.xy*uE.y+vec2(uE.x,.02),2.35+pos.z*uE.z);vec4 w=uM*vec4(p,1.);w.y*=uMir;gl_Position=uVP*w;}';
-  var FLAME_FS = 'in vec3 q;out vec4 o;uniform float uT,uBoost;void main(){float f=1.-q.z;float n=vnoise(vec2(q.z*7.-uT*26.,q.x*4.));float dia=.6+.4*sin(q.z*24.-uT*4.);vec3 c=mix(vec3(1.,.08,.95),mix(vec3(1.,.85,1.),vec3(.4,1.,1.),uBoost),pow(f,1.6));o=vec4(c*pow(f,1.3)*(.55+.6*n)*mix(1.,dia,.5)*(1.1+uBoost*.6),0.);}';
+  var FLAME_FS = 'in vec3 q;out vec4 o;uniform float uT,uBoost;void main(){float f=clamp(1.-q.z,0.,1.);float n=vnoise(vec2(q.z*7.-uT*26.,q.x*4.));float dia=.6+.4*sin(q.z*24.-uT*4.);vec3 c=mix(vec3(1.,.08,.95),mix(vec3(1.,.85,1.),vec3(.4,1.,1.),uBoost),pow(f,1.6));o=vec4(c*pow(f,1.3)*(.55+.6*n)*mix(1.,dia,.5)*(1.1+uBoost*.6),0.);}';
   var TRAIL_VS = 'in vec3 pos;in vec4 col;out vec4 vC;void main(){vC=col;gl_Position=uVP*vec4(pos,1.);}';
   var TRAIL_FS = 'in vec4 vC;out vec4 o;void main(){o=vec4(vC.rgb*vC.a,0.);}';
 
@@ -7123,21 +7217,29 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var cam = { x: 0, y: 10, z: 13, fov: 0, shake: 0, near: 0, ab: 0, flash: 0, fx: 0, fy: .3, fz: -1, flashNext: 4, roll: 0 };
   var VP = null, viewT = 0, bank = 0, pitch = 0;
 
-  function build() {
-    if (!gl) return false;
-    post = GL.post(gl, { levels: GL.coarse ? 4 : 5 });
-    V = {};
+  function sources() {
     var N = GL.NOISE;
-    V.sky = GL.prog(gl, SKY_VS, N + SKY + SKY_FS);
-    V.gnd = GL.prog(gl, N + BEND + GROUND_VS, N + SKY + GROUND_FS);
-    V.box = GL.prog(gl, BEND + BOX_VS, N + SKY + BOX_FS);
-    V.mod = GL.prog(gl, BEND + MOD_VS, N + SKY + MOD_FS);
-    V.jet = GL.prog(gl, BEND + JET_VS, N + SKY + JET_FS);
-    V.spr = GL.prog(gl, BEND + SPR_VS, SPR_FS);
-    V.str = GL.prog(gl, BEND + STR_VS, STR_FS);
-    V.bolt = GL.prog(gl, N + BEND + BOLT_VS, BOLT_FS);
-    V.flame = GL.prog(gl, BEND + FLAME_VS, N + FLAME_FS);
-    V.trail = GL.prog(gl, BEND + TRAIL_VS, TRAIL_FS);
+    return {
+      sky: [SKY_VS, N + SKY + SKY_FS], gnd: [N + BEND + GROUND_VS, N + SKY + GROUND_FS], box: [BEND + BOX_VS, N + SKY + BOX_FS],
+      mod: [BEND + MOD_VS, N + SKY + MOD_FS], jet: [BEND + JET_VS, N + SKY + JET_FS], spr: [BEND + SPR_VS, SPR_FS], str: [BEND + STR_VS, STR_FS],
+      bolt: [N + BEND + BOLT_VS, BOLT_FS], flame: [BEND + FLAME_VS, N + FLAME_FS], trail: [BEND + TRAIL_VS, TRAIL_FS]
+    };
+  }
+  /* Everything is compiled in the background first and linked one per tick,
+     so a visitor scrolling past the cabinet never feels it being built. */
+  function build(done) {
+    var src = sources(), names = Object.keys(src), W = V = {};
+    function job(fn) { return function () { if (V !== W || gl.isContextLost()) return false; fn(); }; }
+    var jobs = names.map(function (k) { return job(function () { W[k] = GL.prog(gl, src[k][0], src[k][1]); }); });
+    jobs.push(job(function () { post = GL.post(gl, { levels: GL.coarse ? 4 : 5 }); }));
+    jobs.push(job(models3d));
+    GL.warm(gl, GL.POST.concat(names.map(function (k) { return src[k]; })), function () {
+      if (ACI.kit && ACI.kit.slices) return ACI.kit.slices(jobs, done, bad);
+      try { if (jobs.every(function (f) { return f() !== false; })) done(); } catch (e) { bad(e); }
+    });
+  }
+  function bad(e) { if (window.console) console.warn('arcade:', e.message); fail(e); }
+  function models3d() {
 
     /* ground: columns fine near the road, coarse at the edges; rows snap to
        the 8-unit chart grid so the mesh never swims under the terrain */
@@ -7172,7 +7274,6 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     V.tP = new Float32Array(TN * 4 * 3 + 12); V.tC = new Float32Array(TN * 4 * 4 + 16);
     V.trailM = GL.mesh(gl, V.trail, { pos: { data: V.tP, size: 3, dyn: 1 }, col: { data: V.tC, size: 4, dyn: 1 } });
     bxRev = -1;
-    return true;
   }
 
   /* ---------- particles: cosmetic, so they may use Math.random ---------- */
@@ -7463,10 +7564,22 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     ['attract', 'play', 'paused', 'over'].forEach(function (k) { cab.classList.toggle('ar-' + k, k === m); });
     root.classList.toggle('ar-room', m === 'play');
     canvas.tabIndex = m === 'play' ? 0 : -1;
+    canvas.setAttribute('role', m === 'play' ? 'application' : 'img'); /* screen readers hand the arrows over */
     inp.l = inp.r = inp.u = inp.d = inp.boost = inp.mb = inp.gx = inp.gy = 0; held.pid = held.second = null;
     $('arBoostBtn').classList.remove('down');
-    if (m === 'play') engineOn(); else engineOff();
+    if (m === 'play') engineOn(); else { engineOff(); hush(); }
   }
+  /* The house suspends the audio context when the radio goes off. A game in
+     progress needs it back; a cabinet nobody is playing must let it sleep. */
+  var hushT = 0;
+  function hush() {
+    clearTimeout(hushT);
+    hushT = setTimeout(function () {
+      if (!A || ACI.radio.on()) return;
+      if (mode === 'play') { if (!document.hidden) wake(); } else if (A.ctx.state === 'running') try { A.ctx.suspend(); } catch (e) {}
+    }, mode === 'play' ? 560 : 2600);
+  }
+  ACI.on('radio', function () { if (mode === 'play' && !ACI.radio.on()) hush(); });
 
   /* popups live in the DOM: crisp VT323 beats a texture atlas */
   var pops = [], popI = 0;
@@ -7639,7 +7752,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   }
   var WHY = { user: 'Paused. The jet will wait.', away: 'You looked away. The jet noticed.' };
   function pause(why) { if (mode !== 'play') return; setMode('paused'); $('arPauseWhy').textContent = WHY[why] || WHY.user; if (why === 'user') $('arResume').focus({ preventScroll: true }); render(1, 0); }
-  function resume() { if (mode !== 'paused') return; wake(); setMode('play'); acc = 0; graceT = performance.now() + 700; if (!document.fullscreenElement) stage.scrollIntoView({ block: 'center', behavior: 'instant' }); canvas.focus({ preventScroll: true }); kick(); }
+  function resume() { if (mode !== 'paused' || !ready) return; wake(); setMode('play'); acc = 0; graceT = performance.now() + 700; if (!document.fullscreenElement) stage.scrollIntoView({ block: 'center', behavior: 'instant' }); canvas.focus({ preventScroll: true }); kick(); }
   function quit() { newGame((Math.random() * 1e9) | 0, true); warmup(); setMode('attract'); cab.classList.remove('ar-sign'); maximise(false); $('arStart').focus({ preventScroll: true }); kick(); }
 
   $('arStart').addEventListener('click', start); $('arRestart').addEventListener('click', start);
@@ -7664,6 +7777,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var FS = !!(stage.requestFullscreen && document.fullscreenEnabled);
   function maximise(on) {
     if (FS) { try { if (on) { var p = stage.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(function () {}); } else if (document.fullscreenElement === stage) document.exitFullscreen(); } catch (e) {} return; }
+    /* the screen leaves the flow: hold its place, or the page folds up behind
+       it, the scroll position shifts and the footer thinks it was reached */
+    if (on !== stage.classList.contains('ar-max')) { var bz = stage.parentNode; bz.style.height = on ? bz.offsetHeight + 'px' : ''; }
     stage.classList.toggle('ar-max', on); root.classList.toggle('ar-lock', on); fsUI(on); measure();
   }
   function fsUI(on) { var b = $('arFull'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -7679,7 +7795,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var KON = 'arrowup,arrowup,arrowdown,arrowdown,arrowleft,arrowright,arrowleft,arrowright,b,a', kbuf = [];
   window.addEventListener('keydown', function (e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (mode === 'paused') { if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && vis) { e.preventDefault(); resume(); } return; }
+    if (mode === 'paused') { if (e.target !== document.body && e.target !== root && !stage.contains(e.target)) return; /* typing elsewhere on the page */
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && vis) { e.preventDefault(); resume(); } return; }
     if (mode !== 'play') return;
     var onBtn = e.target && e.target.closest && e.target.closest('button,a,input,textarea,select');
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { if (!e.repeat) { e.preventDefault(); pause('user'); } return; }
@@ -7740,20 +7857,22 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   }
 
   /* ---------- the loop ---------- */
-  var ready = false, vis = false, running = false, lastT = 0, graceT = 0, claimed = false, frames = 0, still = false;
+  var ready = false, vis = false, running = false, enrolled = false, lastT = 0, graceT = 0, claimed = false, frames = 0, still = false;
   function claim(on) { if (on !== claimed) { claimed = on; ACI.claim('arcade', on); } }
   function warmup() { for (var i = 0; i < 500; i++) step(); G.pD = G.D; G.px = G.x; G.py = G.y; }
   function kick() {
     if (!ready || running) return;
     if (!vis || document.hidden) return;
-    running = true; lastT = 0; ACI.addTask(frame);
+    running = true; lastT = 0;
+    /* a context lost in a hidden tab leaves its task parked: never add a second */
+    if (!enrolled) { enrolled = true; ACI.addTask(frame); }
   }
-  function stop() { running = false; claim(false); return false; }
+  function stop() { running = enrolled = false; claim(false); return false; }
   /* the shared loop drops a task that throws, silently; catch it here so a
      fault ends in the unplugged panel instead of a frozen picture */
-  function frame(t) { try { return tick(t); } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); return false; } }
+  function frame(t) { try { return tick(t); } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); enrolled = false; return false; } }
   function tick(t) {
-    if (!ready || !vis || document.hidden) return stop();
+    if (!running || !ready || !vis || document.hidden) return stop();
     var idle = mode === 'attract' || mode === 'over';
     if (mode === 'paused' || (idle && ACI.rm() && still)) return stop();
     if (idle && ACI.rm()) { try { render(1, 0); } catch (e) { fail(e); } still = true; return stop(); }
@@ -7776,15 +7895,16 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   function boot() {
     if (gl || ready) return;
     cab.classList.add('ar-warming');
-    gl = GL.create(canvas, { onLost: function () { $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live'); }, onRestored: function () { gl.__q = null; try { build(); ready = true; if (mode === 'paused') render(1, 0); cab.classList.add('ar-live'); kick(); } catch (e) { fail(e); } } });
+    gl = GL.create(canvas, { onLost: function () { maximise(false); $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live', 'ar-warming'); }, onRestored: function () { cab.classList.add('ar-warming'); build(live); } });
     if (!gl) { cab.classList.remove('ar-warming'); return; }
-    try {
-      build(); newGame(1986, true); warmup(); setMode('attract'); measure();
-      viewT = 3; render(1, 0);
-      if (gl.getError() && !gl.isContextLost()) throw new Error('GL state');
-      ready = true; cab.classList.remove('ar-warming'); cab.classList.add('ar-live');
-      kick();
-    } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); }
+    build(live);
+  }
+  function live() {
+    if (!G) { newGame(1986, true); warmup(); setMode('attract'); }
+    measure(); viewT = Math.max(3, viewT); render(1, 0);
+    if (gl.getError() && !gl.isContextLost()) throw new Error('GL state');
+    ready = true; cab.classList.remove('ar-warming'); cab.classList.add('ar-live');
+    kick();
   }
 
   /* test hooks: drive the sim without waiting for a renderer */
@@ -7979,8 +8099,48 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
         Promise.all(['40px Yellowtail', '40px VT323', '40px Audiowide'].map(function (f) { return document.fonts.load(f); })).then(go, go);
       } catch (e) { go(); }
       setTimeout(go, 400);
+    },
+    /* GL.warm compiles off the main thread where it can; where it can not,
+       linking one program per tick keeps a scroll alive through a cold build.
+       A job returning false abandons the rest. */
+    slices: function (jobs, done, bad) {
+      var i = 0;
+      (function next() {
+        try {
+          if (i === jobs.length) { done(); return; }
+          if (jobs[i++]() !== false) setTimeout(next, 12);
+        } catch (e) { bad(e); }
+      })();
     }
   };
+})();
+
+/* ============================================================
+   THE DOORMAN. A press that skips the intro must do only that. The house
+   drops the curtain on pointerdown, so the click that follows lands on
+   whatever was behind it, and the film cuts a real hole in the curtain that
+   presses fall straight through. Works for the plain blue screen too.
+   ============================================================ */
+(function () {
+  'use strict';
+  var boot = document.getElementById('boot'), ours = false;
+  if (!boot) return;
+  function up() { return boot.isConnected && !boot.classList.contains('out'); }
+  addEventListener('pointerdown', function (e) {
+    ours = up();
+    if (!ours || boot.contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (window.ACI && ACI.endBoot) ACI.endBoot();
+  }, true);
+  /* detail 0 is a keyboard or scripted click: never part of this press */
+  addEventListener('click', function (e) {
+    if (!ours || !e.detail) return;
+    ours = false; e.preventDefault(); e.stopPropagation();
+  }, true);
+  /* "Press any key" is mostly Space, which also pages the document down */
+  addEventListener('keydown', function (e) {
+    if (up() && /^( |Spacebar|Enter|Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(e.key)) e.preventDefault();
+  }, true);
 })();
 
 /* ============================================================
@@ -7999,7 +8159,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   /* ?bt=2.1 holds the film on one frame (capture rig only) */
   var fz = GL.force && /[?&]bt=([0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
   var born = performance.now();
-  window.ACI_BOOT_MS = fz !== null ? 1e9 : 4600; /* the house's hard stop, film finished or not */
+  /* the house's hard stop: the plain curtain's own length until there is a
+     film to show, then roll() extends it by one showing */
+  window.ACI_BOOT_MS = fz !== null ? 1e9 : GL.force ? 9000 : 1800;
 
   var clamp = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; };
   var seg = function (t, a, b) { return clamp((t - a) / (b - a)); };
@@ -8039,7 +8201,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     ' if(q.y<hz){float z=.06/(hz-q.y+.004);vec2 g=vec2((q.x-.5)*z*uAsp*5.,z*4.+uTime*1.6);vec2 f=fwidth(g);vec2 l=smoothstep(f*1.5+.04,f*.3,abs(fract(g-.5)-.5));c=mix(vec3(.05,.0,.13),vec3(.55,.02,.5),smoothstep(.1,.0,hz-q.y));c+=vec3(1.,.15,.95)*max(l.x,l.y)*.75;}return c;}',
     'void main(){vec2 p=(v-.5)*uQ.xy;float d=rr(p,uQ.xy*.5,uQ.z);if(d>0.)discard;',
     ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16);',
-    ' float row=floor(q.y*96.),band=exp(-pow((fract(q.y*.8+uTime*.95)-.5)*5.,2.));float tr=uP.z;',
+    ' float row=floor(q.y*96.),bq=(fract(q.y*.8+uTime*.95)-.5)*5.,band=exp(-bq*bq);float tr=uP.z;',
     ' q.x+=(hash2(vec2(row,floor(uTime*30.)))-.5)*.16*tr*band+sin(q.y*30.+uTime*22.)*.006*tr;',
     ' vec3 blue=vec3(.085,.010,.80);vec4 tx=texture(uTex,q);blue=mix(blue,vec3(.96,.95,1.),tx.a);',
     ' float wipe=smoothstep(uP.w*1.25-.2,uP.w*1.25,1.-q.y+(hash2(vec2(row,3.))-.5)*.16);vec3 c=mix(pic(q),blue,uP.w<=0.?1.:wipe);',
@@ -8057,9 +8219,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   /* the room: hot light through venetian blinds on the back wall, wet floor */
   var FS_ROOM = [
     'in vec2 v;out vec4 o;uniform vec3 uEye,uX,uY,uZ;uniform vec2 uTan;uniform vec3 uCrt;uniform float uOn,uTime,uFloor;',
-    'void main(){vec2 n=v*2.-1.;vec3 d=normalize(uX*n.x*uTan.x+uY*n.y*uTan.y-uZ);vec3 c;',
+    'float sq(float x){return x*x;}void main(){vec2 n=v*2.-1.;vec3 d=normalize(uX*n.x*uTan.x+uY*n.y*uTan.y-uZ);vec3 c;',
     ' if(d.y<-.0005&&uEye.z+d.z*(uEye.y/-d.y)>-5.){vec3 p=uEye+d*(uEye.y/-d.y);float r=length(p.xz-vec2(0.,1.6));',
-    '  c=vec3(.016,.004,.036)+uCrt*.42*exp(-r*.62)*smoothstep(.9,1.6,p.z)+vec3(.55,.04,.45)*.18*uOn*exp(-pow((p.x+4.6)*.5,2.))+vec3(.0,.35,.5)*.16*uOn*exp(-pow((p.x-4.8)*.5,2.));o=vec4(c,mix(.55,1.,smoothstep(3.,7.,r)));',
+    '  c=vec3(.016,.004,.036)+uCrt*.42*exp(-r*.62)*smoothstep(.9,1.6,p.z)+vec3(.55,.04,.45)*.18*uOn*exp(-sq((p.x+4.6)*.5))+vec3(.0,.35,.5)*.16*uOn*exp(-sq((p.x-4.8)*.5));o=vec4(c,mix(.55,1.,smoothstep(3.,7.,r)));',
     '  if(uFloor<.5)discard;return;}',
     ' if(uFloor>.5)discard;',
     ' vec3 p=uEye+d*((-5.-uEye.z)/min(d.z,-.01));vec2 q=p.xy;c=mix(vec3(.030,.006,.070),vec3(.012,.003,.034),smoothstep(0.,7.,q.y));',
@@ -8080,30 +8242,45 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   ].join('\n');
   var FS_DOT = 'in vec2 v;in vec3 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC*exp(-r*2.6)*step(r,1.),0.);}';
 
+  var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT]];
   K.fonts(function () {
     if (!boot.isConnected || boot.classList.contains('out')) return;
     var cv = document.createElement('canvas'), film = null;
     cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
     boot.insertBefore(cv, boot.firstChild);
     var gl = GL.create(cv, { onLost: function () { film = null; quit(); } });
-    try { film = gl && shoot(gl, cv); } catch (e) { if (GL.force) console.error('boot', e); film = null; }
-    if (!film) { quit(); return; }
-    var t = 0, last = 0, n = 0, slow = 0, asked = false;
-    ACI.addTask(function (now) {
-      if (!film) return false;
-      /* gone, or fading because someone pressed a key: strike the set */
-      if (!boot.isConnected) { strike(); return false; }
-      var dt = last ? (now - last) / 1000 : 0; last = now;
-      t = fz !== null ? fz : t + Math.min(dt, 0.1);
-      n++; if (n > 3 && dt > 0.11) slow++;
-      film(t, dt);
-      if (n === 1) root.classList.add('gl-boot');
-      /* nobody can see the world until the glass opens: let it rest until then */
-      if (n === 1) ACI.claim('boot', true); else if (t > OPEN - 0.3) ACI.claim('boot', false);
-      if (t > SLAM + 0.06) boot.classList.add('bt-play');
-      /* a slideshow is not a cold open; let them in */
-      if (!asked && fz === null && (t >= END || (slow > 6 && !GL.force))) { asked = true; dismiss(); }
+    if (!gl) { quit(); return; }
+    /* A slow compiler has already used up the visitor's patience: the blue
+       screen was the intro, so do not start a film on top of it. */
+    var late = function () { return performance.now() - born > 1800 && !GL.force; };
+    GL.warm(gl, GL.POST.concat(LIST), function () {
+      /* skipped, lost or timed out while the shaders were cooking */
+      if (!boot.isConnected || boot.classList.contains('out') || gl.isContextLost() || late()) { quit(); return; }
+      try { film = shoot(gl, cv); } catch (e) { if (GL.force) console.error('boot', e); film = null; }
+      if (film && !late()) roll(); else quit();
     });
+    function roll() {
+      var t = 0, last = 0, n = 0, slow = 0, asked = false;
+      ACI.addTask(function (now) {
+        if (!film) return false;
+        /* gone, or fading because someone pressed a key: strike the set */
+        if (!boot.isConnected) { strike(); return false; }
+        var dt = last ? (now - last) / 1000 : 0; last = now;
+        t = fz !== null ? fz : t + Math.min(dt, 0.1);
+        n++; if (n > 3 && dt > 0.11) slow++;
+        film(t, dt);
+        if (n === 1) {
+          root.classList.add('gl-boot');
+          /* the picture gets its full length however long the shaders took */
+          if (fz === null) window.ACI_BOOT_MS = performance.now() - born + 4400;
+        }
+        /* nobody can see the world until the glass opens: let it rest until then */
+        if (n === 1) ACI.claim('boot', true); else if (t > OPEN - 0.3) ACI.claim('boot', false);
+        if (t > SLAM + 0.06) boot.classList.add('bt-play');
+        /* a slideshow is not a cold open; let them in */
+        if (!asked && fz === null && (t >= END || ACI.rm() || (slow > 6 && !GL.force))) { asked = true; dismiss(); }
+      });
+    }
     function dismiss() {
       if (ACI.endBoot) ACI.endBoot();
       else boot.dispatchEvent(new Event('pointerdown'));
@@ -8113,6 +8290,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       ACI.claim('boot', false);
       root.classList.remove('gl-boot'); boot.style.clipPath = '';
       if (cv.parentNode) cv.parentNode.removeChild(cv);
+      film = null;
+      var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
       window.ACI_BOOT_MS = Math.max(1800, performance.now() - born);
       if (performance.now() - born > 1800) dismiss();
     }
@@ -8125,9 +8304,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   });
 
   function shoot(gl, cv) {
-    var N = GL.NOISE + K.ENV;
-    var pLit = GL.prog(gl, K.VS, N + FS_LIT), pTube = GL.prog(gl, VS_RECT, GL.NOISE + FS_TUBE), pLcd = GL.prog(gl, VS_RECT, FS_LCD),
-      pRoom = GL.prog(gl, GL.QUAD_VS, FS_ROOM), pDot = GL.prog(gl, VS_DOT, FS_DOT);
+    var made = LIST.map(function (d) { return GL.prog(gl, d[0], d[1]); }), pLit = made[0], pTube = made[1], pLcd = made[2], pRoom = made[3], pDot = made[4];
     var post = GL.post(gl), va = gl.createVertexArray(), I4 = M.ident();
     var PLA = { c: [0.15, 0.125, 0.23], m: 0.12, r: 0.30 }, CHR = { c: [0.92, 0.92, 0.98], m: 1, r: 0.10 }, GUN = { c: [0.30, 0.28, 0.40], m: 0.85, r: 0.30 };
     var SHL = { c: [0.045, 0.036, 0.075], m: 0.1, r: 0.24, k: 1 }, DRK = { c: [0.012, 0.008, 0.022], m: 0, r: 0.9 };
@@ -8366,7 +8543,16 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     if (play && !R.on()) R.set(true);
     sync();
   }
-  function toggle() { S.tap[R.on() ? 2 : 1] = 1; R.set(!R.on()); sync(); }
+  var pressed = 0;
+  function press() { pressed = performance.now() / 1000; }
+  elPlay.addEventListener('pointerdown', press); stage.addEventListener('pointerdown', press);
+  function toggle() {
+    /* the first press after a scroll may already have started the radio on
+       pointerdown (the house primer); its click must not stop it again */
+    var from = pressed || performance.now() / 1000; pressed = 0;
+    if (R.on() && T0 > from - 0.45) return;
+    S.tap[R.on() ? 2 : 1] = 1; R.set(!R.on()); sync();
+  }
   elPlay.addEventListener('click', toggle);
   $('dkPrev').addEventListener('click', function () { S.tap[0] = 1; pick(R.index() + TR.length - 1); });
   $('dkNext').addEventListener('click', function () { S.tap[3] = 1; pick(R.index() + 1); });
@@ -8401,12 +8587,16 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     if (d < LOCK && i !== R.index()) { R.tune(i); sync(); }
     once();
   });
-  elTune.addEventListener('change', function () {
+  function settle() {
+    if (!S.hold) return;
     var i = nearest(parseFloat(elTune.value));
     S.hold = false; hissEnd();
     if (i !== R.index()) R.tune(i);
     sync();
-  });
+  }
+  elTune.addEventListener('change', settle);
+  /* no change event fires when a drag ends exactly where it began */
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { elTune.addEventListener(ev, settle); });
   /* Arrow keys walk from station to station; 300 presses of static is not a feature. */
   elTune.addEventListener('keydown', function (e) {
     var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
@@ -8589,7 +8779,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     '  vec3 R=reflect(-V,normalize(vec3((v-.5)*vec2(.22,.16),1.)));c+=env(R,.16)*(.10+.12*t.a);',
     ' }else{',
     /* glass: only its reflections exist; a slight dome bends them */
-    '  vec3 N=normalize(vec3((v-.5)*vec2(.62,.40),1.));vec3 R=reflect(-V,N);float f=.05+.5*pow(1.-max(dot(N,V),0.),3.);',
+    '  vec3 N=normalize(vec3((v-.5)*vec2(.62,.40),1.));vec3 R=reflect(-V,N);float f=.05+.5*pow(1.-clamp(dot(N,V),0.,1.),3.);',
     '  c=env(R,.03)*f*1.35;float s=v.x*uR.z-v.y*uR.w*.55+uEye.x*.16;float w=uR.z;',
     '  c+=vec3(.75,.80,1.)*(band(s,w*.10,w*.22,.02)*.055+band(s,w*.26,w*.30,.015)*.04)*smoothstep(-.1,1.,v.y);',
     '  al=.02;',
@@ -8631,11 +8821,11 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     ' c+=vec3(.85,.05,.95)*ln*(.26+.20*uPow)*exp(-d*.018);',
     /* broken sun path on the wet floor */
     ' float rip=vnoise(vec2(vP.x*1.4,vP.z*5.+uTime*.35));',
-    ' float sx=exp(-pow(vP.x/(3.4+.12*max(0.,-vP.z)),2.));c+=mix(vec3(1.,.10,.55),vec3(1.,.42,.40),rip)*sx*smoothstep(.42,.9,rip+.25)*smoothstep(4.,-14.,vP.z)*(.42+.25*uBass);',
+    ' float sq=vP.x/(3.4+.12*max(0.,-vP.z)),sx=exp(-sq*sq);c+=mix(vec3(1.,.10,.55),vec3(1.,.42,.40),rip)*sx*smoothstep(.42,.9,rip+.25)*smoothstep(4.,-14.,vP.z)*(.42+.25*uBass);',
     ' vec2 a=vec2(uS0.x,.9),b=vec2(uS1.x,.9);float da=length((vP.xz-a)*vec2(1.,.72)),db=length((vP.xz-b)*vec2(1.,.72));',
     ' float fr=step(.0,vP.z);c+=(vec3(1.,.05,.80)*exp(-da*da*.42)+vec3(0.,.70,1.)*exp(-db*db*.42))*(.05+uPow*(.18+.40*uBeat));',
     /* each kick sends one ring out across the glass */
-    ' float w=uKick*7.5;float rg=exp(-pow((min(da,db)-w)*2.4,2.))*exp(-uKick*3.2)*uPow;c+=mix(vec3(1.,.1,.85),vec3(0.,.8,1.),step(db,da))*rg*.75;',
+    ' float w=uKick*7.5;float rq=(min(da,db)-w)*2.4,rg=exp(-rq*rq)*exp(-uKick*3.2)*uPow;c+=mix(vec3(1.,.1,.85),vec3(0.,.8,1.),step(db,da))*rg*.75;',
     ' vec2 e=max(abs(vP.xz)-uBox,0.);c*=mix(.25,1.,smoothstep(.0,.7,length(e)));',
     ' o=vec4(c,mix(.26,1.,smoothstep(1.5,8.,length(e)))) ;}'
   ].join('\n');
@@ -8666,19 +8856,29 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   ].join('\n');
   var FS_DOT = 'in vec2 v;in vec4 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC.rgb*exp(-r*3.2)*step(r,1.),0.);}';
 
-  function build3d() {
+  var gen = 0;
+  function build3d(done, bad) {
     var cv = $('dkGl'), lost = false;
-    var gl = GL.create(cv, { onLost: function () { lost = true; drop(); }, onRestored: function () {
+    var gl = GL.create(cv, { onLost: function () { lost = true; gen++; building = false; drop(); }, onRestored: function () {
         /* the engine caches its quad on the context object, and that VAO died
            with the old generation */
-        lost = false; gl.__q = null; three = null; prime();
+        lost = false; gl.__q = null; three = null; gen++; building = false; prime();
       } });
-    if (!gl) return null;
-    var N = GL.NOISE + K.ENV;
-    var pLit = GL.prog(gl, K.VS, N + FS_LIT), pFace = GL.prog(gl, VS_FACE, N + FS_FACE),
-      pTer = GL.prog(gl, GL.NOISE + VS_TER, FS_TER), pFlo = GL.prog(gl, VS_FLOOR, GL.NOISE + FS_FLOOR),
-      pSky = GL.prog(gl, GL.QUAD_VS, GL.NOISE + FS_SKY), pDot = GL.prog(gl, VS_DOT, FS_DOT);
-    var post = GL.post(gl), gov = GL.governor({ px: GL.coarse ? 1.0e6 : 1.9e6 });
+    if (!gl || gl.isContextLost()) { bad(); return; }
+    var N = GL.NOISE + K.ENV, P = {}, my = gen, src = {
+      lit: [K.VS, N + FS_LIT], face: [VS_FACE, N + FS_FACE], ter: [GL.NOISE + VS_TER, FS_TER],
+      flo: [VS_FLOOR, GL.NOISE + FS_FLOOR], sky: [GL.QUAD_VS, GL.NOISE + FS_SKY], dot: [VS_DOT, FS_DOT]
+    }, names = Object.keys(src);
+    /* gen moves on when the context dies: whatever was half built goes with it */
+    function job(fn) { return function () { if (my !== gen) return false; fn(); }; }
+    GL.warm(gl, GL.POST.concat(names.map(function (k) { return src[k]; })), function () {
+      K.slices(names.map(function (k) { return job(function () { P[k] = GL.prog(gl, src[k][0], src[k][1]); }); })
+        .concat(job(function () { P.post = GL.post(gl); })),
+      function () { if (my === gen) done(scene(cv, gl, P, function () { return lost || my !== gen; })); }, bad);
+    });
+  }
+  function scene(cv, gl, P, gone) {
+    var pLit = P.lit, pFace = P.face, pTer = P.ter, pFlo = P.flo, pSky = P.sky, pDot = P.dot, post = P.post, gov = GL.governor({ px: GL.coarse ? 1.0e6 : 1.9e6 });
     var empty = gl.createVertexArray();
     var L = null, g = {}, tx = {}, W = 0, H = 0, cam = {}, holes = null;
     var eye = [0, 0, 14], yaw = 0, pit = 0, ty = 0, tp = 0;
@@ -8995,8 +9195,10 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
 
     var lastRow = 0;
     function draw(dt, still) {
-      if (lost || !L) return;
+      if (gone() || !L) return;
       gov.fit(cv, W, H); gov.tick(dt * 1000);
+      /* lowest resolution and still a slideshow: the flat deck is the better show */
+      if (gov.beaten() && !GL.force) { retired = true; gen++; drop(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return; }
       var w = cv.width, h = cv.height, asp = w / h;
       /* one row of history per ~50 ms, whatever the frame rate */
       frac += dt * 19;
@@ -9144,13 +9346,14 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   /* ---------- who draws, and when ---------- */
   var view = flat, vis = false, near = false, running = false, last = 0;
   function drop() { root.classList.remove('gl-deck'); three = null; view = flat; ACI.claim('deck', false); flat.resize(); once(); }
+  var building = false, retired = false;
   function prime() {
-    if (three || !near) return;
+    if (three || building || retired || !near) return;
     if (!GL || !K || !GL.supported()) return;
+    building = true;
     K.fonts(function () {
-      if (three) return;
-      try { three = build3d(); } catch (e) { if (GL.force) console.error('deck', e); three = null; }
-      if (three) { view = three; ACI.claim('deck', vis); once(); }
+      build3d(function (v) { building = false; view = three = v; ACI.claim('deck', vis); once(); },
+        function (e) { building = false; if (GL.force && e) console.error('deck', e); });
     });
   }
   function frame(t) {
@@ -9176,7 +9379,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       queued = false;
       if (running) return;
       if (ACI.rm() || !vis) { step(0.016, true); view.draw(0.016, true); }
-      go();
+      if (!ACI.rm()) go(); /* go() asks for a still when motion is off: that way lies a loop */
     });
   }
   try {
@@ -9642,7 +9845,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   }
 
   /* ---------- GL ---------- */
-  var gc = null, gl = null, progs = [], noise = null, posts = {}, ready = false, dead = !can, booting = false;
+  var gc = null, gl = null, progs = [], noise = null, posts = {}, ready = false, dead = !can, booting = false, boots = 0;
   var gov = GL.governor({ max: 1.25, min: 0.5 });
   var gov2 = GL.governor({ max: 1.5, min: 0.45, px: GL.coarse ? 7.5e5 : 1.7e6 });
   var sizes = { L: [2, 2], S: [2, 2] };
@@ -9673,17 +9876,16 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return t;
   }
-  function prog(i) {
-    return progs[i] || (progs[i] = GL.prog(gl, GL.QUAD_VS, COMMON.replace('float sn', GL.NOISE + 'float sn') + S[i] + MAIN));
-  }
+  function src(i) { return COMMON.replace('float sn', GL.NOISE + 'float sn') + S[i] + MAIN; }
+  function prog(i) { return progs[i] || (progs[i] = GL.prog(gl, GL.QUAD_VS, src(i))); }
   function giveUp() {
     dead = true; ready = false;
     if (viewer.open) shut(true);
     wall.classList.remove('fd-gl');
     feeds.forEach(function (f) { f.btn.hidden = true; art(f); });
   }
-  /* Six programs compiled in one go is a visible hitch; one per slice, while
-     the wall is still a screen away, is not. */
+  /* Six programs compiled in one go is a visible hitch; warmed off the main
+     thread, then one per slice while the wall is still a screen away, is not. */
   function boot() {
     if (dead || booting || ready) return;
     booting = true;
@@ -9697,17 +9899,19 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       }
       if (!gl) return giveUp();
       noise = bake();
-      posts.S = GL.post(gl, { levels: 4, samples: 0 });
-      posts.L = GL.post(gl, { levels: 4, samples: 0 });
     } catch (e) { return giveUp(); }
-    var i = 0;
-    (function step() {
-      if (dead) return;
-      try { prog(i); } catch (e) { return giveUp(); }
+    var i = 0, me = ++boots;
+    GL.warm(gl, GL.POST.concat(S.map(function (s, n) { return [GL.QUAD_VS, src(n)]; })), step);
+    function step() {
+      if (dead || me !== boots) return;
+      try {
+        if (!i) { posts.S = GL.post(gl, { levels: 4, samples: 0 }); posts.L = GL.post(gl, { levels: 4, samples: 0 }); }
+        prog(i);
+      } catch (e) { return giveUp(); }
       if (++i < 6) return setTimeout(step, 24);
       ready = true; booting = false;
       if (rm()) stills(); else wake();
-    })();
+    }
   }
 
   function render(f, post, W, H, big, st, o) {
@@ -9766,7 +9970,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   function frame(t) {
     var dt = Math.min(100, t - prevT); prevT = t;
     var any = viewer.open || feeds.some(function (f) { return f.seen; });
-    if (!ready || dead || rm() || !any) { running = false; return false; }
+    if (!ready || dead || rm() || !any) { running = false; hog(false); return false; }
     clock += dt / 1000; slow += (dt - slow) * 0.05;
     if (viewer.open) {
       gov2.tick(dt); ease(viewer.f, dt); drawViewer(t);
@@ -9775,7 +9979,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     var s0 = gov.scale(); gov.tick(dt); if (gov.scale() !== s0) fit();
     /* ~30 fps a tile. When someone else holds the GPU, or the frame is
        already long, the wall takes one tile a frame and waits its turn. */
-    var left = (ACI.claimed || slow > 24) ? 1 : 3;
+    if (slow > 22) hog(true);
+    var left = (ACI.claimed > hogging || slow > 24) ? 1 : 3;
     for (var n = 0; n < 6 && left; n++) {
       var f = feeds[turn = (turn + 1) % 6];
       ease(f, dt);
@@ -9784,6 +9989,10 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     }
     return true;
   }
+  /* Where the wall and the world together are too much, the world gives way
+     for as long as the wall is on screen; a machine that copes keeps both. */
+  var hogging = 0;
+  function hog(h) { h = h ? 1 : 0; if (h !== hogging) { hogging = h; ACI.claim('wall', !!h); } }
   function wake() {
     if (running || !ready || dead || rm()) return;
     running = true; prevT = performance.now();
@@ -10339,7 +10548,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var DIAL_FS = VIS + 'in vec2 q;in vec3 vp;out vec4 o;uniform vec3 sun;uniform float k;void main(){float V=vis(vp);if(V<.01)discard;float h=q.x*24./6.2831853,w=fwidth(h)*.8,f=abs(fract(h)-.5),e=fwidth(q.y);'
     + 'float maj=smoothstep(.5-w-.012,.5-.004,f),mn=smoothstep(.5-w*4.-.04,.5-.02,abs(fract(h*4.)-.5))*step(q.y,.35);'
     + 'float s=dot(normalize(vp.xz),normalize(sun.xz)),day=smoothstep(-.12,.12,s);float ln=smoothstep(e*1.6,0.,q.y)+smoothstep(e*1.6,0.,abs(q.y-.96))*.5;'
-    + 'vec3 c=mix(vec3(.62,.10,1.),vec3(.05,.85,1.),day);vec3 r=c*(ln*.7+maj*.75+mn*.4+.05);r+=vec3(1.,.70,.1)*smoothstep(1.,.75,acos(min(s,1.))/(.004+.03*q.y))*1.6;o=vec4(r*V*k,0.);}';
+    + 'vec3 c=mix(vec3(.62,.10,1.),vec3(.05,.85,1.),day);vec3 r=c*(ln*.7+maj*.75+mn*.4+.05);r+=vec3(1.,.70,.1)*smoothstep(1.,.75,acos(clamp(s,-1.,1.))/(.004+.03*q.y))*1.6;o=vec4(r*V*k,0.);}';
 
   /* Beacons: a = corner; inst: position, height, colour, phase */
   var BEAM_VS = 'in vec2 a;in vec4 i0,i1;uniform mat4 VP;uniform vec2 res;uniform float w;out vec2 q;out vec3 vp,vc;void main(){vec3 p=i0.xyz*(1.+i0.w*a.y);vec4 c=VP*vec4(p,1.),e=VP*vec4(i0.xyz*1.2,1.),b=VP*vec4(i0.xyz,1.);'
@@ -10364,6 +10573,10 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     + 'for(int i=-7;i<=7;i++){float f=float(i),g=exp(-f*f/18.),h=exp(-f*f/5.12);vec4 q=texture(s,v+d*px*f*.5*2.*st);a+=q.r*h;wa+=h;b+=texture(s,v+d*px*f*3.*st).g*g;wb+=g;}'
     + 'o=vec4(a/wa,b/wb,c.b,c.a);}';
   var SPLIT_FS = 'in vec2 v;out vec4 o;uniform sampler2D s;void main(){vec4 c=texture(s,v);o=vec4(c.r,c.r,c.g,c.b);}';
+
+  /* the planet's silhouette, depth only (see starMask) */
+  var MASK_VS = GL.QUAD_VS.replace('0.,1.)', '-1.,1.)');
+  var MASK_FS = 'in vec2 v;out vec4 o;uniform vec3 eye,R,U,F;uniform vec2 tan2,shift;void main(){o=vec4(0.);vec2 s=(v*2.-1.-shift)*tan2;vec3 d=normalize(F+R*s.x+U*s.y);float b=dot(eye,d);if(dot(eye,eye)-b*b>1.)discard;}';
 
   /* ---------- little models: flat-shaded triangle soup, +x forward, +y up ---------- */
   function soup(tris, boxes) {
@@ -10454,7 +10667,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   var sr = mk('p', 'gb-sr', stage); sr.setAttribute('aria-live', 'polite');
 
   /* ---------- state ---------- */
-  var gl = null, R = null, ok = false, on = false, visible = false, running = false, claimed = false, dead = false;
+  var gl = null, R = null, ok = false, on = false, visible = false, running = false, enrolled = false, claimed = false, dead = false;
   var W = 0, H = 0, coarseLayout = false, gov = null, sun = sunVec(), sunAt = 0;
   var cam = { lon: -74, lat: 22, z: 1, sx: 0, sy: 0 }, vel = { lon: 0, lat: 0 }, anim = null, idleAt = 0;
   var zGoal = 1, entered = false, reveal = 0, T = 0, last = 0, prevT = 0;
@@ -10479,7 +10692,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     }
-    var fbo = gl.createFramebuffer(), raw = tex(gl.RGBA8, gl.RGBA, rasterWorld(tw, th));
+    var fbo = gl.createFramebuffer(), raw = tex(gl.RGBA8, gl.RGBA, worldCv || rasterWorld(tw, th));
+    worldCv = null;
     var a = tex(gl.RGBA8, gl.RGBA, null, tw, th), b = tex(gl.RGBA8, gl.RGBA, null, tw, th);
     var split = GL.prog(gl, GL.QUAD_VS, SPLIT_FS), blur = GL.prog(gl, GL.QUAD_VS, BLUR_FS);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -10533,7 +10747,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     r.hiFor = -2;
     return r;
   }
-  var hiCv = null, hiCx = null;
+  var hiCv = null, hiCx = null, worldCv = null;
   function drawHi(i) {
     hiCx.setTransform(1, 0, 0, 1, 0, 0); hiCx.fillStyle = '#000'; hiCx.fillRect(0, 0, 1024, 512);
     if (i >= 0) {
@@ -10550,24 +10764,28 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     if (ok || dead) return ok;
     try {
       if (!countries) buildCountries();
-      if (!gl) gl = GL.create(canvas, {
-        onLost: function () { ok = false; lost = true; running = false; root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; hold(); },
-        onRestored: function () {
-          lost = false; R = null;
-          if (init()) { bar.hidden = false; bar.style.display = ''; if (want()) show(true); }
-        }
-      });
-      if (!gl) throw 0;
+      if (!open()) throw 0;
       gov = gov || GL.governor({});
       R = buildGL(); ok = true;
     } catch (e) {
+      if (gl && gl.isContextLost()) return false; /* onRestored will try again */
       /* No sphere: take the switch away too, or it offers a view we can't show */
       dead = true; ok = false; bar.remove(); stage.remove(); root.classList.remove('gl-globe');
       if (GL.force && e) console.error(e);
     }
     return ok;
   }
-  var lost = false;
+  function open() {
+    if (!gl) gl = GL.create(canvas, {
+        onLost: function () { ok = false; running = false; root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; hold(); },
+        onRestored: function () {
+          R = null;
+          if (!stage.parentNode) { bar.hidden = false; bar.style.display = ''; return; } /* still warming up: mount() builds it */
+          if (init()) { bar.hidden = false; bar.style.display = ''; if (want()) show(true); }
+        }
+    });
+    return gl;
+  }
   function want() { return ACI.store.get('aci_globe') !== '0'; }
 
   /* ---------- view switch ---------- */
@@ -10603,7 +10821,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     if (!claimed) return;
     if (ratio >= 0.3) enter(); /* also when the view is switched on mid-screen */
     if (rm()) { settle(); render(); return; }
-    if (!running) { running = true; last = 0; ACI.addTask(tick); }
+    if (!running) { running = true; last = 0; }
+    /* a context lost and restored in a hidden tab never let the old task leave */
+    if (!enrolled) { enrolled = true; ACI.addTask(tick); }
   }
   /* FX off lands wherever the motion was heading, never mid-gesture */
   function settle() {
@@ -10791,6 +11011,8 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   });
   function gap() { var k = Object.keys(ptrs); return Math.hypot(ptrs[k[0]][0] - ptrs[k[1]][0], ptrs[k[0]][1] - ptrs[k[1]][1]); }
   view.addEventListener('pointermove', function (e) {
+    /* pressed near the edge and let go outside: no pointerup came back here */
+    if (drag && e.pointerType === 'mouse' && !e.buttons) up(e, true);
     var p = local(e);
     if (e.pointerId in ptrs) ptrs[e.pointerId] = p;
     if (nPtr === 2 && pinch) { var g = gap(); if (g > 10) { zoomBy(g / pinch); cam.z = zGoal; pinch = g; } return; }
@@ -10895,7 +11117,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   /* ---------- simulation ---------- */
   var osdAt = 0, hovAt = 0;
   function tick(tms) {
-    if (!on || !ok || !visible || document.hidden || rm()) { running = false; hold(); return false; }
+    if (!on || !ok || !visible || document.hidden || rm()) { running = enrolled = false; hold(); return false; }
     var raw = last ? tms - last : 16, dt = Math.min(raw / 1000, 0.1), now = performance.now();
     if (last) gov.tick(raw);
     last = tms; T += dt;
@@ -11078,8 +11300,7 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     } else { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); }
   }
   function maskProg() {
-    return R.mask || (R.mask = GL.prog(gl, GL.QUAD_VS.replace('0.,1.)', '-1.,1.)'),
-      'in vec2 v;out vec4 o;uniform vec3 eye,R,U,F;uniform vec2 tan2,shift;void main(){o=vec4(0.);vec2 s=(v*2.-1.-shift)*tan2;vec3 d=normalize(F+R*s.x+U*s.y);float b=dot(eye,d);if(dot(eye,eye)-b*b>1.)discard;}'));
+    return R.mask || (R.mask = GL.prog(gl, MASK_VS, MASK_FS));
   }
 
   /* ---------- lifecycle ---------- */
@@ -11114,15 +11335,32 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     document.addEventListener('visibilitychange', wakeLoop);
     ACI.on('fx', wakeLoop);
   }
-  /* Rasterising a world and compiling its shaders is real work: do it on
-     approach, like the flat map does, not at load. */
+  /* Rasterising a world and compiling its shaders is real work. The section
+     sits one screen down, so "on approach" is already true at load: wait for
+     the cold open to finish, then prepare in slices with the flat map up. */
+  function warm() {
+    if (!want() || !open()) { mount(); return; }
+    var jobs = [buildCountries, function () { worldCv = rasterWorld(2048, 1024); }];
+    (function next() {
+      var j = jobs.shift();
+      if (j) idle(function () { try { j(); } catch (e) {} next(); });
+      else GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SPLIT_FS], [GL.QUAD_VS, BLUR_FS], [GL.QUAD_VS, PLANET], [RIB_VS, RIB_FS], [DIAL_VS, DIAL_FS], [BEAM_VS, BEAM_FS],
+        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(mount); });
+    })();
+  }
+  function idle(fn) { if (window.requestIdleCallback) requestIdleCallback(function () { fn(); }, { timeout: 400 }); else setTimeout(fn, 60); }
+  function afterCurtain(fn) {
+    var b = document.getElementById('boot'), went = false;
+    if (!b || b.classList.contains('out')) { fn(); return; }
+    ACI.on('boot', function () { if (!went) { went = true; setTimeout(fn, 500); } });
+  }
   try {
     var near = new IntersectionObserver(function (es) {
       if (!es.some(function (e) { return e.isIntersecting; })) return;
-      near.disconnect(); mount();
+      near.disconnect(); afterCurtain(warm);
     }, { rootMargin: '900px 0px' });
     near.observe(document.getElementById('fleet') || frame);
-  } catch (e) { mount(); }
+  } catch (e) { afterCurtain(warm); }
 })();
 </script>
 <script>
@@ -11532,9 +11770,9 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     return { pos: new Float32Array(P), nrm: new Float32Array(Nn) };
   }
 
-  function assets() {
+  function assets(noise) {
     var A = {}, r = GL.mulberry(1984), i, j, s;
-    A.noise = bakeNoise(); A.palm = palmMesh(); A.jet = jetMesh(); A.box = GL.box();
+    A.noise = noise; A.palm = palmMesh(); A.jet = jetMesh(); A.box = GL.box();
     /* the avenue: five deep each side, setback tiers on the tall ones */
     var a = [], b = [];
     for (i = 0; i < 22; i++) for (s = -1; s <= 1; s += 2) for (j = 0; j < 5; j++) {
@@ -11921,23 +12159,40 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
   /* ============================================================
      RUNNING IT
      ============================================================ */
-  var running = false, lastT = 0, stillTimer = 0, dead = false, curtain = document.getElementById('boot');
+  var running = false, enrolled = false, builds = 0, lastT = 0, stillTimer = 0, dead = false, curtain = document.getElementById('boot');
   if (curtain && (curtain.style.display === 'none' || curtain.classList.contains('out'))) curtain = null;
 
   function bail(e) { /* any throw: hand the page back to the painted set */
+    /* a context that died mid-call throws too, but that one comes back */
+    if (gl && gl.isContextLost()) { running = false; root.classList.remove('gl-world'); return; }
     dead = true; running = false; root.classList.remove('gl-world');
     if (e && window.console) console.warn('world: ' + (e.message || e));
   }
-  function show() { if (!root.classList.contains('gl-world')) root.classList.add('gl-world'); }
-  function still() { if (dead) return; try { snapTo(); T = 5.5; if (render(true)) show(); } catch (e) { bail(e); } }
+  function show() {
+    if (root.classList.contains('gl-world')) return;
+    root.classList.add('gl-world');
+    /* until now the canvas was display:none and H a guess; on phones the real
+       one is taller by the URL bar, and a wrong H is a squashed horizon */
+    var h = cv.clientHeight; if (h && h !== H) { H = h; if (!running) render(true); }
+  }
+  function still() { if (dead) return; try { snapTo(); T = histT = 5.5; if (render(true)) show(); } catch (e) { bail(e); } }
   function snapTo() { cur = toLeg(window.scrollY); vel = 0; }
   function frame(t) {
-    if (!running || dead) { running = false; return false; }
+    if (!running || dead) { running = enrolled = false; return false; }
     if (document.hidden) { lastT = 0; return; }
     /* somebody else is holding the GPU: every other frame is plenty back here */
     if (ACI.claimed > 0 && (++frameNo & 1)) return;
     var raw = lastT ? t - lastT : 16, d = Math.min(.1, raw / 1000); lastT = t;
-    if (!(ACI.claimed > 0)) gov.tick(raw);
+    if (!(ACI.claimed > 0)) {
+      gov.tick(raw);
+      /* lowest resolution and still a slideshow: the painted set is the better
+         show on this machine, so strike this one and give the memory back */
+      if (gov.beaten() && !GL.force) {
+        enrolled = false; bail();
+        var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+        return false;
+      }
+    }
     var tgt = toLeg(scr), prev = cur; if (cur < 0) cur = tgt;
     /* critically soft, but speed-limited: End-key jumps become a warp run
        through every place instead of a teleport or a strobe */
@@ -11946,30 +12201,44 @@ var WORLD_COUNTRIES = [{"n":"Fiji","d":"M994.8 298.6L995.5 298.2L996.4 299L996 3
     vel += ((cur - (prev < 0 ? cur : prev)) / Math.max(d, .001) - vel) * (1 - Math.exp(-d * 7));
     px += (tpx - px) * (1 - Math.exp(-d * 3.5)); py += (tpy - py) * (1 - Math.exp(-d * 3.5));
     T += d; drift += d * G('spd') * (1 + ACI.audio().bass * .5);
-    try { if (render(false)) show(); } catch (e) { bail(e); return false; }
+    try { if (render(false)) show(); } catch (e) { bail(e); enrolled = false; return false; }
   }
   function sync() { /* one place decides: rolling, or a photograph */
     if (dead || !R || !R.first) return;
     if (curtain || ACI.rm()) { running = false; still(); return; }
-    if (!running) { running = true; lastT = 0; scr = window.scrollY; if (cur < 0) snapTo(); ACI.addTask(frame); }
+    if (!running) { running = true; lastT = 0; scr = window.scrollY; if (cur < 0) snapTo(); }
+    /* a context lost and restored in a hidden tab never let the old task leave */
+    if (!enrolled) { enrolled = true; ACI.addTask(frame); }
   }
 
+  /* What each half of the steps will ask for, so the driver can have it
+     compiled before the main thread ever waits on it. */
   function build() {
-    R = {}; var i = 0;
-    (function next() {
-      if (dead || !gl || gl.isContextLost()) return;
+    var me = ++builds, i = 0; R = {};
+    function next() {
+      if (dead || me !== builds || !R || !gl || gl.isContextLost()) return;
+      if (i === 4 && !R.late) {
+        R.late = true;
+        GL.warm(gl, [[PUF_VS, PUF_FS], [TER_VS, TER_FS], [STR_VS, STR_FS], [STK_VS, STK_FS], [TUN_VS, TUN_FS]], next);
+        return;
+      }
       try { steps[i](); } catch (e) { bail(e); return; }
       if (R.first && i === 3) { measure(); sync(); }
       if (++i < steps.length) setTimeout(next, 0);
       else if (!running) sync(); /* the photograph may need the late programs */
-    })();
+    }
+    GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SKY_FS], [GL.QUAD_VS, SHD_FS], [CITY_VS, CITY_FS], [PALM_VS, PALM_FS], [JET_VS, JET_FS], [ADD_VS, ADD_FS]]), next);
   }
   function start() {
     gl = GL.create(cv, { alpha: false, onLost: function () { running = false; root.classList.remove('gl-world'); R = null; },
-      onRestored: function () { gl.__q = null; cur = -1; build(); } });
+      onRestored: function () { cur = -1; if (A) build(); } });
     if (!gl) return;
-    try { A = assets(); } catch (e) { bail(e); return; }
-    build();
+    /* two slices: together they are a dropped beat in the cold open on a phone */
+    try { var n = bakeNoise(); } catch (e) { bail(e); return; }
+    setTimeout(function () {
+      try { A = assets(n); } catch (e) { bail(e); return; }
+      build();
+    }, 0);
   }
 
   window.addEventListener('scroll', function () {

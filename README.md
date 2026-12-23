@@ -24,7 +24,7 @@ All of it falls back to the original CSS/SVG/2D site where WebGL2 isn't availabl
 - CH 07 &middot; ACI TEXT: a working Ceefax-style teletext service — the company pages (capabilities, engagement terms, the operator) dialed by page number, colour keys, or keyboard, with a date-seeded HUBS TODAY page and a certain page that isn't in the index
 - CH 06 &middot; The Traffic Desk: contact as a working answering machine — traffic-class routing, message-as-tape with a TAPE REMAINING counter, spinning reels + VU meter, a live-composed mailto with the day's REF number, co-equal copy-transmission fallback, and an ejectable vCard contact card
 - Skywave Intercept: leave the radio on long enough and a numbers station cuts in — five two-figure groups that decode against TEXT P888 into the broadcast day's codeword (the desk knows the word)
-- The Remote: a Popover-API VCR remote in the HUD (`RC` chip) — punch channels 1–7, transport keys, FX/FM, share-a-channel, and the cheat index
+- The Remote: a Popover-API VCR remote in the HUD (`RC` chip) — punch channels 1–9, transport keys, FX/FM, share-a-channel, and the cheat index
 - Tape Remaining: a zero-JS CSS scroll-driven reel gauge in the HUD — scroll position is tape position (`animation-timeline: scroll()`)
 - Eject Sequence: flipping to Side B performs a cross-document View Transition (with Speculation-Rules prerender so the cut is instant); Firefox just navigates
 - Side B cruise control: an obvious &#9654; Press Play on the Night Drive title card (plus a dash chip) — the deck drives the whole journey itself in ~90 seconds, radio on; touching anything hands the wheel straight back

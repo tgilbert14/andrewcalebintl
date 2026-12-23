@@ -283,7 +283,7 @@
   var DIAL_FS = VIS + 'in vec2 q;in vec3 vp;out vec4 o;uniform vec3 sun;uniform float k;void main(){float V=vis(vp);if(V<.01)discard;float h=q.x*24./6.2831853,w=fwidth(h)*.8,f=abs(fract(h)-.5),e=fwidth(q.y);'
     + 'float maj=smoothstep(.5-w-.012,.5-.004,f),mn=smoothstep(.5-w*4.-.04,.5-.02,abs(fract(h*4.)-.5))*step(q.y,.35);'
     + 'float s=dot(normalize(vp.xz),normalize(sun.xz)),day=smoothstep(-.12,.12,s);float ln=smoothstep(e*1.6,0.,q.y)+smoothstep(e*1.6,0.,abs(q.y-.96))*.5;'
-    + 'vec3 c=mix(vec3(.62,.10,1.),vec3(.05,.85,1.),day);vec3 r=c*(ln*.7+maj*.75+mn*.4+.05);r+=vec3(1.,.70,.1)*smoothstep(1.,.75,acos(min(s,1.))/(.004+.03*q.y))*1.6;o=vec4(r*V*k,0.);}';
+    + 'vec3 c=mix(vec3(.62,.10,1.),vec3(.05,.85,1.),day);vec3 r=c*(ln*.7+maj*.75+mn*.4+.05);r+=vec3(1.,.70,.1)*smoothstep(1.,.75,acos(clamp(s,-1.,1.))/(.004+.03*q.y))*1.6;o=vec4(r*V*k,0.);}';
 
   /* Beacons: a = corner; inst: position, height, colour, phase */
   var BEAM_VS = 'in vec2 a;in vec4 i0,i1;uniform mat4 VP;uniform vec2 res;uniform float w;out vec2 q;out vec3 vp,vc;void main(){vec3 p=i0.xyz*(1.+i0.w*a.y);vec4 c=VP*vec4(p,1.),e=VP*vec4(i0.xyz*1.2,1.),b=VP*vec4(i0.xyz,1.);'
@@ -308,6 +308,10 @@
     + 'for(int i=-7;i<=7;i++){float f=float(i),g=exp(-f*f/18.),h=exp(-f*f/5.12);vec4 q=texture(s,v+d*px*f*.5*2.*st);a+=q.r*h;wa+=h;b+=texture(s,v+d*px*f*3.*st).g*g;wb+=g;}'
     + 'o=vec4(a/wa,b/wb,c.b,c.a);}';
   var SPLIT_FS = 'in vec2 v;out vec4 o;uniform sampler2D s;void main(){vec4 c=texture(s,v);o=vec4(c.r,c.r,c.g,c.b);}';
+
+  /* the planet's silhouette, depth only (see starMask) */
+  var MASK_VS = GL.QUAD_VS.replace('0.,1.)', '-1.,1.)');
+  var MASK_FS = 'in vec2 v;out vec4 o;uniform vec3 eye,R,U,F;uniform vec2 tan2,shift;void main(){o=vec4(0.);vec2 s=(v*2.-1.-shift)*tan2;vec3 d=normalize(F+R*s.x+U*s.y);float b=dot(eye,d);if(dot(eye,eye)-b*b>1.)discard;}';
 
   /* ---------- little models: flat-shaded triangle soup, +x forward, +y up ---------- */
   function soup(tris, boxes) {
@@ -398,7 +402,7 @@
   var sr = mk('p', 'gb-sr', stage); sr.setAttribute('aria-live', 'polite');
 
   /* ---------- state ---------- */
-  var gl = null, R = null, ok = false, on = false, visible = false, running = false, claimed = false, dead = false;
+  var gl = null, R = null, ok = false, on = false, visible = false, running = false, enrolled = false, claimed = false, dead = false;
   var W = 0, H = 0, coarseLayout = false, gov = null, sun = sunVec(), sunAt = 0;
   var cam = { lon: -74, lat: 22, z: 1, sx: 0, sy: 0 }, vel = { lon: 0, lat: 0 }, anim = null, idleAt = 0;
   var zGoal = 1, entered = false, reveal = 0, T = 0, last = 0, prevT = 0;
@@ -423,7 +427,8 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     }
-    var fbo = gl.createFramebuffer(), raw = tex(gl.RGBA8, gl.RGBA, rasterWorld(tw, th));
+    var fbo = gl.createFramebuffer(), raw = tex(gl.RGBA8, gl.RGBA, worldCv || rasterWorld(tw, th));
+    worldCv = null;
     var a = tex(gl.RGBA8, gl.RGBA, null, tw, th), b = tex(gl.RGBA8, gl.RGBA, null, tw, th);
     var split = GL.prog(gl, GL.QUAD_VS, SPLIT_FS), blur = GL.prog(gl, GL.QUAD_VS, BLUR_FS);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -477,7 +482,7 @@
     r.hiFor = -2;
     return r;
   }
-  var hiCv = null, hiCx = null;
+  var hiCv = null, hiCx = null, worldCv = null;
   function drawHi(i) {
     hiCx.setTransform(1, 0, 0, 1, 0, 0); hiCx.fillStyle = '#000'; hiCx.fillRect(0, 0, 1024, 512);
     if (i >= 0) {
@@ -494,24 +499,28 @@
     if (ok || dead) return ok;
     try {
       if (!countries) buildCountries();
-      if (!gl) gl = GL.create(canvas, {
-        onLost: function () { ok = false; lost = true; running = false; root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; hold(); },
-        onRestored: function () {
-          lost = false; R = null;
-          if (init()) { bar.hidden = false; bar.style.display = ''; if (want()) show(true); }
-        }
-      });
-      if (!gl) throw 0;
+      if (!open()) throw 0;
       gov = gov || GL.governor({});
       R = buildGL(); ok = true;
     } catch (e) {
+      if (gl && gl.isContextLost()) return false; /* onRestored will try again */
       /* No sphere: take the switch away too, or it offers a view we can't show */
       dead = true; ok = false; bar.remove(); stage.remove(); root.classList.remove('gl-globe');
       if (GL.force && e) console.error(e);
     }
     return ok;
   }
-  var lost = false;
+  function open() {
+    if (!gl) gl = GL.create(canvas, {
+        onLost: function () { ok = false; running = false; root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; hold(); },
+        onRestored: function () {
+          R = null;
+          if (!stage.parentNode) { bar.hidden = false; bar.style.display = ''; return; } /* still warming up: mount() builds it */
+          if (init()) { bar.hidden = false; bar.style.display = ''; if (want()) show(true); }
+        }
+    });
+    return gl;
+  }
   function want() { return ACI.store.get('aci_globe') !== '0'; }
 
   /* ---------- view switch ---------- */
@@ -547,7 +556,9 @@
     if (!claimed) return;
     if (ratio >= 0.3) enter(); /* also when the view is switched on mid-screen */
     if (rm()) { settle(); render(); return; }
-    if (!running) { running = true; last = 0; ACI.addTask(tick); }
+    if (!running) { running = true; last = 0; }
+    /* a context lost and restored in a hidden tab never let the old task leave */
+    if (!enrolled) { enrolled = true; ACI.addTask(tick); }
   }
   /* FX off lands wherever the motion was heading, never mid-gesture */
   function settle() {
@@ -735,6 +746,8 @@
   });
   function gap() { var k = Object.keys(ptrs); return Math.hypot(ptrs[k[0]][0] - ptrs[k[1]][0], ptrs[k[0]][1] - ptrs[k[1]][1]); }
   view.addEventListener('pointermove', function (e) {
+    /* pressed near the edge and let go outside: no pointerup came back here */
+    if (drag && e.pointerType === 'mouse' && !e.buttons) up(e, true);
     var p = local(e);
     if (e.pointerId in ptrs) ptrs[e.pointerId] = p;
     if (nPtr === 2 && pinch) { var g = gap(); if (g > 10) { zoomBy(g / pinch); cam.z = zGoal; pinch = g; } return; }
@@ -839,7 +852,7 @@
   /* ---------- simulation ---------- */
   var osdAt = 0, hovAt = 0;
   function tick(tms) {
-    if (!on || !ok || !visible || document.hidden || rm()) { running = false; hold(); return false; }
+    if (!on || !ok || !visible || document.hidden || rm()) { running = enrolled = false; hold(); return false; }
     var raw = last ? tms - last : 16, dt = Math.min(raw / 1000, 0.1), now = performance.now();
     if (last) gov.tick(raw);
     last = tms; T += dt;
@@ -1022,8 +1035,7 @@
     } else { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); }
   }
   function maskProg() {
-    return R.mask || (R.mask = GL.prog(gl, GL.QUAD_VS.replace('0.,1.)', '-1.,1.)'),
-      'in vec2 v;out vec4 o;uniform vec3 eye,R,U,F;uniform vec2 tan2,shift;void main(){o=vec4(0.);vec2 s=(v*2.-1.-shift)*tan2;vec3 d=normalize(F+R*s.x+U*s.y);float b=dot(eye,d);if(dot(eye,eye)-b*b>1.)discard;}'));
+    return R.mask || (R.mask = GL.prog(gl, MASK_VS, MASK_FS));
   }
 
   /* ---------- lifecycle ---------- */
@@ -1058,13 +1070,30 @@
     document.addEventListener('visibilitychange', wakeLoop);
     ACI.on('fx', wakeLoop);
   }
-  /* Rasterising a world and compiling its shaders is real work: do it on
-     approach, like the flat map does, not at load. */
+  /* Rasterising a world and compiling its shaders is real work. The section
+     sits one screen down, so "on approach" is already true at load: wait for
+     the cold open to finish, then prepare in slices with the flat map up. */
+  function warm() {
+    if (!want() || !open()) { mount(); return; }
+    var jobs = [buildCountries, function () { worldCv = rasterWorld(2048, 1024); }];
+    (function next() {
+      var j = jobs.shift();
+      if (j) idle(function () { try { j(); } catch (e) {} next(); });
+      else GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SPLIT_FS], [GL.QUAD_VS, BLUR_FS], [GL.QUAD_VS, PLANET], [RIB_VS, RIB_FS], [DIAL_VS, DIAL_FS], [BEAM_VS, BEAM_FS],
+        [PING_VS, PING_FS], [PT_VS, PT_FS], [STAR_VS, STAR_FS], [MESH_VS, MESH_FS], [CONE_VS, CONE_FS], [MASK_VS, MASK_FS]]), function () { idle(mount); });
+    })();
+  }
+  function idle(fn) { if (window.requestIdleCallback) requestIdleCallback(function () { fn(); }, { timeout: 400 }); else setTimeout(fn, 60); }
+  function afterCurtain(fn) {
+    var b = document.getElementById('boot'), went = false;
+    if (!b || b.classList.contains('out')) { fn(); return; }
+    ACI.on('boot', function () { if (!went) { went = true; setTimeout(fn, 500); } });
+  }
   try {
     var near = new IntersectionObserver(function (es) {
       if (!es.some(function (e) { return e.isIntersecting; })) return;
-      near.disconnect(); mount();
+      near.disconnect(); afterCurtain(warm);
     }, { rootMargin: '900px 0px' });
     near.observe(document.getElementById('fleet') || frame);
-  } catch (e) { mount(); }
+  } catch (e) { afterCurtain(warm); }
 })();

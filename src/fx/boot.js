@@ -163,8 +163,48 @@
         Promise.all(['40px Yellowtail', '40px VT323', '40px Audiowide'].map(function (f) { return document.fonts.load(f); })).then(go, go);
       } catch (e) { go(); }
       setTimeout(go, 400);
+    },
+    /* GL.warm compiles off the main thread where it can; where it can not,
+       linking one program per tick keeps a scroll alive through a cold build.
+       A job returning false abandons the rest. */
+    slices: function (jobs, done, bad) {
+      var i = 0;
+      (function next() {
+        try {
+          if (i === jobs.length) { done(); return; }
+          if (jobs[i++]() !== false) setTimeout(next, 12);
+        } catch (e) { bad(e); }
+      })();
     }
   };
+})();
+
+/* ============================================================
+   THE DOORMAN. A press that skips the intro must do only that. The house
+   drops the curtain on pointerdown, so the click that follows lands on
+   whatever was behind it, and the film cuts a real hole in the curtain that
+   presses fall straight through. Works for the plain blue screen too.
+   ============================================================ */
+(function () {
+  'use strict';
+  var boot = document.getElementById('boot'), ours = false;
+  if (!boot) return;
+  function up() { return boot.isConnected && !boot.classList.contains('out'); }
+  addEventListener('pointerdown', function (e) {
+    ours = up();
+    if (!ours || boot.contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (window.ACI && ACI.endBoot) ACI.endBoot();
+  }, true);
+  /* detail 0 is a keyboard or scripted click: never part of this press */
+  addEventListener('click', function (e) {
+    if (!ours || !e.detail) return;
+    ours = false; e.preventDefault(); e.stopPropagation();
+  }, true);
+  /* "Press any key" is mostly Space, which also pages the document down */
+  addEventListener('keydown', function (e) {
+    if (up() && /^( |Spacebar|Enter|Page(Up|Down)|Home|End|Arrow(Up|Down))$/.test(e.key)) e.preventDefault();
+  }, true);
 })();
 
 /* ============================================================
@@ -183,7 +223,9 @@
   /* ?bt=2.1 holds the film on one frame (capture rig only) */
   var fz = GL.force && /[?&]bt=([0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
   var born = performance.now();
-  window.ACI_BOOT_MS = fz !== null ? 1e9 : 4600; /* the house's hard stop, film finished or not */
+  /* the house's hard stop: the plain curtain's own length until there is a
+     film to show, then roll() extends it by one showing */
+  window.ACI_BOOT_MS = fz !== null ? 1e9 : GL.force ? 9000 : 1800;
 
   var clamp = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; };
   var seg = function (t, a, b) { return clamp((t - a) / (b - a)); };
@@ -223,7 +265,7 @@
     ' if(q.y<hz){float z=.06/(hz-q.y+.004);vec2 g=vec2((q.x-.5)*z*uAsp*5.,z*4.+uTime*1.6);vec2 f=fwidth(g);vec2 l=smoothstep(f*1.5+.04,f*.3,abs(fract(g-.5)-.5));c=mix(vec3(.05,.0,.13),vec3(.55,.02,.5),smoothstep(.1,.0,hz-q.y));c+=vec3(1.,.15,.95)*max(l.x,l.y)*.75;}return c;}',
     'void main(){vec2 p=(v-.5)*uQ.xy;float d=rr(p,uQ.xy*.5,uQ.z);if(d>0.)discard;',
     ' vec2 c0=v-.5;vec2 q=.5+c0*(1.+dot(c0,c0)*.16);',
-    ' float row=floor(q.y*96.),band=exp(-pow((fract(q.y*.8+uTime*.95)-.5)*5.,2.));float tr=uP.z;',
+    ' float row=floor(q.y*96.),bq=(fract(q.y*.8+uTime*.95)-.5)*5.,band=exp(-bq*bq);float tr=uP.z;',
     ' q.x+=(hash2(vec2(row,floor(uTime*30.)))-.5)*.16*tr*band+sin(q.y*30.+uTime*22.)*.006*tr;',
     ' vec3 blue=vec3(.085,.010,.80);vec4 tx=texture(uTex,q);blue=mix(blue,vec3(.96,.95,1.),tx.a);',
     ' float wipe=smoothstep(uP.w*1.25-.2,uP.w*1.25,1.-q.y+(hash2(vec2(row,3.))-.5)*.16);vec3 c=mix(pic(q),blue,uP.w<=0.?1.:wipe);',
@@ -241,9 +283,9 @@
   /* the room: hot light through venetian blinds on the back wall, wet floor */
   var FS_ROOM = [
     'in vec2 v;out vec4 o;uniform vec3 uEye,uX,uY,uZ;uniform vec2 uTan;uniform vec3 uCrt;uniform float uOn,uTime,uFloor;',
-    'void main(){vec2 n=v*2.-1.;vec3 d=normalize(uX*n.x*uTan.x+uY*n.y*uTan.y-uZ);vec3 c;',
+    'float sq(float x){return x*x;}void main(){vec2 n=v*2.-1.;vec3 d=normalize(uX*n.x*uTan.x+uY*n.y*uTan.y-uZ);vec3 c;',
     ' if(d.y<-.0005&&uEye.z+d.z*(uEye.y/-d.y)>-5.){vec3 p=uEye+d*(uEye.y/-d.y);float r=length(p.xz-vec2(0.,1.6));',
-    '  c=vec3(.016,.004,.036)+uCrt*.42*exp(-r*.62)*smoothstep(.9,1.6,p.z)+vec3(.55,.04,.45)*.18*uOn*exp(-pow((p.x+4.6)*.5,2.))+vec3(.0,.35,.5)*.16*uOn*exp(-pow((p.x-4.8)*.5,2.));o=vec4(c,mix(.55,1.,smoothstep(3.,7.,r)));',
+    '  c=vec3(.016,.004,.036)+uCrt*.42*exp(-r*.62)*smoothstep(.9,1.6,p.z)+vec3(.55,.04,.45)*.18*uOn*exp(-sq((p.x+4.6)*.5))+vec3(.0,.35,.5)*.16*uOn*exp(-sq((p.x-4.8)*.5));o=vec4(c,mix(.55,1.,smoothstep(3.,7.,r)));',
     '  if(uFloor<.5)discard;return;}',
     ' if(uFloor>.5)discard;',
     ' vec3 p=uEye+d*((-5.-uEye.z)/min(d.z,-.01));vec2 q=p.xy;c=mix(vec3(.030,.006,.070),vec3(.012,.003,.034),smoothstep(0.,7.,q.y));',
@@ -264,30 +306,45 @@
   ].join('\n');
   var FS_DOT = 'in vec2 v;in vec3 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC*exp(-r*2.6)*step(r,1.),0.);}';
 
+  var LIT = GL.NOISE + K.ENV + FS_LIT, LIST = [[K.VS, LIT], [VS_RECT, GL.NOISE + FS_TUBE], [VS_RECT, FS_LCD], [GL.QUAD_VS, FS_ROOM], [VS_DOT, FS_DOT]];
   K.fonts(function () {
     if (!boot.isConnected || boot.classList.contains('out')) return;
     var cv = document.createElement('canvas'), film = null;
     cv.className = 'bt-gl'; cv.setAttribute('aria-hidden', 'true');
     boot.insertBefore(cv, boot.firstChild);
     var gl = GL.create(cv, { onLost: function () { film = null; quit(); } });
-    try { film = gl && shoot(gl, cv); } catch (e) { if (GL.force) console.error('boot', e); film = null; }
-    if (!film) { quit(); return; }
-    var t = 0, last = 0, n = 0, slow = 0, asked = false;
-    ACI.addTask(function (now) {
-      if (!film) return false;
-      /* gone, or fading because someone pressed a key: strike the set */
-      if (!boot.isConnected) { strike(); return false; }
-      var dt = last ? (now - last) / 1000 : 0; last = now;
-      t = fz !== null ? fz : t + Math.min(dt, 0.1);
-      n++; if (n > 3 && dt > 0.11) slow++;
-      film(t, dt);
-      if (n === 1) root.classList.add('gl-boot');
-      /* nobody can see the world until the glass opens: let it rest until then */
-      if (n === 1) ACI.claim('boot', true); else if (t > OPEN - 0.3) ACI.claim('boot', false);
-      if (t > SLAM + 0.06) boot.classList.add('bt-play');
-      /* a slideshow is not a cold open; let them in */
-      if (!asked && fz === null && (t >= END || (slow > 6 && !GL.force))) { asked = true; dismiss(); }
+    if (!gl) { quit(); return; }
+    /* A slow compiler has already used up the visitor's patience: the blue
+       screen was the intro, so do not start a film on top of it. */
+    var late = function () { return performance.now() - born > 1800 && !GL.force; };
+    GL.warm(gl, GL.POST.concat(LIST), function () {
+      /* skipped, lost or timed out while the shaders were cooking */
+      if (!boot.isConnected || boot.classList.contains('out') || gl.isContextLost() || late()) { quit(); return; }
+      try { film = shoot(gl, cv); } catch (e) { if (GL.force) console.error('boot', e); film = null; }
+      if (film && !late()) roll(); else quit();
     });
+    function roll() {
+      var t = 0, last = 0, n = 0, slow = 0, asked = false;
+      ACI.addTask(function (now) {
+        if (!film) return false;
+        /* gone, or fading because someone pressed a key: strike the set */
+        if (!boot.isConnected) { strike(); return false; }
+        var dt = last ? (now - last) / 1000 : 0; last = now;
+        t = fz !== null ? fz : t + Math.min(dt, 0.1);
+        n++; if (n > 3 && dt > 0.11) slow++;
+        film(t, dt);
+        if (n === 1) {
+          root.classList.add('gl-boot');
+          /* the picture gets its full length however long the shaders took */
+          if (fz === null) window.ACI_BOOT_MS = performance.now() - born + 4400;
+        }
+        /* nobody can see the world until the glass opens: let it rest until then */
+        if (n === 1) ACI.claim('boot', true); else if (t > OPEN - 0.3) ACI.claim('boot', false);
+        if (t > SLAM + 0.06) boot.classList.add('bt-play');
+        /* a slideshow is not a cold open; let them in */
+        if (!asked && fz === null && (t >= END || ACI.rm() || (slow > 6 && !GL.force))) { asked = true; dismiss(); }
+      });
+    }
     function dismiss() {
       if (ACI.endBoot) ACI.endBoot();
       else boot.dispatchEvent(new Event('pointerdown'));
@@ -297,6 +354,8 @@
       ACI.claim('boot', false);
       root.classList.remove('gl-boot'); boot.style.clipPath = '';
       if (cv.parentNode) cv.parentNode.removeChild(cv);
+      film = null;
+      var x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
       window.ACI_BOOT_MS = Math.max(1800, performance.now() - born);
       if (performance.now() - born > 1800) dismiss();
     }
@@ -309,9 +368,7 @@
   });
 
   function shoot(gl, cv) {
-    var N = GL.NOISE + K.ENV;
-    var pLit = GL.prog(gl, K.VS, N + FS_LIT), pTube = GL.prog(gl, VS_RECT, GL.NOISE + FS_TUBE), pLcd = GL.prog(gl, VS_RECT, FS_LCD),
-      pRoom = GL.prog(gl, GL.QUAD_VS, FS_ROOM), pDot = GL.prog(gl, VS_DOT, FS_DOT);
+    var made = LIST.map(function (d) { return GL.prog(gl, d[0], d[1]); }), pLit = made[0], pTube = made[1], pLcd = made[2], pRoom = made[3], pDot = made[4];
     var post = GL.post(gl), va = gl.createVertexArray(), I4 = M.ident();
     var PLA = { c: [0.15, 0.125, 0.23], m: 0.12, r: 0.30 }, CHR = { c: [0.92, 0.92, 0.98], m: 1, r: 0.10 }, GUN = { c: [0.30, 0.28, 0.40], m: 0.85, r: 0.30 };
     var SHL = { c: [0.045, 0.036, 0.075], m: 0.1, r: 0.24, k: 1 }, DRK = { c: [0.012, 0.008, 0.022], m: 0, r: 0.9 };

@@ -66,7 +66,9 @@ URL. Placeholders of the form double-underscore CAPS double-underscore are reser
 `supported() create(canvas,{alpha,antialias,onLost,onRestored}) prog(gl,vs,fs)
 quad(gl) QUAD_VS mesh(gl,prog,attrs,idx) box() post(gl,opts) governor(opts) m4 NOISE
 mulberry coarse force`. Scenes render through `post` (MSAA, HDR when available,
-bloom pyramid, aberration/grain/vignette grade). Canvas sizing always goes through
+bloom pyramid, aberration/grain/vignette grade). Build shaders with `GL.warm(gl, GL.POST.concat([[vs, fs, attribs?], ...]), done)`
+so the page never freezes on a compile, and hand back to the fallback when
+`governor.beaten()` says the device can't keep up. Canvas sizing always goes through
 `governor`, which trades resolution for frame rate.
 
 ## Debug switches

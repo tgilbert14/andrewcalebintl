@@ -225,6 +225,7 @@ html.rm .hero-cue { animation: none; }
   text-shadow: 0 0 8px var(--acc, transparent);
   display: block; margin-bottom: 8px;
 }
+.ethos-item:nth-child(2) .idx { color: #ff7bff; } /* pure magenta is under 3:1 on night */
 .ethos-item h3 {
   font-family: var(--font-display);
   font-weight: 400;
@@ -830,6 +831,8 @@ html:not(.js) .tt-panel { display: none; }
 html:not(.js) .rc-js { display: none; }
 html:not(.js) .boot { display: none; }
 html:not(.js) .fleet-actions { display: none; }
+html:not(.js) #fxBtn, html:not(.js) #audioBtn,
+html:not(.js) #copyEmail, html:not(.js) #rewBtn { display: none; }
 .desk { margin-top: 4px; }
 .desk-class {
   border: 1px solid rgba(255,204,0,.35);

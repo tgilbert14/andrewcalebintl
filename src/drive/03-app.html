@@ -16,12 +16,14 @@
      FX on the referring page — re-read at activation. */
   if (document.prerendering) {
     document.addEventListener('prerenderingchange', function () {
-      var p2 = store.get('aci_fx');
-      if (p2 === '0') RM = true;
-      else if (p2 === '1') RM = false;
-      else { try { RM = rmMq ? rmMq.matches : false; } catch (e) {} }
-      document.documentElement.classList.toggle('rm', RM);
+      syncFx();
     });
+  }
+  /* ...and so does a page coming back out of the back/forward cache */
+  addEventListener('pageshow', function (e) { if (e.persisted) syncFx(); });
+  function syncFx() {
+    var p2 = store.get('aci_fx');
+    applyRM(p2 === '0' ? true : (p2 === '1' ? false : !!(rmMq && rmMq.matches)));
   }
 
   var COARSE = false;
@@ -131,13 +133,14 @@
       var ok = false;
       try {
         ok = B3D.init(gl3d, {
+          onReady: function () { use3d = 2; lastDrawnT = -9; },
+          onFail: flat,
           onLost: flat,
           onRestored: function () { use3d = 2; root.classList.add('gl-drive'); lastDrawnT = -9; },
           onRepaint: function () { lastDrawnT = -9; } /* sign faces arrived: postcards redraw */
         });
       } catch (e) {}
-      if (!ok) { flat(); return; }
-      use3d = 2; lastDrawnT = -9;
+      if (!ok) flat();
     }); });
   }
   function draw3d(T, time, rm) {
@@ -154,7 +157,13 @@
 
   function resizeCanvas() {
     W = innerWidth; H = innerHeight;
-    if (use3d) { lastDrawnT = -9; return; } /* the governor sizes that canvas itself */
+    if (use3d) {
+      /* the governor sizes that canvas itself. Its box is 100vh, which on a
+         phone is taller than innerHeight while the URL bar shows: render for
+         the box, or the picture is stretched and rebuilt as the bar slides */
+      W = gl3d.clientWidth || W; H = gl3d.clientHeight || H;
+      lastDrawnT = -9; return;
+    }
     DPR = Math.min(devicePixelRatio || 1, COARSE ? 1.5 : 2);
     /* Backing-store budget: the finale is ~4 full-viewport alpha passes
        (sky + sun glow + grid wash + whiteout); cap total pixels so a
@@ -936,6 +945,7 @@
         /* behind the end card the frame is 94% white: draw it, but lazily */
         if (curT < 5.995 || (skip3 = (skip3 + 1) % 4) === 0) draw3d(curT, time, false);
         B3D.tick(rawDt);
+        if (B3D.beaten()) { B3D.quit(); flat(); } /* smallest picture and still a slideshow */
       } else if (!use3d) render(curT, time);
       paintDrift(driftTent(curT));
     }
@@ -1569,35 +1579,29 @@
     fxBtn.textContent = RM ? 'FX [Off]' : 'FX [On]';
     fxBtn.setAttribute('aria-pressed', RM ? 'false' : 'true');
   }
-  if (fxBtn) {
-    applyFxUI();
-    fxBtn.addEventListener('click', function () {
-      RM = !RM;
-      document.documentElement.classList.toggle('rm', RM);
-      store.set('aci_fx', RM ? '0' : '1');
-      applyFxUI();
-      lastStaticIx = -1; lastDrawnT = -9;
-      if (driftC) driftC.style.opacity = 0;
-      if (RM) {
-        /* stale inline motion residue would freeze the slideshow off-pose */
-        scenes.forEach(function (s) { s.style.removeProperty('--drift'); });
-        car.style.removeProperty('transform');
-      }
-    });
-  }
-  /* OS reduced-motion flipped mid-session: follow it unless the visitor made
-     an explicit FX choice this session (the session choice wins, Side A law). */
-  if (rmMq && rmMq.addEventListener) rmMq.addEventListener('change', function (e) {
-    if (store.get('aci_fx') !== null) return;
-    RM = e.matches;
+  function applyRM(v) {
+    RM = v;
     document.documentElement.classList.toggle('rm', RM);
     applyFxUI();
     lastStaticIx = -1; lastDrawnT = -9;
     if (driftC) driftC.style.opacity = 0;
     if (RM) {
+      /* stale inline motion residue would freeze the slideshow off-pose */
       scenes.forEach(function (s) { s.style.removeProperty('--drift'); });
       car.style.removeProperty('transform');
     }
+  }
+  if (fxBtn) {
+    applyFxUI();
+    fxBtn.addEventListener('click', function () {
+      applyRM(!RM);
+      store.set('aci_fx', RM ? '0' : '1');
+    });
+  }
+  /* OS reduced-motion flipped mid-session: follow it unless the visitor made
+     an explicit FX choice this session (the session choice wins, Side A law). */
+  if (rmMq && rmMq.addEventListener) rmMq.addEventListener('change', function (e) {
+    if (store.get('aci_fx') === null) applyRM(e.matches);
   });
 
   /* ---------- Cheat: same code, new reward — TURBO ---------- */
@@ -1715,6 +1719,8 @@
        movement) — force instant stepping while the deck drives */
     document.documentElement.style.scrollBehavior = on ? 'auto' : '';
     if (on) {
+      /* PLAY at the very end of the tape rewinds it first */
+      if (scrollY >= document.documentElement.scrollHeight - innerHeight - 2) scrollTo(0, 0);
       cruiseFloat = scrollY;
       /* pressing PLAY on a tape deck plays the sound too — a real
          activation, so the resume is legal; prior explicit off wins */
@@ -1726,12 +1732,14 @@
   if (cruiseBtn) cruiseBtn.addEventListener('click', function () { setCruise(!cruising); });
   /* taking the wheel disengages instantly */
   addEventListener('wheel', function () { setCruise(false); }, { passive: true });
-  addEventListener('touchstart', function () { setCruise(false); }, { passive: true });
-  addEventListener('pointerdown', function (e) {
-    /* dash controls (FM/FX) and the play keys themselves don't count */
+  function grab(e) {
+    /* dash controls (FM/FX) and the play keys themselves don't count: a tap
+       on Stop that already stopped here would start again on its click */
     if (e.target && e.target.closest && e.target.closest('.dash, .btn-play')) return;
     setCruise(false);
-  }, true);
+  }
+  addEventListener('touchstart', grab, { passive: true });
+  addEventListener('pointerdown', grab, true);
   var CRUISE_KEYS = { 'ArrowDown': 1, 'ArrowUp': 1, 'PageDown': 1, 'PageUp': 1, ' ': 1, 'Spacebar': 1, 'Home': 1, 'End': 1, 'Escape': 1 };
   addEventListener('keydown', function (e) {
     if (!cruising) return;

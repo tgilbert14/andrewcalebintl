@@ -78,7 +78,16 @@
     if (play && !R.on()) R.set(true);
     sync();
   }
-  function toggle() { S.tap[R.on() ? 2 : 1] = 1; R.set(!R.on()); sync(); }
+  var pressed = 0;
+  function press() { pressed = performance.now() / 1000; }
+  elPlay.addEventListener('pointerdown', press); stage.addEventListener('pointerdown', press);
+  function toggle() {
+    /* the first press after a scroll may already have started the radio on
+       pointerdown (the house primer); its click must not stop it again */
+    var from = pressed || performance.now() / 1000; pressed = 0;
+    if (R.on() && T0 > from - 0.45) return;
+    S.tap[R.on() ? 2 : 1] = 1; R.set(!R.on()); sync();
+  }
   elPlay.addEventListener('click', toggle);
   $('dkPrev').addEventListener('click', function () { S.tap[0] = 1; pick(R.index() + TR.length - 1); });
   $('dkNext').addEventListener('click', function () { S.tap[3] = 1; pick(R.index() + 1); });
@@ -113,12 +122,16 @@
     if (d < LOCK && i !== R.index()) { R.tune(i); sync(); }
     once();
   });
-  elTune.addEventListener('change', function () {
+  function settle() {
+    if (!S.hold) return;
     var i = nearest(parseFloat(elTune.value));
     S.hold = false; hissEnd();
     if (i !== R.index()) R.tune(i);
     sync();
-  });
+  }
+  elTune.addEventListener('change', settle);
+  /* no change event fires when a drag ends exactly where it began */
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { elTune.addEventListener(ev, settle); });
   /* Arrow keys walk from station to station; 300 presses of static is not a feature. */
   elTune.addEventListener('keydown', function (e) {
     var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
@@ -301,7 +314,7 @@
     '  vec3 R=reflect(-V,normalize(vec3((v-.5)*vec2(.22,.16),1.)));c+=env(R,.16)*(.10+.12*t.a);',
     ' }else{',
     /* glass: only its reflections exist; a slight dome bends them */
-    '  vec3 N=normalize(vec3((v-.5)*vec2(.62,.40),1.));vec3 R=reflect(-V,N);float f=.05+.5*pow(1.-max(dot(N,V),0.),3.);',
+    '  vec3 N=normalize(vec3((v-.5)*vec2(.62,.40),1.));vec3 R=reflect(-V,N);float f=.05+.5*pow(1.-clamp(dot(N,V),0.,1.),3.);',
     '  c=env(R,.03)*f*1.35;float s=v.x*uR.z-v.y*uR.w*.55+uEye.x*.16;float w=uR.z;',
     '  c+=vec3(.75,.80,1.)*(band(s,w*.10,w*.22,.02)*.055+band(s,w*.26,w*.30,.015)*.04)*smoothstep(-.1,1.,v.y);',
     '  al=.02;',
@@ -343,11 +356,11 @@
     ' c+=vec3(.85,.05,.95)*ln*(.26+.20*uPow)*exp(-d*.018);',
     /* broken sun path on the wet floor */
     ' float rip=vnoise(vec2(vP.x*1.4,vP.z*5.+uTime*.35));',
-    ' float sx=exp(-pow(vP.x/(3.4+.12*max(0.,-vP.z)),2.));c+=mix(vec3(1.,.10,.55),vec3(1.,.42,.40),rip)*sx*smoothstep(.42,.9,rip+.25)*smoothstep(4.,-14.,vP.z)*(.42+.25*uBass);',
+    ' float sq=vP.x/(3.4+.12*max(0.,-vP.z)),sx=exp(-sq*sq);c+=mix(vec3(1.,.10,.55),vec3(1.,.42,.40),rip)*sx*smoothstep(.42,.9,rip+.25)*smoothstep(4.,-14.,vP.z)*(.42+.25*uBass);',
     ' vec2 a=vec2(uS0.x,.9),b=vec2(uS1.x,.9);float da=length((vP.xz-a)*vec2(1.,.72)),db=length((vP.xz-b)*vec2(1.,.72));',
     ' float fr=step(.0,vP.z);c+=(vec3(1.,.05,.80)*exp(-da*da*.42)+vec3(0.,.70,1.)*exp(-db*db*.42))*(.05+uPow*(.18+.40*uBeat));',
     /* each kick sends one ring out across the glass */
-    ' float w=uKick*7.5;float rg=exp(-pow((min(da,db)-w)*2.4,2.))*exp(-uKick*3.2)*uPow;c+=mix(vec3(1.,.1,.85),vec3(0.,.8,1.),step(db,da))*rg*.75;',
+    ' float w=uKick*7.5;float rq=(min(da,db)-w)*2.4,rg=exp(-rq*rq)*exp(-uKick*3.2)*uPow;c+=mix(vec3(1.,.1,.85),vec3(0.,.8,1.),step(db,da))*rg*.75;',
     ' vec2 e=max(abs(vP.xz)-uBox,0.);c*=mix(.25,1.,smoothstep(.0,.7,length(e)));',
     ' o=vec4(c,mix(.26,1.,smoothstep(1.5,8.,length(e)))) ;}'
   ].join('\n');
@@ -378,19 +391,29 @@
   ].join('\n');
   var FS_DOT = 'in vec2 v;in vec4 vC;out vec4 o;void main(){float r=dot(v,v);o=vec4(vC.rgb*exp(-r*3.2)*step(r,1.),0.);}';
 
-  function build3d() {
+  var gen = 0;
+  function build3d(done, bad) {
     var cv = $('dkGl'), lost = false;
-    var gl = GL.create(cv, { onLost: function () { lost = true; drop(); }, onRestored: function () {
+    var gl = GL.create(cv, { onLost: function () { lost = true; gen++; building = false; drop(); }, onRestored: function () {
         /* the engine caches its quad on the context object, and that VAO died
            with the old generation */
-        lost = false; gl.__q = null; three = null; prime();
+        lost = false; gl.__q = null; three = null; gen++; building = false; prime();
       } });
-    if (!gl) return null;
-    var N = GL.NOISE + K.ENV;
-    var pLit = GL.prog(gl, K.VS, N + FS_LIT), pFace = GL.prog(gl, VS_FACE, N + FS_FACE),
-      pTer = GL.prog(gl, GL.NOISE + VS_TER, FS_TER), pFlo = GL.prog(gl, VS_FLOOR, GL.NOISE + FS_FLOOR),
-      pSky = GL.prog(gl, GL.QUAD_VS, GL.NOISE + FS_SKY), pDot = GL.prog(gl, VS_DOT, FS_DOT);
-    var post = GL.post(gl), gov = GL.governor({ px: GL.coarse ? 1.0e6 : 1.9e6 });
+    if (!gl || gl.isContextLost()) { bad(); return; }
+    var N = GL.NOISE + K.ENV, P = {}, my = gen, src = {
+      lit: [K.VS, N + FS_LIT], face: [VS_FACE, N + FS_FACE], ter: [GL.NOISE + VS_TER, FS_TER],
+      flo: [VS_FLOOR, GL.NOISE + FS_FLOOR], sky: [GL.QUAD_VS, GL.NOISE + FS_SKY], dot: [VS_DOT, FS_DOT]
+    }, names = Object.keys(src);
+    /* gen moves on when the context dies: whatever was half built goes with it */
+    function job(fn) { return function () { if (my !== gen) return false; fn(); }; }
+    GL.warm(gl, GL.POST.concat(names.map(function (k) { return src[k]; })), function () {
+      K.slices(names.map(function (k) { return job(function () { P[k] = GL.prog(gl, src[k][0], src[k][1]); }); })
+        .concat(job(function () { P.post = GL.post(gl); })),
+      function () { if (my === gen) done(scene(cv, gl, P, function () { return lost || my !== gen; })); }, bad);
+    });
+  }
+  function scene(cv, gl, P, gone) {
+    var pLit = P.lit, pFace = P.face, pTer = P.ter, pFlo = P.flo, pSky = P.sky, pDot = P.dot, post = P.post, gov = GL.governor({ px: GL.coarse ? 1.0e6 : 1.9e6 });
     var empty = gl.createVertexArray();
     var L = null, g = {}, tx = {}, W = 0, H = 0, cam = {}, holes = null;
     var eye = [0, 0, 14], yaw = 0, pit = 0, ty = 0, tp = 0;
@@ -707,8 +730,10 @@
 
     var lastRow = 0;
     function draw(dt, still) {
-      if (lost || !L) return;
+      if (gone() || !L) return;
       gov.fit(cv, W, H); gov.tick(dt * 1000);
+      /* lowest resolution and still a slideshow: the flat deck is the better show */
+      if (gov.beaten() && !GL.force) { retired = true; gen++; drop(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return; }
       var w = cv.width, h = cv.height, asp = w / h;
       /* one row of history per ~50 ms, whatever the frame rate */
       frac += dt * 19;
@@ -856,13 +881,14 @@
   /* ---------- who draws, and when ---------- */
   var view = flat, vis = false, near = false, running = false, last = 0;
   function drop() { root.classList.remove('gl-deck'); three = null; view = flat; ACI.claim('deck', false); flat.resize(); once(); }
+  var building = false, retired = false;
   function prime() {
-    if (three || !near) return;
+    if (three || building || retired || !near) return;
     if (!GL || !K || !GL.supported()) return;
+    building = true;
     K.fonts(function () {
-      if (three) return;
-      try { three = build3d(); } catch (e) { if (GL.force) console.error('deck', e); three = null; }
-      if (three) { view = three; ACI.claim('deck', vis); once(); }
+      build3d(function (v) { building = false; view = three = v; ACI.claim('deck', vis); once(); },
+        function (e) { building = false; if (GL.force && e) console.error('deck', e); });
     });
   }
   function frame(t) {
@@ -888,7 +914,7 @@
       queued = false;
       if (running) return;
       if (ACI.rm() || !vis) { step(0.016, true); view.draw(0.016, true); }
-      go();
+      if (!ACI.rm()) go(); /* go() asks for a still when motion is off: that way lies a loop */
     });
   }
   try {
