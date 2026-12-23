@@ -51,6 +51,7 @@
       if (o.onLost) o.onLost();
     });
     canvas.addEventListener('webglcontextrestored', function () {
+      gl.__q = null; /* the cached quad VAO died with the old context */
       if (o.onRestored) o.onRestored();
     });
     return gl;
@@ -191,7 +192,7 @@
     function drop() {
       if (res) chain.concat([res]).forEach(function (x) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
       if (fb) { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rbC); gl.deleteRenderbuffer(rbD); }
-      fb = rbC = rbD = res = null; chain = [];
+      fb = rbC = rbD = res = null; chain = []; W = H = 0;
     }
     function size(w, h) {
       if (w === W && h === H) return;

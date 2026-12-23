@@ -106,8 +106,55 @@
   var rearH = 0; /* carRear layout height, cached — never read layout in the frame loop */
   var spriteW = 0, spriteH = 0, spriteTimer = 0;
 
+  /* ---------- the 3D set (src/drive/fx/world3d.js) ----------
+     use3d: 0 = the flat 2D drive below, 1 = warming up behind the sunset,
+     2 = on air. Anything that goes wrong (no WebGL2, a shader that will not
+     compile, a lost context) lands back on 0, which is the original drive,
+     complete. */
+  var B3D = window.ACI && ACI.B3D, use3d = 0;
+  var gl3d = $('#world3d'), root = document.documentElement;
+  var st3 = { dt: 0, v: 0, d: 0, bass: 0, rm: false, turbo: false, braking: false, lit: 0 };
+  var DRIFT_M = 0.28; /* the idle roll, 85 px/s in the flat world, is 24 m/s here */
+  function flat() {
+    use3d = 0;
+    root.classList.remove('gl-drive', 'gl-pending');
+    resizeCanvas();
+    if (car) { carOp = rearOp = -1; } /* force the DOM car to restate itself */
+    lastStaticIx = -1;
+  }
+  function start3d() {
+    if (!B3D || !gl3d || !B3D.supported()) return;
+    use3d = 1;
+    root.classList.add('gl-pending');
+    /* two frames of sunset first: the page paints, then the shaders compile */
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      var ok = false;
+      try {
+        ok = B3D.init(gl3d, {
+          onLost: flat,
+          onRestored: function () { use3d = 2; root.classList.add('gl-drive'); lastDrawnT = -9; },
+          onRepaint: function () { lastDrawnT = -9; } /* sign faces arrived: postcards redraw */
+        });
+      } catch (e) {}
+      if (!ok) { flat(); return; }
+      use3d = 2; lastDrawnT = -9;
+    }); });
+  }
+  function draw3d(T, time, rm) {
+    st3.W = W; st3.H = H; st3.rm = rm;
+    /* postcards ignore the idle roll so a track always shows one picture */
+    st3.d = T * B3D.KM + (rm ? 0 : driftDist * DRIFT_M);
+    var ok = false;
+    try { ok = B3D.render(T, time, st3); } catch (e) { if (window.console) console.error('B3D', e); }
+    if (!ok) { flat(); return; }
+    if (!root.classList.contains('gl-drive')) {
+      root.classList.add('gl-drive'); root.classList.remove('gl-pending');
+    }
+  }
+
   function resizeCanvas() {
     W = innerWidth; H = innerHeight;
+    if (use3d) { lastDrawnT = -9; return; } /* the governor sizes that canvas itself */
     DPR = Math.min(devicePixelRatio || 1, COARSE ? 1.5 : 2);
     /* Backing-store budget: the finale is ~4 full-viewport alpha passes
        (sky + sun glow + grid wash + whiteout); cap total pixels so a
@@ -799,9 +846,18 @@
   var carHit = $('#carHit');
   if (carHit) carHit.addEventListener('pointerdown', function () {
     car.classList.add('lit');
+    st3.lit = 1; /* the 3D lamps swell and settle: a glow, not a strobe */
     setTimeout(function () { car.classList.remove('lit'); }, 1400);
     if (AE.horn) AE.horn();
   });
+
+  /* in 3D the tap target rides on the projected car */
+  var hitS = '';
+  function hitUpdate() {
+    if (!carHit) return;
+    var h = B3D.hit, s = h.s > 20 ? 'translate(' + (h.x - 100).toFixed(0) + 'px,' + (h.y - 50).toFixed(0) + 'px) scale(' + clamp(h.s / 100, 0.3, 3).toFixed(2) + ')' : 'translate(-999px,0)';
+    if (s !== hitS) { hitS = s; carHit.style.transform = s; }
+  }
 
   /* ============================================================
      MAIN LOOP
@@ -809,11 +865,12 @@
   var lastNow = performance.now();
   var velSm = 0, lastY = scrollY, mphShown = '';
   var turboLeft = 0, idleSpeed = 85;
-  var lastStaticIx = -1;
+  var lastStaticIx = -1, skip3 = 0, lastPos = null;
 
   function frame(now) {
     requestAnimationFrame(frame);
-    var dt = clamp((now - lastNow) / 1000, 0, 0.05);
+    var rawDt = now - lastNow;
+    var dt = clamp(rawDt / 1000, 0, 0.05);
     lastNow = now;
     var time = now / 1000;
 
@@ -846,6 +903,18 @@
       dashMph.textContent = mph;
     }
 
+    /* what the 3D set needs to know: signed ground speed, brake, record */
+    if (use3d) {
+      var pos = curT * B3D.KM + driftDist * DRIFT_M;
+      var gv = lastPos === null || dt <= 0 ? 0 : (pos - lastPos) / dt;
+      lastPos = pos;
+      st3.v += (gv - st3.v) * Math.min(1, dt * 8);
+      st3.braking = gv < st3.v - 14 || gv < -5;
+      st3.dt = dt; st3.turbo = turboLeft > 0;
+      st3.lit = Math.max(0, st3.lit - dt * 0.75);
+      st3.bass += (bassNow() - st3.bass) * Math.min(1, dt * 14);
+    }
+
     /* tape counter follows the scroll */
     var secs = Math.round(227 * clamp(curT / N, 0, 1));
     var cnt = '0:' + pad2(Math.floor(secs / 60)) + ':' + pad2(secs % 60);
@@ -859,15 +928,21 @@
       if (six !== lastStaticIx || lastDrawnT === -9) {
         lastStaticIx = six;
         lastDrawnT = six;
-        render(six + 0.5, 0);
+        if (use3d === 2) draw3d(six + 0.5, 0, true); else if (!use3d) render(six + 0.5, 0);
+        if (use3d === 1) lastDrawnT = -9; /* still warming up: paint again when ready */
       }
     } else if (!document.hidden) {
-      render(curT, time);
+      if (use3d === 2) {
+        /* behind the end card the frame is 94% white: draw it, but lazily */
+        if (curT < 5.995 || (skip3 = (skip3 + 1) % 4) === 0) draw3d(curT, time, false);
+        B3D.tick(rawDt);
+      } else if (!use3d) render(curT, time);
       paintDrift(driftTent(curT));
     }
 
     choreo(curT);
-    carUpdate(RM ? clamp(Math.floor(curT + 0.0001), 0, N - 1) + 0.5 : curT, time, velSm);
+    if (use3d === 2) hitUpdate();
+    else carUpdate(RM ? clamp(Math.floor(curT + 0.0001), 0, N - 1) + 0.5 : curT, time, velSm);
     audioSync(curT);
   }
 
@@ -886,6 +961,18 @@
   var driftGain = null, lastDriftA = 0;
   var radioTimer = null, radioStep = 0, radioNextT = 0;
   var autoOnAt = -1;
+  var tap = null, tapBins = null, bassAvg = 0;
+  /* 0..1 low end, eased by the caller. With the radio off the set still
+     breathes, slowly, so the neon never looks switched off. */
+  function bassNow() {
+    if (!tap || !AE.on) return 0.22 + 0.12 * Math.sin(performance.now() / 900);
+    tap.getByteFrequencyData(tapBins);
+    /* measured against its own running average: the pump reads as a pulse,
+       a loud passage does not read as a stuck light */
+    var x = (tapBins[1] + tapBins[2] + tapBins[3]) / 765;
+    bassAvg += (x - bassAvg) * 0.02;
+    return clamp(0.32 + (x - bassAvg) * 4, 0, 1);
+  }
 
   var sceneIx = 0, lift = false, liftPending = false, runout = false, lastTapeOut = -9;
 
@@ -958,6 +1045,10 @@
     comp.threshold.value = -20; comp.knee.value = 15; comp.ratio.value = 4;
     comp.attack.value = 0.004; comp.release.value = 0.25;
     comp.connect(masterGain);
+    /* a listening tap for the 3D set: reads the record, colours nothing */
+    tap = audioCtx.createAnalyser(); tap.fftSize = 512; tap.smoothingTimeConstant = 0.6;
+    tap.minDecibels = -64; tap.maxDecibels = -6;
+    tapBins = new Uint8Array(tap.frequencyBinCount); comp.connect(tap);
     musicBus = audioCtx.createGain(); musicBus.gain.value = 0.0001; musicBus.connect(comp);
     sfxBus = audioCtx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(comp);
     /* tonal voices ride the pump bus so the kick can duck them (the
@@ -1423,7 +1514,8 @@
     return {
       ctx: audioCtx ? audioCtx.state : 'none',
       on: AE.on, T: +curT.toFixed(3), target: +targetT.toFixed(3),
-      scene: sceneIx, lift: lift, runout: runout, rm: RM
+      scene: sceneIx, lift: lift, runout: runout, rm: RM,
+      gl: use3d, v: +st3.v.toFixed(1), bass: +st3.bass.toFixed(2)
     };
   };
 
@@ -1654,8 +1746,10 @@
 
   read();
   curT = targetT;
+  start3d();
   requestAnimationFrame(function (t0) { lastNow = t0; requestAnimationFrame(frame); });
-  render(RM ? clamp(Math.floor(curT), 0, 5) + 0.5 : curT, 0);
+  if (use3d) { firstPaint = true; } /* the CSS sunset covers the compile */
+  else render(RM ? clamp(Math.floor(curT), 0, 5) + 0.5 : curT, 0);
   choreo(curT);
 })();
 </script>

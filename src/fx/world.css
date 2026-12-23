@@ -1,0 +1,41 @@
+/* ============================================================
+   THE WORLD — one persistent WebGL flight behind the whole tape
+   ============================================================ */
+/* lvh, not vh/inset:0: when a phone's URL bar slides away the canvas must
+   already be tall enough, or the horizon jumps with every flick. */
+.wd-canvas {
+  position: fixed; top: 0; left: 0; z-index: -1;
+  width: 100%; height: 100vh; height: 100lvh;
+  pointer-events: none; display: none;
+}
+html.gl-world .wd-canvas { display: block; }
+
+/* The painted set only steps aside once the camera is actually rolling
+   (class added after the first good frame, dropped if the context dies). */
+html.gl-world .fx-glow, html.gl-world .fx-nightfall,
+html.gl-world .fx-nightstars, html.gl-world .fx-moon { display: none; }
+html.gl-world .hero-sky, html.gl-world .hero-stars, html.gl-world .hero-sun,
+html.gl-world .hero-horizon, html.gl-world .hero-gridwrap, html.gl-world .hero-palm {
+  opacity: 0; visibility: hidden;
+  transition: opacity .7s ease, visibility 0s .7s;
+}
+/* opacity 0 still ticks: the grid is a main-thread paint, so stop it */
+html.gl-world .hero-grid, html.gl-world .hero-sky::after { animation: none; }
+html.rm.gl-world .hero-sky, html.rm.gl-world .hero-stars, html.rm.gl-world .hero-sun,
+html.rm.gl-world .hero-horizon, html.rm.gl-world .hero-gridwrap, html.rm.gl-world .hero-palm { transition: none; }
+
+/* The painted sky was darker behind the calls to action than a real sun is */
+html.gl-world .hero .btn-ghost, html.gl-world .hero .btn-flip { background-color: rgba(11,0,26,.74); }
+html.gl-world .hero .btn-ghost:hover { background-color: rgba(0,40,60,.8); }
+html.gl-world .hero .btn-flip:hover { background-color: rgba(60,0,70,.8); }
+
+/* The footer now stands in front of a sunrise. Its outlined keys get a real
+   back, and the small print an edge, so the light can stay on. */
+html.gl-world .footer .rewind, html.gl-world .footer a.flip { background-color: rgba(11,0,26,.8); }
+html.gl-world .footer .rewind:hover { background-color: rgba(48,32,0,.88); }
+html.gl-world .footer a.flip:hover { background-color: rgba(60,0,70,.88); }
+html.gl-world .footer .legal, html.gl-world .footer .cheat, html.gl-world .footer .cheat-sub, html.gl-world .footer .signoff {
+  text-shadow: 0 0 2px rgba(11,0,26,1), 0 0 7px rgba(11,0,26,1), 0 1px 14px rgba(11,0,26,.9);
+}
+html.gl-world .footer .legal { color: #e4e6f2; }
+html.gl-world .footer .signoff { color: #ff8dff; }

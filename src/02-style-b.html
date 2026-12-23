@@ -1287,6 +1287,23 @@ html.rm .tapegauge .tg-rem::after { animation: none; }
   .tapenav::-webkit-scrollbar { display: none; }
   .tapenav a { flex: none; }
 }
+/* Copy that sits straight on the 3D world carries its own shade: a soft
+   ink halo plus a feathered ground, so no scene can wash it out. */
+html.gl-world .channel > .ch-tab { background: rgba(14,3,36,.78); }
+html.gl-world .channel > .section-title { filter: drop-shadow(0 2px 10px rgba(8,1,24,.9)); }
+html.gl-world .channel > .section-kicker,
+html.gl-world .dossier > p,
+html.gl-world .ethos-item p {
+  color: #fff;
+  text-shadow: 0 0 3px rgba(8,1,24,1), 0 1px 8px rgba(8,1,24,1), 0 0 22px rgba(8,1,24,.95);
+}
+html.gl-world .channel > .section-kicker,
+html.gl-world .dossier > p {
+  background: radial-gradient(ellipse 62% 78% at 50% 50%, rgba(10,2,28,.72) 45%, transparent 100%);
+  margin-inline: -18px; padding-inline: 18px;
+}
+html.gl-world .dossier .readout, html.gl-world .dossier .freeze { background: rgba(14,3,36,.78); }
+
 /* Anchored sections must land below the bar, not under it */
 .channel { scroll-margin-top: 40px; }
 /* The ticker and clock share the bottom edge with copy: ground them */
@@ -1333,6 +1350,7 @@ html.rm .tapegauge .tg-rem::after { animation: none; }
   #carLane { bottom: 6px; height: 95px; }
   .hud .np { display: none; }
   .hud .audio-btn { font-size: 15px; letter-spacing: .03em; padding: 6px 7px 5px; }
+  .autotrack { display: none !important; } /* the nav lives there now */
   /* The numbers station still gets its visual channel on phones (the
      :not([hidden]) guard covers FM-off-mid-intercept, where radioOff
      hides the ticker while .itc lingers) */

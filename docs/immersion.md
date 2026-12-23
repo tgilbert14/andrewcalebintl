@@ -72,4 +72,5 @@ bloom pyramid, aberration/grain/vignette grade). Canvas sizing always goes throu
 ## Debug switches
 
 `?gl=1` force 3D on (software renderers, screenshots) · `?gl=0` force the fallback ·
-`?glq=0.5` pin render scale.
+`?glq=0.5` pin render scale ·
+`?gl=1&bt=2.1` freeze the cold open at that second.

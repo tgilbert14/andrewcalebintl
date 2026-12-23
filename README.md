@@ -1,8 +1,20 @@
 # Andrew Caleb International
 
-Retro VHS / Vice City site for [andrewcalebintl.com](https://www.andrewcalebintl.com/): "Go Anywhere, Meet Anyone."
+Retro VHS / Vice City site for [Andrew Caleb International](https://tgilbert14.github.io/andrewcalebintl/): "Go Anywhere, Meet Anyone."
 
-One self-contained page, zero external requests: fonts, world map, music, and FX are all embedded. Vanilla HTML/CSS/JS, no frameworks.
+One self-contained page, zero external requests: fonts, world map, music, and FX are all embedded. Vanilla HTML/CSS/JS and hand-written WebGL2, no frameworks, no libraries.
+
+## The 3D layer
+
+- **The World**: one continuous WebGL flight behind the whole of Side A. Scroll is the throttle: sunset bay, orbit, wireframe canyon, neon city, rain, radio masts, teletext tunnel, dawn
+- **The Cold Open**: a master tape tumbles into the deck and the camera goes through the glass
+- **The Globe** (CH 02): a live 3D earth with real day/night. Drag it, fly to a hub, or tap anywhere and an asset goes there. The flat map is one button away
+- **Live Broadcasts** (CH 04): six shader-driven feeds on curved glass, each tunable to fullscreen
+- **The Skywave Deck** (CH 08): the radio gets a body: a 3D boombox whose landscape is the live spectrum
+- **Night Courier** (CH 09): a complete 3D arcade game through seven cities, with a local logbook
+- **Night Drive** (Side B): the whole drive in real-time 3D, wet-road reflections included
+
+All of it falls back to the original CSS/SVG/2D site where WebGL2 isn't available. Contract, laws and debug switches: `docs/immersion.md`.
 
 ## Features
 
@@ -28,6 +40,10 @@ Edit files in `src/`, then:
 ```
 node build.js
 ```
+
+Work on one 3D module in isolation: `OUT=/tmp/x ONLY=globe node build.js`.
+
+The served address lives in one place, `SITE` in `build.js`; canonical, social and vCard URLs all derive from it.
 
 Outputs `index.html` (the site, served by GitHub Pages from the repo root) and `fragment.html` (headless copy for artifact embeds, gitignored).
 

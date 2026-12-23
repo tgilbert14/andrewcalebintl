@@ -68,6 +68,7 @@
     if (!boot || boot.classList.contains('out')) return;
     boot.classList.add('out');
     store.set('aci_boot', '1');
+    emit('boot');
     setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); boot = null; }, 420);
     document.removeEventListener('keydown', dismissBoot);
   }
@@ -79,7 +80,15 @@
       setTimeout(function () { if (bootStatus) bootStatus.textContent = 'Play'; }, 1100);
       boot.addEventListener('pointerdown', dismissBoot);
       document.addEventListener('keydown', dismissBoot);
-      setTimeout(dismissBoot, RM ? 1200 : 1800);
+      /* The cold open (src/fx/boot.js, parsed after this script) may ask for
+         more time via ACI_BOOT_MS, or end early via ACI.endBoot. If it never
+         loads, the plain curtain leaves on the original schedule. */
+      var bootT0 = performance.now();
+      (function due() {
+        var left = bootT0 + (window.ACI_BOOT_MS || (RM ? 1200 : 1800)) - performance.now();
+        if (left > 5) setTimeout(due, Math.min(left, 1800)); else dismissBoot();
+      })();
+      (window.ACI = window.ACI || {}).endBoot = dismissBoot;
     }
   }
 
@@ -218,7 +227,9 @@
           }
         });
       });
-    }, { threshold: 0.35 });
+    /* One line across the viewport decides, not a visible fraction: sections
+       taller than the screen can never reach 35% and used to stay unlit. */
+    }, { rootMargin: '-42% 0px -57% 0px', threshold: 0 });
     $$('[data-ch][id]').forEach(function (s) { io.observe(s); });
   } catch (e) {}
 
