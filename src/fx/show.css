@@ -26,7 +26,7 @@ html.sw-can:not(.rm) #remote .sw-go { display: flex; }
 }
 .sw-cap.on { opacity: 1; translate: 0 0; transition: opacity .3s ease, translate .55s cubic-bezier(.16, .84, .3, 1); }
 .sw-cap small {
-  display: block; font-family: var(--font-osd); font-size: 18px; line-height: 1.2;
+  display: block; font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1.2;
   letter-spacing: .2em; text-transform: uppercase; color: var(--osd-amber);
 }
 .sw-cap b {
@@ -37,14 +37,29 @@ html.sw-can:not(.rm) #remote .sw-go { display: flex; }
   position: absolute; top: 10px; left: 50%; translate: -50% 0;
   display: inline-flex; align-items: center; gap: 10px;
   min-height: 44px; padding: 3px 22px 0; cursor: pointer; pointer-events: auto;
-  font-family: var(--font-osd); font-size: 19px; letter-spacing: .18em; text-transform: uppercase;
+  font-family: var(--font-osd); font-size: var(--fs-osd-l); letter-spacing: .18em; text-transform: uppercase;
   color: var(--osd-amber); background: rgba(10,2,28,.86);
   border: 1px solid rgba(255,204,0,.6); border-radius: 6px;
   transition: opacity .4s ease;
 }
 .sw-stop i { width: 10px; height: 10px; background: currentColor; translate: 0 -1px; }
+/* time left on this side: a tape counter, so it never changes width */
+.sw-stop em { font-style: normal; font-variant-numeric: tabular-nums; letter-spacing: .08em; opacity: .8; padding-left: 10px; border-left: 1px solid currentColor; }
 .sw-stop:hover { background: var(--osd-amber); color: var(--void); }
-.sw-stop:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+.sw-stop:focus-visible, .sw-ask:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+/* The last card's key. Amber and solid: it is the one action on screen. It
+   rides inside the lower third, where the eye already is, so it can never
+   land on top of the line it answers. */
+.sw-ask {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: max-content; max-width: 100%;
+  min-height: 48px; margin: 12px 0 5px; padding: 0 26px; pointer-events: auto; cursor: pointer; text-decoration: none;
+  font-family: var(--font-display); font-size: 16px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--void); background: var(--osd-amber); border: 1px solid var(--osd-amber); border-radius: 6px;
+  box-shadow: 0 0 26px rgba(255,204,0,.5);
+}
+.sw-ask[hidden] { display: none; }
+.sw-ask::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--red-rec); }
+.sw-ask:hover { background: #fff; border-color: #fff; }
 .sw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(10,2,28,.7); }
 .sw-bar i {
   display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(0);
@@ -64,10 +79,24 @@ html.sw-idle .sw-stop { opacity: .85; }
 html.sw-on .fd-keys { visibility: hidden; }
 html.sw-on .fd-view :focus-visible { outline: none; }
 .sw-press { filter: brightness(1.7); box-shadow: 0 0 22px currentColor !important; }
+/* During the show the bottom of the frame is the lower third's, so the
+   channel number goes back up to the corner the dimmed bar left free */
+html.sw-on .fx-chlabel { top: 14vh; bottom: auto; }
 /* In the feed viewer and the cabinet the lower third belongs to them */
+/* Phones: Stop comes down into the lower third, beside the caption, so the
+   top of the picture (where every section title lands) is clean. The counter
+   drops under the word to keep the key narrow and the caption wide. */
 @media (max-width: 640px) {
   html.sw-on .hud .tr { visibility: hidden; }
   .sw-cap { background: #0d0322; }
   .sw-stop, html.sw-idle .sw-stop { background: #0d0322; opacity: 1; }
-  .sw-cap { left: 12px; right: 12px; bottom: 22px; max-width: none; padding: 11px 16px 11px 14px; }
+  .sw-cap { left: 12px; right: 96px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); max-width: none; min-height: 56px; padding: 9px 14px 9px 12px; }
+  .sw-cap small { font-size: var(--fs-osd); letter-spacing: .14em; }
+  .sw-stop {
+    top: auto; left: auto; right: 12px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); translate: none;
+    display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 0 8px;
+    width: 76px; min-height: 56px; padding: 4px 0 2px; font-size: var(--fs-osd); letter-spacing: .1em;
+  }
+  .sw-stop em { grid-column: 1 / -1; padding: 0; border: 0; text-align: center; font-size: var(--fs-osd); }
+  .sw-ask { width: 100%; margin-top: 10px; }
 }

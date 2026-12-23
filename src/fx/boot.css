@@ -1,12 +1,18 @@
 /* ============================================================
-   THE COLD OPEN. The curtain (#boot) holds one stage-sized Play key and a
-   Skip chip. States arrive as classes from src/fx/boot.js:
-     bt-stand  waiting for Play      bt-roll  film running
-     bt-mute   running silent        bt-play  tape is playing
-     bt-hush   captions leaving      bt-end   arrived / bt-cut  skipped
+   THE COLD OPEN. The curtain (#boot) is a picture with four things on it:
+   who this is (top left), the two doors (bottom: with sound, silent) and
+   Skip (top right). States arrive as classes from src/fx/boot.js:
+     bt-ask    the doors are on offer  bt-stand  the picture is waiting
+     bt-cue    a door was chosen, the tape is being cued
+     bt-roll   film running            bt-mute   running silent
+     bt-play   tape is playing         bt-hush   captions leaving
+     bt-end    arrived                 bt-cut    skipped
      bt-blue   no WebGL: the blue screen is the picture
    html.gl-boot = a finished 3D frame is up; html.bt-on = the page behind
-   keeps its lettering back until the camera gets there (html.bt-land).
+   keeps its lettering back until the camera gets there (html.bt-land, or
+   html.bt-fast.bt-land after a skip: they asked for the page, not a reveal).
+   Colour: amber is what you can press, cyan is what you are told, white is
+   the name.
    ============================================================ */
 .boot { touch-action: none; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .bt-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
@@ -16,11 +22,25 @@ html.gl-boot .boot { background: transparent; }
 .bt-stage {
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit;
-  text-transform: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.bt-stage:focus { outline: none; }
-.bt-stage:focus-visible { outline: 2px solid var(--osd-amber); outline-offset: -10px; }
+
+/* who this is: the first words on the site, set where the page's own PLAY
+   readout will stand, and gone by the time that lights up */
+.bt-id {
+  position: absolute; z-index: 2; pointer-events: none; margin: 0;
+  top: calc(5vh + env(safe-area-inset-top, 0px)); left: max(6vw, env(safe-area-inset-left, 0px)); right: max(6vw, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left;
+  transition: opacity .3s ease;
+}
+.bt-id b {
+  max-width: calc(100% - 170px); /* Skip sits on the same line */
+  font: 400 clamp(18px, 2.1vw, 30px)/1.12 var(--font-display); letter-spacing: .08em; color: #fff;
+  text-shadow: 0 0 24px rgba(255,0,255,.6), 2px 2px 0 rgba(0,0,0,.9);
+}
+.bt-id span { font-size: clamp(17px, 1.55vw, 22px); line-height: 1.1; letter-spacing: .2em; color: var(--signal-cyan); text-shadow: 2px 2px 0 rgba(0,0,0,.9); }
+.bt-id i { display: none; } /* the separator is for readers without the layout */
+.bt-play .bt-id, .bt-hush .bt-id, .bt-cut .bt-id { opacity: 0; }
 
 /* the invitation, on the blue screen (in the room it is on the television) */
 .bt-press {
@@ -37,29 +57,50 @@ html.gl-boot .boot { background: transparent; }
 .bt-roll .bt-press { display: flex; opacity: 0; transition: opacity .25s ease; }
 @keyframes btbreath { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
 
+/* the doors, and under them one line of what is going on */
 .bt-foot {
-  position: absolute; left: 6vw; right: 6vw; bottom: calc(3.4vh + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  position: absolute; z-index: 2; pointer-events: none;
+  left: max(5vw, env(safe-area-inset-left, 0px)); right: max(5vw, env(safe-area-inset-right, 0px)); bottom: calc(4.5vh + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
   transition: opacity .5s ease; text-shadow: 2px 2px 0 rgba(0,0,0,.9);
 }
-.bt-note { min-height: 1.2em; font-size: clamp(19px, 1.7vw, 23px); letter-spacing: .22em; color: #fff; }
-.bt-stand .bt-note { animation: btbreath 2.4s ease-in-out infinite; }
-.bt-roll .bt-note { opacity: .72; font-size: 18px; }
-/* running silent: the one thing worth reading is that it does not have to */
-.bt-mute .bt-note { opacity: 1; padding: 6px 16px 4px; color: var(--osd-amber); border: 1px solid rgba(255,204,0,.55); background: rgba(11,0,26,.6); }
-.boot .hint { position: static; max-width: none; text-align: center; }
+.bt-doors { display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 14px; }
+.bt-ask .bt-doors, .bt-mute .bt-doors { display: flex; }
+.bt-door {
+  pointer-events: auto; display: inline-flex; align-items: center; justify-content: center;
+  min-height: 50px; padding: 9px 24px 7px; border: 1px solid rgba(255,204,0,.6); background: rgba(11,0,26,.66);
+  font-family: var(--font-osd); font-size: clamp(21px, 1.9vw, 25px); line-height: 1; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--osd-amber); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.bt-door i { width: 0; height: 0; margin-right: .5em; border-left: .56em solid currentColor; border-top: .36em solid transparent; border-bottom: .36em solid transparent; }
+.bt-door:hover { border-color: var(--osd-amber); box-shadow: 0 0 22px rgba(255,204,0,.4); }
+.bt-door:focus-visible, .bt-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* the one loud thing on the curtain */
+.bt-go { min-width: min(300px, 78vw); color: var(--void); background: var(--osd-amber); border-color: var(--osd-amber); text-shadow: none; box-shadow: 0 0 30px rgba(255,204,0,.45); }
+.bt-ask .bt-go { animation: btglow 2.4s ease-in-out infinite; }
+.bt-go:hover { background: #ffe066; box-shadow: 0 0 40px rgba(255,204,0,.7); }
+@keyframes btglow { 0%, 100% { box-shadow: 0 0 18px rgba(255,204,0,.3); } 50% { box-shadow: 0 0 40px rgba(255,204,0,.65); } }
+/* running silent: the film has the screen, the offer of sound stays, smaller */
+.bt-mute #bootQuiet { display: none; }
+.bt-mute .bt-go { min-width: 0; min-height: 44px; padding: 7px 18px 5px; font-size: 20px; color: var(--osd-amber); background: rgba(11,0,26,.66); box-shadow: none; text-shadow: 2px 2px 0 rgba(0,0,0,.9); }
+.bt-mute .bt-go:hover { background: rgba(255,204,0,.14); }
+.bt-mute .bt-go i { display: none; } /* it is not a Play key any more */
+.bt-note { min-height: 1.1em; font-size: 19px; letter-spacing: .2em; color: var(--signal-cyan); opacity: .9; }
+.bt-note:empty { display: none; }
+.bt-cue .bt-note { animation: btbreath 1.6s ease-in-out infinite; }
 .bt-hush .bt-foot, .bt-hush .bt-skip, .bt-cut .bt-foot, .bt-cut .bt-skip { opacity: 0; }
 
+/* Skip is a word, not a box: it must never compete with the doors */
 .bt-skip {
-  position: absolute; z-index: 2; right: max(20px, env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px));
-  min-width: 92px; min-height: 44px; padding: 8px 16px 6px;
-  font-family: var(--font-osd); font-size: 19px; letter-spacing: .16em; text-transform: uppercase;
-  color: var(--osd-amber); background: rgba(11,0,26,.62); border: 1px solid rgba(255,204,0,.5); cursor: pointer;
-  text-shadow: 2px 2px 0 rgba(0,0,0,.85); transition: opacity .4s ease, border-color .18s ease, box-shadow .18s ease;
+  position: absolute; z-index: 3; right: max(14px, env(safe-area-inset-right, 0px)); top: calc(5vh - 12px + env(safe-area-inset-top, 0px));
+  min-width: 92px; min-height: 44px; padding: 8px 12px 6px; border: 0; background: none;
+  font-family: var(--font-osd); font-size: 20px; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--osd-amber); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.9); transition: opacity .4s ease, text-shadow .18s ease;
 }
 .bt-skip b { font-weight: 400; font-size: .72em; letter-spacing: 0; margin-left: .3em; vertical-align: .1em; }
-.bt-skip:hover { border-color: var(--osd-amber); box-shadow: 0 0 18px rgba(255,204,0,.35); }
-.bt-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.bt-skip:hover { text-shadow: 0 0 16px rgba(255,204,0,.8), 2px 2px 0 rgba(0,0,0,.9); }
 
 /* PLAY, top left, exactly where the page's own readout will be */
 .boot .play { opacity: 0; animation: none; transition: opacity .25s ease; text-shadow: 0 0 14px rgba(0,242,255,.8), 2px 2px 0 rgba(0,0,0,.85); }
@@ -91,14 +132,36 @@ html.bt-land .hero-content > :nth-child(3) { animation-delay: .14s; }
 html.bt-land .hero-content > :nth-child(4) { animation-delay: .30s; }
 html.bt-land .hero-content > :nth-child(5) { animation-delay: .42s; }
 html.bt-land .hero-content > :nth-child(n+6) { animation-delay: .54s; }
+/* after a skip (or a scroll at the curtain) the page is simply there */
+html.bt-fast.bt-land .hud, html.bt-fast.bt-land .tapenav, html.bt-fast.bt-land .hero-cue { animation-duration: .3s; animation-delay: 0s; }
+html.bt-fast.bt-land .hero-content > * { animation-duration: .42s; }
+html.bt-fast.bt-land .hero-content > :nth-child(n) { animation-delay: 0s; }
 @keyframes btfade { from { opacity: 0; } }
 @keyframes btsettle { from { opacity: 0; translate: 0 18px; scale: 1.05; } }
 
 .footer .bt-again { margin-left: 14px; }
 @media (max-width: 700px) {
-  .boot .hint { font-size: 15px; letter-spacing: .06em; }
+  .bt-id { gap: 6px; }
+  /* two lines beside Skip, never three: the tape hovers just under here */
+  .bt-id b { max-width: calc(100% - 128px); font-size: clamp(15px, 4.7vw, 19px); }
+  .bt-id span { letter-spacing: .1em; }
+  /* title-safe: on a narrow screen the tape hovers right behind the name */
+  html.gl-boot .bt-id::before { content: ''; position: absolute; z-index: -1; inset: -12vh -8vw -34px; background: linear-gradient(rgba(7,0,20,.78), rgba(7,0,20,.5) 62%, rgba(7,0,20,0)); }
+  .bt-skip { min-width: 0; padding: 8px 6px 6px; font-size: 19px; letter-spacing: .1em; }
+  .bt-doors { flex-direction: column; gap: 10px; }
+  .bt-door { min-height: 48px; }
+  .boot .label { font-size: 18px; letter-spacing: .1em; } /* the blue screen's tape label, on one line */
   .bt-foot { bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); }
   .footer .bt-again { margin-left: 0; }
 }
-html.rm .boot .bt-press, html.rm .boot .bt-note { animation: none; opacity: 1; }
-@media (prefers-reduced-motion: reduce) { html.rm .boot .bt-press, html.rm .boot .bt-note { animation: none; } }
+/* a phone on its side: the picture needs the height, so the doors share a line */
+@media (max-height: 480px) {
+  .bt-id { top: calc(14px + env(safe-area-inset-top, 0px)); }
+  .bt-id b { font-size: 16px; } .bt-id span { font-size: 16px; }
+  .bt-skip { top: calc(2px + env(safe-area-inset-top, 0px)); }
+  .bt-doors { flex-direction: row; }
+  .bt-door { min-height: 44px; font-size: 20px; }
+  .bt-go { min-width: 0; }
+  .bt-foot { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+}
+html.rm .boot .bt-press, html.rm .boot .bt-note, html.rm .boot .bt-go { animation: none; opacity: 1; }

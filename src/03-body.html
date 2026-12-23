@@ -2,24 +2,50 @@
 
 <!-- BOOT OVERLAY -->
 <div class="boot" id="boot" role="region" aria-label="Intro">
-  <!-- The whole stage is the Play key: any press on it is the gesture that
-       lets the browser make a sound. Skip sits on top as its own control. -->
-  <button type="button" class="bt-stage" id="bootPlay" aria-label="Press play. Rolls the intro, sound on.">
+  <!-- The first words anybody reads here are who this is. -->
+  <p class="bt-id"><b>Andrew Caleb International</b> <i aria-hidden="true">&middot;</i> <span>An International Prospecting Company</span></p>
+  <!-- The picture. For a pointer the whole of it is the sound door: a press
+       anywhere is the gesture that lets the browser make a sound. The real
+       controls are the three keys after it: with sound, silent, or skip. -->
+  <div class="bt-stage" id="bootStage">
     <span class="play" aria-hidden="true">Play</span>
     <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
     <span class="sub">SP &middot; Stereo Hi-Fi</span>
     <span class="bt-press" aria-hidden="true"><i></i>Press Play</span>
     <span class="sub" id="bootStatus">Tracking...</span>
     <span class="track" aria-hidden="true"></span>
-    <span class="bt-foot"><span class="bt-note" id="bootNote"></span><span class="hint">Hint: operators who know the code get the car.</span></span>
-  </button>
-  <button type="button" class="bt-skip" id="bootSkip" aria-label="Skip the intro">Skip <b aria-hidden="true">&#9654;&#9654;</b></button>
+  </div>
+  <div class="bt-foot">
+    <span class="bt-doors">
+      <button type="button" class="bt-door bt-go" id="bootPlay"><i aria-hidden="true"></i><span id="bootPlayText">Play with sound</span></button>
+      <button type="button" class="bt-door" id="bootQuiet">Play silent</button>
+    </span>
+    <span class="bt-note" id="bootNote" role="status"></span>
+  </div>
+  <button type="button" class="bt-skip" id="bootSkip">Skip intro <b aria-hidden="true">&#9654;&#9654;</b></button>
 </div>
 <script>
-/* Same-session repeat visits skip the boot curtain immediately, before the
-   ~380KB document (map data included) finishes parsing. style.display, not
-   [hidden]: the author-level display:flex would win over the hidden attr. */
-try { if (sessionStorage.getItem('aci_boot')) document.getElementById('boot').style.display = 'none'; } catch (e) {}
+/* Repeat visits (this tab's session, or this device within a week) skip the
+   boot curtain immediately, before the ~380KB document (map data included)
+   finishes parsing. The house script makes the same test and removes it.
+   style.display, not [hidden]: the author-level display:flex would win over
+   the hidden attr. */
+(function () {
+  var seen = false;
+  try { seen = !!sessionStorage.getItem('aci_boot'); } catch (e) {}
+  if (!seen) try { var at = +localStorage.getItem('aci_boot'); seen = at > 0 && Date.now() - at < 7 * 864e5; } catch (e) {}
+  var boot = document.getElementById('boot');
+  if (seen) { boot.style.display = 'none'; return; }
+  /* Skip works from the first paint. The house script that owns the curtain
+     is the last thing in a long document, and on a slow link that is seconds
+     of a button that does nothing. Until it arrives (ACI.endBoot), Skip takes
+     the curtain out of the document here; the house then finds none. */
+  document.getElementById('bootSkip').addEventListener('click', function () {
+    if (window.ACI && window.ACI.endBoot) return;
+    try { sessionStorage.setItem('aci_boot', '1'); localStorage.setItem('aci_boot', String(Date.now())); } catch (e) {}
+    if (boot.parentNode) boot.parentNode.removeChild(boot);
+  });
+})();
 /* Side B's html.js law, adopted: JS-only chrome (the traffic desk, the
    teletext keypad, the remote's JS keys) gates on html.js so the no-JS
    page never shows dead controls — the head noscript block can't do this
@@ -67,8 +93,9 @@ document.documentElement.classList.add('js');
   <div class="bl osd np" id="npTicker" hidden><span class="np-inner" id="npText"></span></div>
   <div class="br osd">
     <button class="audio-btn" id="fxBtn" aria-pressed="false" aria-label="Toggle visual effects">FX [On]</button>
-    <button class="audio-btn" id="audioBtn" aria-pressed="false" aria-label="Toggle radio: ACI Skywave 99.9 FM">FM 99.9 [Tune]</button>
+    <!-- the Remote sits between the two switches: FX off takes the motion away, and should not be one slip from the radio -->
     <button class="audio-btn" id="remoteBtn" popovertarget="remote" aria-label="Open remote control">Remote</button>
+    <button class="audio-btn" id="audioBtn" aria-pressed="false" aria-label="Toggle radio: ACI Skywave 99.9 FM">FM 99.9 [Tune]</button>
   </div>
 </div>
 
@@ -81,11 +108,11 @@ document.documentElement.classList.add('js');
   <div class="rc-chans">
     <a class="rc-key" href="#top" data-ch="CH 01" data-name="SIGNAL"><b>1</b><i>Signal</i></a>
     <a class="rc-key" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER"><b>2</b><i>Fleet</i></a>
-    <a class="rc-key" href="#ethos" data-ch="CH 03" data-name="THE ETHOS"><b>3</b><i>Ethos</i></a>
-    <a class="rc-key" href="#channels" data-ch="CH 04" data-name="CHANNELS"><b>4</b><i>Channels</i></a>
+    <a class="rc-key" href="#ethos" data-ch="CH 03" data-name="THE WORK"><b>3</b><i>Services</i></a>
+    <a class="rc-key" href="#channels" data-ch="CH 04" data-name="VENTURES"><b>4</b><i>Ventures</i></a>
     <a class="rc-key" href="#operator" data-ch="CH 05" data-name="THE OPERATOR"><b>5</b><i>Operator</i></a>
     <a class="rc-key" href="#contact" data-ch="CH 06" data-name="TRANSMISSION"><b>6</b><i>Contact</i></a>
-    <a class="rc-key" href="#text" data-ch="CH 07" data-name="ACI TEXT"><b>7</b><i>Text</i></a>
+    <a class="rc-key" href="#text" data-ch="CH 07" data-name="ACI TEXT"><b>7</b><i>Teletext</i></a>
     <a class="rc-key" href="#deck" data-ch="CH 08" data-name="SKYWAVE DECK"><b>8</b><i>Radio</i></a>
     <a class="rc-key" href="#arcade" data-ch="CH 09" data-name="ARCADE"><b>9</b><i>Arcade</i></a>
   </div>
@@ -106,18 +133,21 @@ document.documentElement.classList.add('js');
 </div>
 <span id="rcStatus" class="vh" role="status" aria-live="polite"></span>
 
-<!-- NAV -->
+<!-- NAV. The business first, the bonus features after it, and the tape flips
+     at the end. Contact is last in the markup on purpose: it is the one key
+     that stays pinned to the right edge of the bar while the rest scroll on a
+     phone (.navcta), so the ask is on screen from the first frame. -->
 <nav class="tapenav" aria-label="Sections">
-  <a href="#top" data-ch="CH 01" data-name="SIGNAL" class="active sidea">Side A <span aria-hidden="true">&#9679;</span></a>
-  <a href="drive/" class="sideb" title="Night Drive: The Long Way West — flip the tape">Side B <span aria-hidden="true">&#9654;</span></a>
+  <a href="#top" data-ch="CH 01" data-name="SIGNAL" class="active sidea" aria-current="location">Side A <span aria-hidden="true">&#9679;</span></a>
   <a href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER">Fleet</a>
-  <a href="#ethos" data-ch="CH 03" data-name="THE ETHOS">Ethos</a>
-  <a href="#channels" data-ch="CH 04" data-name="CHANNELS">Channels</a>
+  <a href="#ethos" data-ch="CH 03" data-name="THE WORK">Services</a>
+  <a href="#channels" data-ch="CH 04" data-name="VENTURES">Ventures</a>
   <a href="#operator" data-ch="CH 05" data-name="THE OPERATOR">Operator</a>
-  <a href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Contact</a>
-  <a href="#text" data-ch="CH 07" data-name="ACI TEXT">Text</a>
+  <a href="#text" data-ch="CH 07" data-name="ACI TEXT">Teletext</a>
   <a href="#deck" data-ch="CH 08" data-name="SKYWAVE DECK">Radio</a>
   <a href="#arcade" data-ch="CH 09" data-name="ARCADE">Arcade</a>
+  <a href="drive/" class="sideb" title="Night Drive: The Long Way West — flip the tape">Side B <span aria-hidden="true">&#9654;</span></a>
+  <a href="#contact" data-ch="CH 06" data-name="TRANSMISSION" class="navcta">Contact</a>
 </nav>
 
 <div class="page" id="page">
@@ -161,10 +191,12 @@ document.documentElement.classList.add('js');
 
   <div class="hero-content">
     <p class="hero-eyebrow">An International Prospecting Company</p>
+    <!-- One name for assistive tech: the script line under the title is the
+         same heading drawn twice, so it is hidden there and spoken here. -->
     <h1 class="hero-h1">
-      <span class="chrome-text">ANDREW CALEB</span>
+      <span class="chrome-text">ANDREW CALEB</span><span class="vh"> International</span>
     </h1>
-    <p class="hero-script">International</p>
+    <p class="hero-script" aria-hidden="true">International</p>
     <p class="hero-tagline">Go Anywhere, Meet Anyone</p>
     <p class="hero-sub">Markets, partners, properties, people: we find what you're looking for before the rest of the world knows it's available.</p>
     <div class="hero-ctas">
@@ -174,18 +206,20 @@ document.documentElement.classList.add('js');
       <button type="button" class="btn btn-show sw-go"><span class="sw-tri" aria-hidden="true"></span>Play the Whole Tape</button>
       <a class="btn btn-ghost sw-else" href="#fleet" data-ch="CH 02" data-name="FLEET TRACKER">Track the Fleet</a>
     </div>
-    <p class="hero-side"><a href="drive/">Side B: The Long Way West <span aria-hidden="true">&#9654;</span></a></p>
+    <p class="hero-side"><a href="#ethos" data-ch="CH 03" data-name="THE WORK">What we do <span aria-hidden="true">&#9662;</span></a></p>
   </div>
 </header>
 
 <!-- ============ CH 02 : OPERATIONS FLEET TRACKER ============ -->
 <section class="channel" id="fleet" data-ch="CH 02" data-name="FLEET TRACKER" data-accent="#00f2ff">
-  <span class="ch-tab">CH 02 &middot; Fleet Tracker</span>
-  <h2 class="section-title">Operations Fleet Tracker</h2>
-  <p class="section-kicker">Seven stations. Three oceans. One signal. The Andrew Caleb network never sleeps, and neither does this feed.</p>
+  <!-- The traffic on this map is theatre, and says so (tab, frame label, hub
+       cards). The offer under it is real, so the copy is the offer. -->
+  <span class="ch-tab">CH 02 &middot; Fleet Simulation</span>
+  <h2 class="section-title">Go Anywhere</h2>
+  <p class="section-kicker">Pick a place. Any place. We go, we look, and we come back with names.</p>
   <div class="fleet-wrap">
     <div class="fleet-frame" id="fleetFrame">
-      <svg id="fleetMap" viewBox="0 0 1000 460" role="group" aria-label="World map of Andrew Caleb International operations: seven hubs with planes, boats, and a satellite moving between them. Hub markers are focusable buttons.">
+      <svg id="fleetMap" viewBox="0 0 1000 460" role="group" aria-label="Simulated world map: seven stations with planes, boats and a satellite moving between them. Station markers are focusable buttons.">
         <defs>
           <radialGradient id="gOcean" cx="50%" cy="45%" r="75%">
             <stop offset="0%" stop-color="#3a0f5e" stop-opacity=".85"/>
@@ -228,56 +262,77 @@ document.documentElement.classList.add('js');
       </svg>
       <span class="tick tl2" aria-hidden="true"></span><span class="tick tr2" aria-hidden="true"></span>
       <span class="tick bl2" aria-hidden="true"></span><span class="tick br2" aria-hidden="true"></span>
-      <div class="fleet-osd tl">Live Feed // Sat-Link 07</div>
+      <div class="fleet-osd tl">Simulation // Sat-Link 07</div>
       <div class="fleet-osd tr" id="fleetCoords">LAT --.- | LON --.-</div>
       <div class="fleet-osd bl" id="fleetRegion"></div>
       <div id="fleetTip" hidden></div>
     </div>
   </div>
-  <p class="fleet-pan" aria-hidden="true">&#9666; drag map to pan &#9656;</p>
-  <noscript><p class="section-kicker">The live fleet feed requires JavaScript; the rest of the site works without it.</p></noscript>
+  <p class="fleet-pan jsonly" aria-hidden="true">&#9666; drag map to pan &#9656;</p>
+  <noscript><p class="section-kicker">The fleet simulation requires JavaScript; the rest of the site works without it.</p></noscript>
   <div class="fleet-foot">
-    <div class="fleet-log" id="fleetLog" aria-label="Transmission log"></div>
+    <!-- role=log names it; aria-live=off because a line lands every few
+         seconds and none of them is news -->
+    <div class="fleet-log" id="fleetLog" role="log" aria-live="off" aria-label="Simulated transmission log"></div>
     <div class="fleet-actions">
-      <a class="btn btn-deploy" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Deploy Assets</a>
+      <a class="btn btn-deploy" id="fleetGo" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Send Us There</a>
     </div>
   </div>
 </section>
 
-<!-- ============ CH 03 : ETHOS ============ -->
-<section class="channel" id="ethos" data-ch="CH 03" data-name="THE ETHOS" data-accent="#00f2ff">
-  <span class="ch-tab">CH 03 &middot; The Ethos</span>
-  <h2 class="section-title">How We Operate</h2>
-  <p class="section-kicker">Four rules. They have not changed, and they will not.</p>
+<!-- ============ CH 03 : THE WORK (what we do, how it runs) ============ -->
+<!-- The id stays "ethos": the world flight (src/fx/world.js) and Showtime key
+     to it. Every sentence is the teletext's own (P200 Capabilities, P400
+     Engagement Terms) in sentence case, so there is one set of facts and the
+     set on CH 07 is its 1986 mirror. The four house rules ride along as the
+     small line over each capability. -->
+<section class="channel" id="ethos" data-ch="CH 03" data-name="THE WORK" data-accent="#00f2ff">
+  <span class="ch-tab">CH 03 &middot; The Work</span>
+  <h2 class="section-title">What We Do</h2>
+  <!-- No kicker: four named capabilities under this heading need no
+       introduction, and the ask is the key at the foot of the section. -->
   <div class="ethos-grid">
     <div class="ethos-item">
-      <span class="idx">Index 01</span>
-      <h3>The Map Isn't Finished</h3>
-      <p>Every market has an edge, and the edge is where we work.</p>
+      <span class="idx"><b>01</b> The map isn't finished</span>
+      <h3>Market Entry + First Contact</h3>
+      <p>We land first. Ground truth, local players and the price of the room, reported before capital moves.</p>
     </div>
     <div class="ethos-item">
-      <span class="idx">Index 02</span>
-      <h3>Doors Open for the Prepared</h3>
-      <p>We arrive already knowing the room, the players, and the price of hesitation.</p>
+      <span class="idx"><b>02</b> Doors open for the prepared</span>
+      <h3>Sourcing + Acquisition</h3>
+      <p>Properties, inventory, instruments, introductions. You name the target. We name the holder and the terms.</p>
     </div>
     <div class="ethos-item">
-      <span class="idx">Index 03</span>
-      <h3>A Network Is a Compass</h3>
-      <p>The right introduction beats a thousand cold calls, so we deal only in the right introductions.</p>
+      <span class="idx"><b>03</b> A network is a compass</span>
+      <h3>Introductions + Brokerage</h3>
+      <p>The right chair at the right table. We deal only in warm handoffs.</p>
     </div>
     <div class="ethos-item">
-      <span class="idx">Index 04</span>
-      <h3>Signal Over Noise</h3>
-      <p>We move quietly, we speak plainly, and we bring back only what matters.</p>
+      <span class="idx"><b>04</b> Signal over noise</span>
+      <h3>Expedition + Logistics</h3>
+      <p>Routes, permits, ground crews and freight in places the courier apps have never heard of.</p>
     </div>
+  </div>
+  <div class="work-run">
+    <h3 class="work-h">How an Engagement Runs</h3>
+    <ol class="work-steps">
+      <li><h4>The Brief</h4><p>You state the objective and the territory. One page is plenty.</p></li>
+      <li><h4>The Sweep</h4><p>We go. We look. We ask the people who actually know.</p></li>
+      <li><h4>The Findings</h4><p>Names, numbers, terms and a recommendation.</p></li>
+      <li><h4>The Close</h4><p>Introductions made in person. We stay until the hands shake.</p></li>
+    </ol>
+  </div>
+  <div class="work-close">
+    <p class="work-terms"><span>Discretion is not a service tier. It is the house condition.</span> <span>Rates on application.</span></p>
+    <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
   </div>
 </section>
 
 <!-- ============ CH 04 : CHANNELS ============ -->
-<section class="channel" id="channels" data-ch="CH 04" data-name="CHANNELS" data-accent="#ffcc00">
-  <span class="ch-tab">CH 04 &middot; Channels</span>
+<section class="channel" id="channels" data-ch="CH 04" data-name="VENTURES" data-accent="#ffcc00">
+  <span class="ch-tab">CH 04 &middot; Ventures</span>
   <h2 class="section-title">Six Frequencies, One Network</h2>
-  <p class="section-kicker">Andrew Caleb International is the first broadcast, not the last. New ventures tune in here as they come online.</p>
+  <p class="section-kicker">One is on the air. The rest are warming up.</p>
   <!-- Ventures are badged FQ (frequency), never CH: CH numbers belong to the
        tape sections, and the two dials must not collide. -->
   <div class="monitors">
@@ -313,6 +368,7 @@ document.documentElement.classList.add('js');
       <p class="mon-desc">This frequency is being held. Check back.</p>
     </article>
   </div>
+  <p class="wall-ask">To ask about any of them, <a href="#contact" data-ch="CH 06" data-name="TRANSMISSION">open a line</a>.</p>
 </section>
 
 <!-- ============ CH 05 : THE OPERATOR ============ -->
@@ -320,7 +376,7 @@ document.documentElement.classList.add('js');
   <span class="ch-tab">CH 05 &middot; The Operator</span>
   <h2 class="section-title">The Man on the Ground</h2>
   <div class="operator-grid">
-    <div class="feed" id="opFeed" aria-label="Portrait feed">
+    <div class="feed" id="opFeed" role="group" aria-label="Portrait feed">
       <span class="osd-top osd" id="feedOsd">&#9612;&#9612; Pause</span>
       <svg class="silhouette" viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true">
         <circle cx="100" cy="78" r="46"/>
@@ -336,20 +392,24 @@ document.documentElement.classList.add('js');
       <p>Some people collect stamps in their passports. Andrew Caleb collects handshakes.</p>
       <p>He is the call you make when the opportunity is real but the path to it isn't. The man who knows which flight, which floor, which chair to take at the table.</p>
       <p>You tell him what you're looking for. He tells you where it is, who holds it, and what it will take. Then he goes and gets it.</p>
-      <div class="readout" aria-label="Operator dossier readout">
-        <div><span>Operator:</span> <b>A. Caleb</b></div>
-        <div><span>Callsign:</span> <b>Skywave</b></div>
-        <div><span>Status:</span> <b>Active</b></div>
-        <div><span>Coverage:</span> <b>Worldwide</b></div>
-        <div><span>Location:</span> <b>[Redacted]</b></div>
-        <div><span>Next stop:</span> <b>Unlisted</b></div>
-        <div><span>Languages:</span> <b>Enough</b></div>
-        <div><span>Handshakes:</span> <b>Uncounted</b></div>
-      </div>
+      <!-- Five rows and one redaction: one joke reads as discretion, four
+           read as evasion. -->
+      <dl class="readout" aria-label="Operator dossier readout">
+        <div><dt>Operator:</dt> <dd>A. Caleb</dd></div>
+        <div><dt>Callsign:</dt> <dd>Skywave</dd></div>
+        <div><dt>Status:</dt> <dd>Active</dd></div>
+        <div><dt>Coverage:</dt> <dd>Worldwide</dd></div>
+        <div><dt>Location:</dt> <dd>[Redacted]</dd></div>
+      </dl>
+      <!-- FOR THE RECORD: owner-supplied facts only. One checkable line goes
+           here when the owner provides it (base city, company registration,
+           a LinkedIn or other public profile). Until then this slot ships
+           empty: nothing about the company is invented on this page. -->
       <div class="freeze">
         <span class="pausebar">&#9612;&#9612; Freeze Frame</span>
         <q>Everything is reachable. Most people just stop dialing.</q>
       </div>
+      <p class="dossier-cta"><a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a></p>
     </div>
   </div>
 </section>
@@ -362,34 +422,42 @@ document.documentElement.classList.add('js');
     <div class="tape-card">
       <div class="strip"><span>Side A &middot; CH 06</span><span id="stripMsg">Record your message after the tone</span></div>
       <div class="inner">
-        <h3>Send Transmission</h3>
+        <h3>Leave a Message</h3>
         <div class="lines">
           <p>Tell us where you want to go, or who you need to meet, and we will take it from there. All transmissions answered. No exceptions.</p>
           <a class="email" href="mailto:contactandrewcalebintl@gmail.com">contactandrewcalebintl@gmail.com</a><button class="copy-email" id="copyEmail" type="button" aria-label="Copy email address">[Copy]</button>
         </div>
         <!-- The Traffic Desk: JS-only enhancement over the always-working
              mailto above (hidden no-JS by the html:not(.js) law). It composes
-             the mailto live; it never claims to "send" anything itself. -->
+             the mailto live; it never claims to "send" anything itself.
+             Plain words and the message box first: this is the one place on
+             the tape where costume costs replies. Everything optional (the
+             subject, a name, the radio's codeword) folds away under one
+             disclosure. -->
         <form class="desk" id="deskForm">
-          <fieldset class="desk-class">
-            <legend>Traffic class</legend>
-            <label><input type="radio" name="tclass" value="PROSPECT" checked><span>Prospect</span></label>
-            <label><input type="radio" name="tclass" value="VENTURE"><span>Venture</span></label>
-            <label><input type="radio" name="tclass" value="PRESS"><span>Press</span></label>
-            <label><input type="radio" name="tclass" value="OTHER"><span>Other</span></label>
-          </fieldset>
-          <div class="desk-row">
-            <label class="desk-field">From / Callsign
-              <input id="deskFrom" type="text" maxlength="60" autocomplete="name" placeholder="Optional">
-            </label>
-            <label class="desk-field">Codeword
-              <input id="deskCode" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="If the radio gave you one">
-            </label>
-          </div>
-          <label class="desk-field desk-msgfield">Message
-            <span id="deskMsgHint" class="vh">The tape holds 1400 characters; recording stops at the end of the tape.</span>
+          <div class="desk-field desk-msgfield">
+            <label for="deskMsg">Your message</label>
             <textarea id="deskMsg" maxlength="1400" rows="5" aria-describedby="deskMsgHint" placeholder="Where do you want to go? Who do you need to meet?"></textarea>
-          </label>
+            <span id="deskMsgHint" class="vh">The tape holds 1400 characters; recording stops at the end of the tape.</span>
+          </div>
+          <details class="desk-more" id="deskMore">
+            <summary>Add a subject or your name <span>Optional</span></summary>
+            <fieldset class="desk-class">
+              <legend>What is this about?</legend>
+              <label><input type="radio" name="tclass" value="PROSPECT" checked><span>Prospecting</span></label>
+              <label><input type="radio" name="tclass" value="VENTURE"><span>A venture</span></label>
+              <label><input type="radio" name="tclass" value="PRESS"><span>Press</span></label>
+              <label><input type="radio" name="tclass" value="OTHER"><span>Other</span></label>
+            </fieldset>
+            <div class="desk-row">
+              <label class="desk-field">Your name
+                <input id="deskFrom" type="text" maxlength="60" autocomplete="name" placeholder="Optional">
+              </label>
+              <label class="desk-field">Codeword
+                <input id="deskCode" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="If the radio gave you one">
+              </label>
+            </div>
+          </details>
           <div class="desk-deck" aria-hidden="true">
             <svg class="desk-reels" viewBox="0 0 150 44" xmlns="http://www.w3.org/2000/svg">
               <rect x="1" y="1" width="148" height="42" rx="6" fill="rgba(11,0,26,.75)" stroke="rgba(255,204,0,.3)"/>
@@ -413,19 +481,30 @@ document.documentElement.classList.add('js');
             </svg>
             <span class="desk-tapecount osd"><span id="deskRem">TAPE REM 1:30</span><br><span id="deskRef">REF --</span></span>
           </div>
-          <p class="desk-status" id="deskStatus" aria-live="polite" role="status">Blank tape. Route your traffic and record.</p>
+          <p class="desk-status" id="deskStatus" aria-live="polite" role="status">Blank tape. Write your message, then press Rec.</p>
+          <!-- Rec is a mailto and says so before the press, not after. The
+               two web keys are for the laptop with no mail app: they open a
+               compose window in a new tab, filled in. Navigations the visitor
+               starts; the page itself still requests nothing. -->
           <div class="actions">
-            <a class="btn-rec" id="btnRec" href="mailto:contactandrewcalebintl@gmail.com"><span class="dot" aria-hidden="true"></span>Press Rec</a>
-            <button type="button" class="btn-key" id="copyTx">Copy Transmission</button>
-            <button type="button" class="btn-key" id="ejectCard" aria-label="Eject contact card: download vCard">&#9167; Eject Contact Card</button>
+            <a class="btn-rec" id="btnRec" href="mailto:contactandrewcalebintl@gmail.com" aria-label="Press Rec: opens your email app with this message filled in"><span class="dot" aria-hidden="true"></span><span class="rec-l">Press Rec <small>Opens your email app</small></span></a>
+            <div class="desk-web" role="group" aria-label="No mail app on this device?">
+              <span class="desk-web-l" aria-hidden="true">No mail app?</span>
+              <a class="btn-key" id="viaGmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=contactandrewcalebintl@gmail.com" target="_blank" rel="noopener">Open in Gmail</a>
+              <a class="btn-key" id="viaOutlook" href="https://outlook.office.com/mail/deeplink/compose?to=contactandrewcalebintl@gmail.com" target="_blank" rel="noopener">Open in Outlook</a>
+              <button type="button" class="btn-key" id="copyTx">Copy Message</button>
+            </div>
           </div>
+          <p class="desk-fine">Nothing is sent from this page: you press send in your own mail. <button type="button" class="desk-card" id="ejectCard" aria-label="Save contact card: download vCard">Save our contact card</button></p>
         </form>
         <div class="actions nojs-actions">
-          <a class="btn-rec" href="mailto:contactandrewcalebintl@gmail.com"><span class="dot" aria-hidden="true"></span>Press Rec</a>
+          <a class="btn-rec" href="mailto:contactandrewcalebintl@gmail.com"><span class="dot" aria-hidden="true"></span><span class="rec-l">Press Rec <small>Opens your email app</small></span></a>
         </div>
       </div>
     </div>
   </div>
+  <!-- The business ends here. A tape says so before the extras start. -->
+  <p class="bonus-div"><span>End of programme</span> Bonus features follow: teletext, radio, arcade</p>
 </section>
 
 <!-- ============ CH 07 : ACI TEXT (teletext service) ============ -->
@@ -436,9 +515,11 @@ document.documentElement.classList.add('js');
 <section class="channel" id="text" data-ch="CH 07" data-name="ACI TEXT" data-accent="#33ff33">
   <span class="ch-tab">CH 07 &middot; ACI Text</span>
   <h2 class="section-title">The Company Pages</h2>
-  <p class="section-kicker">Who we are and how to engage us, broadcast the 1986 way.<span class="jsonly"> Dial a page number on the keypad or your keyboard, or ride the colour keys.</span></p>
+  <p class="section-kicker">Who we are and how to engage us, broadcast the 1986 way.<span class="jsonly"> Dial a page number on the keypad or ride the colour keys. Click the set and your keyboard dials too.</span></p>
   <div class="tt-set">
-    <div class="tt-screen" id="ttScreen">
+    <!-- Focusable so the digit keys have somewhere to belong: they dial only
+         while focus is inside the set, never from anywhere else on the page. -->
+    <div class="tt-screen" id="ttScreen" tabindex="0" role="group" aria-label="ACI Text screen. With focus here, type three digits to dial a page.">
       <div class="tt-head" aria-hidden="true">
         <span class="tt-pno" id="ttPno">P100</span>
         <span class="tt-svc">ACI TEXT</span>
@@ -463,8 +544,7 @@ document.documentElement.classList.add('js');
         WE FIND MARKETS, PARTNERS, PROPERTIES
         AND PEOPLE BEFORE THE REST OF THE
         WORLD KNOWS THEY ARE AVAILABLE.</p>
-        <p class="tt-w">SEVEN STATIONS. THREE OCEANS. ONE
-        SIGNAL. THESE PAGES ARE THE PAPERWORK.</p>
+        <p class="tt-w">THESE PAGES ARE THE PAPERWORK.</p>
       </article>
 
       <article class="tt-page" id="tt-200" data-page="200" data-pname="Capabilities">
@@ -483,8 +563,8 @@ document.documentElement.classList.add('js');
         WE DEAL ONLY IN WARM HANDOFFS.</p>
         <p class="tt-w">4/ EXPEDITION + LOGISTICS</p>
         <p class="tt-c">ROUTES, PERMITS, GROUND CREWS AND
-        QUIET FREIGHT IN PLACES THE COURIER
-        APPS HAVE NEVER HEARD OF.</p>
+        FREIGHT IN PLACES THE COURIER APPS
+        HAVE NEVER HEARD OF.</p>
         <p class="tt-sep" aria-hidden="true"></p>
         <p class="tt-g">TO ENGAGE ANY OF THE ABOVE ... P600</p>
       </article>
@@ -502,7 +582,6 @@ document.documentElement.classList.add('js');
         <p class="tt-w">STATUS ........ ACTIVE</p>
         <p class="tt-w">COVERAGE ...... WORLDWIDE</p>
         <p class="tt-w">LOCATION ...... [REDACTED]</p>
-        <p class="tt-w">LANGUAGES ..... ENOUGH</p>
         <p class="tt-sep" aria-hidden="true"></p>
         <p class="tt-m">"EVERYTHING IS REACHABLE. MOST
         PEOPLE JUST STOP DIALING."</p>
@@ -537,12 +616,14 @@ document.documentElement.classList.add('js');
         <div class="tt-hubs" id="ttHubs">
           <p class="tt-c">NEW YORK &middot; LONDON &middot; DUBAI &middot; TOKYO
           &middot; SYDNEY &middot; CAPE TOWN &middot; AMAZONIA:
-          LOCAL TIME AND FIELD CONDITIONS AT
-          ALL SEVEN STATIONS, PUBLISHED
-          DAILY ON THE LIVE BROADCAST.</p>
+          LOCAL TIME AND THE DAY'S
+          CONDITIONS AT THE SEVEN STATIONS
+          OF THE SIMULATION, ON THE LIVE
+          BROADCAST.</p>
         </div>
         <p class="tt-sep" aria-hidden="true"></p>
-        <p class="tt-g">FLEET POSITIONS LIVE ON CH 02</p>
+        <p class="tt-g">A SIMULATION, LIKE THE FLEET ON CH 02.
+        THE CLOCKS ARE REAL.</p>
       </article>
 
       <article class="tt-page" id="tt-600" data-page="600" data-pname="Open a Line">
@@ -578,7 +659,8 @@ document.documentElement.classList.add('js');
   5 V W X Y Z</pre>
         <p class="tt-c">J FILES UNDER I. THE WORD FOLLOWS
         THE BROADCAST DAY.</p>
-        <p class="tt-g jsonly">SPEAK THE WORD TO THE TRAFFIC DESK
+        <p class="tt-g jsonly">SPEAK THE WORD AT THE TRAFFIC DESK:
+        CH 06, UNDER "ADD A SUBJECT", IN THE
         CODEWORD FIELD. WE WILL KNOW YOU
         WERE REALLY LISTENING.</p>
       </article>
@@ -604,12 +686,23 @@ document.documentElement.classList.add('js');
 </main>
 
 <!-- ============ FOOTER ============ -->
+<!-- Side A ends on the ask, in Side B's end-card voice, and only then on the
+     tape's own business (flip, rewind, sign-off). The cheat code is the last
+     and smallest thing on the page. The two .rewind keys stay direct children
+     of the footer: boot.js adds Replay Intro beside #rewBtn. -->
 <footer class="footer">
-  <p class="cheat">Cheat Code // <b>&#8593; &#8593; &#8595; &#8595; &#8592; &#8594; &#8592; &#8594; B A</b> // No keyboard? Tap REC three times. You did not hear it from us.</p>
+  <div class="foot-cta">
+    <p class="foot-kicker">End of Side A</p>
+    <p class="foot-line">Every serious thing starts the same way: someone goes first.</p>
+    <p class="foot-sub">Tell us where you're trying to get, or who you're trying to meet.</p>
+    <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
+    <a class="email" href="mailto:contactandrewcalebintl@gmail.com">contactandrewcalebintl@gmail.com</a>
+  </div>
   <a class="rewind flip" href="drive/">&#9654; Flip Tape &middot; Side B</a>
   <button class="rewind" id="rewBtn">&#9664;&#9664; Rew &middot; Back to Top</button>
   <p class="signoff">Be Kind, Rewind.</p>
-  <p class="legal">&copy; 2026 Andrew Caleb International. All rights reserved. Operates worldwide. Some ventures not available in all regions.</p>
+  <p class="legal">&copy; 2026 Andrew Caleb International. All rights reserved. Operates worldwide.</p>
+  <p class="cheat">Cheat Code // <b>&#8593; &#8593; &#8595; &#8595; &#8592; &#8594; &#8592; &#8594; B A</b> // No keyboard? Tap REC three times. You did not hear it from us.</p>
 </footer>
 </div>
 

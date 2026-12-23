@@ -24,21 +24,9 @@ html.gl-world .hero-grid, html.gl-world .hero-sky::after { animation: none; }
 html.rm.gl-world .hero-sky, html.rm.gl-world .hero-stars, html.rm.gl-world .hero-sun,
 html.rm.gl-world .hero-horizon, html.rm.gl-world .hero-gridwrap, html.rm.gl-world .hero-palm { transition: none; }
 
-/* The painted sky was darker behind the calls to action than a real sun is */
-html.gl-world .hero .btn-ghost, html.gl-world .hero .btn-flip { background-color: rgba(11,0,26,.74); }
-html.gl-world .hero .btn-ghost:hover { background-color: rgba(0,40,60,.8); }
-html.gl-world .hero .btn-flip:hover { background-color: rgba(60,0,70,.8); }
-
-/* The footer now stands in front of a sunrise. Its outlined keys get a real
-   back, and the small print an edge, so the light can stay on. */
-html.gl-world .footer .rewind, html.gl-world .footer a.flip { background-color: rgba(11,0,26,.8); }
-html.gl-world .footer .rewind:hover { background-color: rgba(48,32,0,.88); }
-html.gl-world .footer a.flip:hover { background-color: rgba(60,0,70,.88); }
-html.gl-world .footer .legal, html.gl-world .footer .cheat, html.gl-world .footer .cheat-sub, html.gl-world .footer .signoff {
-  text-shadow: 0 0 2px rgba(11,0,26,1), 0 0 7px rgba(11,0,26,1), 0 1px 14px rgba(11,0,26,.9);
-}
-html.gl-world .footer .legal { color: #e4e6f2; }
-html.gl-world .footer .signoff { color: #ff8dff; }
-/* Open sky between the cabinet and the end of the tape: world.js signs off in
-   that gap (measure() finds it), and it needs room to be the finale. */
-html.gl-world .footer { margin-top: 46vh; }
+/* Keys and small print carry their own ground and edge now (the key
+   families and --halo in the house stylesheet), in front of the painted set
+   and the flown one alike, so nothing here has to patch them per world.
+   The open sky between the cabinet and the end of the tape is the footer's
+   own margin, in every state: world.js signs off in that gap (measure()
+   finds it), and the page does not move when the camera starts or stops. */

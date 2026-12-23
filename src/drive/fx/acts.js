@@ -3,20 +3,27 @@
    track, staged on the free side of the copy, inside the shot world3d.js
    is already making:
 
-     01  a fighter comes over your shoulder and burns for the sunset;
-         the lit bridge that lets you into town
+     01  the lit bridge that lets you into town, and a fighter that comes
+         over your shoulder on it and burns for the skyline
      02  the Caller, forty metres of hologram, strides down the avenue;
-         a rival pulls alongside; weather in the hills
-     03  a helicopter puts its light on you, right up to the tunnel
+         a rival to pace you
+     03  a helicopter puts its light on you, right up to the tunnel;
+         weather over the town you left
      04  a whale made of plankton leaves the sea; the lighthouse finds you
      05  the valley rolls itself up, the car forgets its paint, and the
          stars shake hands
      06  birds, rays and petals of light, and the sun takes it from there
 
-   Same law as the world: nothing is remembered. A piece is a function of
-   (journey time, clock), so a deep link lands in the middle of the act and
-   ACI.B3D.clock pins it for stills. With motion reduced every act holds
-   the pose it would be photographed in.
+   Same law as the world: nothing is remembered. And the same rhythm as the
+   page (docs/night-drive.md): each track is read, then watched. The copy
+   has the first half of a band; the act's big moment is CUED TO THE JOURNEY
+   and lands between n+.58 and n+.94, every time, at any scroll speed, in
+   Cruise and on a deep link. The clock is only garnish (a burner's flicker,
+   a hologram's scanlines), and ACI.B3D.clock pins that for stills. With
+   motion reduced every act holds the pose it would be photographed in.
+
+   Things with no address on the road are staged in the frame, not in the
+   world (stage()): a whale is wherever the operator has left room for it.
 
    world3d.js owns the frame and hands over its tools (the kit); this file
    only knows how to build, light and place its own cast.
@@ -41,12 +48,13 @@ void main(){mat4 b=uB[int(aM.y+.5)];vec4 p=b*vec4(aP,1.);vec3 q=mat3(b)*aN;
  /* a hologram drops a line now and then */
  if(uTear>0.){float k=floor(a.y*.9)+floor(uTime*7.)*13.;a.x+=step(.93,fract(sin(k*12.9898)*43758.5453))*uTear*sin(k*7.);}
  w=a.xyz;n=mat3(uMo)*q;m=aM;gl_Position=uVP*a;}`;
-    S.mdlF = K.FNOISE + K.FSKY + `in vec3 w,n,l;in vec4 m;out vec4 o;uniform vec3 uCol,uEm,uKey,uKeyC;uniform float uKind;
+    S.mdlF = K.FNOISE + K.FSKY + `in vec3 w,n,l;in vec4 m;out vec4 o;uniform vec3 uCol,uEm,uKey,uKeyC,uRim;uniform float uKind;
 void main(){vec3 N=normalize(n),v=normalize(w-uCam);if(dot(N,v)>0.)N=-N;float nv=max(dot(-v,N),0.),fr=pow(1.-nv,3.);vec3 r=reflect(v,N);
  vec3 sk=skyB(vec3(r.x,abs(r.y),r.z)),amb=mix(skyG(.02)*.55,skyG(.5)*.9,N.y*.5+.5),c;float mt=floor(m.x+.5);
  float kd=max(dot(N,uKey),0.);
  if(uKind<.5){
-  if(mt<.5)c=uCol*(amb*1.5+uKeyC*kd)+sk*(.10+.7*fr)+uKeyC*pow(max(dot(r,uKey),0.),40.)*.5;
+  /* uRim: the town's light on its belly, so a dark machine has an outline */
+  if(mt<.5)c=uCol*(amb*1.5+uKeyC*kd)+sk*(.10+.7*fr)+uKeyC*pow(max(dot(r,uKey),0.),40.)*.5+uRim*(pow(1.-nv,2.2)+.35*max(-N.y,0.));
   else if(mt<1.5)c=vec3(.01,.006,.02)+sk*(.25+.75*fr);
   else if(mt<2.5)c=uEm;
   else c=uCol*.25*(amb+.1)+sk*fr*.3;
@@ -251,18 +259,28 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
     var bones = new Float32Array(160), ID = M.ident(), A = {}; /* A: this frame's cue sheet */
     function setBones(list) { for (var i = 0; i < 10; i++) bones.set(list && list[i] || ID, i * 16); }
     function pivot(y, z, a) { return M.chain(M.trans(0, y, z), M.rotX(a), M.trans(0, -y, -z)); }
-    function cyc(time, period, off) { var x = (time - off) / period; return (x - Math.floor(x)) * period; }
+
     /* unit direction (azimuth right of straight ahead, elevation), metres */
     function dir(az, el, d, out) { var a = az * .0174533, e = el * .0174533; out[0] = Math.sin(a) * Math.cos(e) * d; out[1] = Math.sin(e) * d; out[2] = -Math.cos(a) * Math.cos(e) * d; return out; }
+    /* the bearing (degrees) at which a far thing sits x across the frame,
+       -1 left edge to 1 right, whatever the lens and its shift are doing */
+    function stage(c, x) { return (c.look + Math.atan((x - c.sx) * c.tanF * c.asp)) * 57.29578; }
 
     /* THE JET. Seconds since it crossed the lens → where it is. It passes
-       over the camera's shoulder, then leans into the glow. */
+       over the camera's right shoulder, slides in over the road and flies
+       the road from there: the avenue is the one slot of sky a town leaves
+       open, so that is where it has to shrink to a spark. It climbs all the
+       way at the angle that keeps it under the top of the frame, which is
+       also what shows us its belly and both burners instead of a line. */
     function jetAt(t, port, eye, out) {
-      var d = t < 0 ? t * 120 : t * (36 + 24 * t), az = mix(port ? 38 : 37, port ? 30 : 17, smooth(t / 5)), a = az * .0174533;
-      var h = port ? 5.5 + d * .062 - 14 * smooth((d - 120) / 500) : 8.5 + d * .20 - 45 * smooth((d - 90) / 520);
-      out[0] = eye[0] + Math.sin(a) * d; out[1] = eye[1] + h; out[2] = eye[2] - Math.cos(a) * d; return out;
+      var d = t < 0 ? t * 120 : t * (26 + 13 * t), u = mix(port ? 5 : 9, port ? 1 : 3, smooth(t / 3)), h = port ? 4 + .12 * d : 5 + .17 * d;
+      var p = K.roadP(u, h, d - 8); out[0] = p[0]; out[1] = p[1]; out[2] = p[2]; return out;
     }
-    var j0 = [0, 0, 0], j1 = [0, 0, 0], RIV = K.bake([[0, -60], [.92, -46], [1.12, 2], [1.34, 13], [1.6, 15], [1.82, 9], [1.98, 4.6], [2.14, 2.6], [2.3, -4.6], [2.46, -7.2], [2.56, -26], [2.7, -90], [6, -90]], .03), rv = [0];
+    /* metres the rival is ahead of us. We come up on it at the city line, it
+       holds a few lengths off down the avenue (clear of the copy, and never
+       past the lens), is still a nose in front when the camera crosses to
+       the side, and is dropped on the expressway. */
+    var j0 = [0, 0, 0], j1 = [0, 0, 0], RIV = K.bake([[0, 150], [.97, 150], [1.05, 60], [1.15, 26], [1.32, 18], [1.6, 20], [1.82, 14], [1.98, 10], [2.14, 9], [2.3, 4], [2.46, -7.2], [2.56, -26], [2.7, -90], [6, -90]], .03), rv = [0];
 
     /* called by world3d's dress(): fills the cue sheet and stands the parts
        of each act that are boxes and capsules. c: {T, D, time, rm, port,
@@ -273,20 +291,26 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       var kd = A.key = A.key || [0, 1, 0], kc = A.keyC = A.keyC || [0, 0, 0]; kc[0] = kc[1] = kc[2] = 0;
 
       /* ---------- 01 ---------- */
-      e = env(T, -1, -.5, .5, .74);
+      /* t: seconds since it crossed the lens, read off the journey. It comes
+         over the shoulder as the bridge's last gate goes by, has the open
+         end of the causeway to itself, and is a spark over the avenue by
+         the time town closes in. */
+      e = env(T, .52, .58, .93, .98);
       if (e > .01) {
-        t = rm ? 1.75 : cyc(time, 18, 3.6) - .9; A.jt = t;
+        t = rm ? 1.75 : (T - .60) * 14; A.jt = t;
         if (t < 7.5) {
           A.jet = e; jetAt(t, port, c.eye, j0); jetAt(t + .06, port, c.eye, j1);
           var f = M.norm([j1[0] - j0[0], j1[1] - j0[1], j1[2] - j0[2]]), fl = rm ? .9 : .86 + .14 * Math.sin(time * 41) * Math.sin(time * 27), len = 9 + 3 * fl;
+          /* right over the lens the plume is the whole frame: it is turned up as the machine gets clear */
+          var nr = .25 + .75 * smooth((t - .3) / .9);
           var bank = -.62 * smooth(t / 1.6) * (1 - smooth((t - 3.6) / 2)), z = [-f[0], -f[1], -f[2]], x = M.norm(M.cross([Math.sin(bank) * -.9, 1, 0], z)), y = M.cross(z, x);
           var s = 1.55; A.jm = new Float32Array([x[0] * s, x[1] * s, x[2] * s, 0, y[0] * s, y[1] * s, y[2] * s, 0, z[0] * s, z[1] * s, z[2] * s, 0, j0[0], j0[1], j0[2], 1]);
           var N = function (u, v, w) { return [j0[0] + (x[0] * u + y[0] * v + z[0] * w) * s, j0[1] + (x[1] * u + y[1] * v + z[1] * w) * s, j0[2] + (x[2] * u + y[2] * v + z[2] * w) * s]; };
           for (k = -1; k <= 1; k += 2) {
             var n0 = N(k * 1.25, -.1, 8.5), dl = function (r, l0, l1, R, G, B, h) { var p = N(k * 1.25, -.1, 8.5 + l0), g = N(k * 1.25, -.1, 8.5 + l1); line(p[0], p[1], -p[2], r, g[0] - p[0], g[1] - p[1], -(g[2] - p[2]), 0, R * e, G * e, B * e, h); };
-            dl(2.6, 0, len * 1.25, .85, .26, .5, 0); dl(1.05, 0, len, 2.2 * fl, .95 * fl, .4 * fl, 0); dl(.34, 0, len * .4, 1.6, 1.35, 1.5, .5);
+            dl(2.6, 0, len * 1.25, .85 * nr, .26 * nr, .5 * nr, 0); dl(1.05, 0, len, 2.2 * fl, .95 * fl, .4 * fl, 0); dl(.34, 0, len * .4, 1.6, 1.35, 1.5, .5);
             for (i = 0; i < 4; i++) dl(.42 - i * .06, 1.3 + i * 1.55, 1.5 + i * 1.55, 1.3 - i * .25, .95 - i * .2, 1.1 - i * .15, .2); /* shock diamonds */
-            line(n0[0], n0[1], -n0[2], 7.5, 0, 0, 0, 0, 1.0 * fl * e, .42 * fl * e, .26 * fl * e, 0);
+            line(n0[0], n0[1], -n0[2], 5.6, 0, 0, 0, 0, .9 * fl * e * nr, .38 * fl * e * nr, .24 * fl * e * nr, 0);
             q = N(k * 9.6, .1, 5); line(q[0], q[1], -q[2], .55, 0, 0, 0, 0, (k > 0 ? .1 : 1.4) * e, (k > 0 ? 1.4 : .1) * e, .2 * e, .3);
             /* vapour off the wing tips while it is pulling */
             var vp = clamp(1.4 - Math.abs(t - 1.6), 0, 1) * .16 * e; if (vp > .01) { b = N(k * 9.6, .1, 30); line(q[0], q[1], -q[2], .3, b[0] - q[0], b[1] - q[1], -(b[2] - q[2]), 0, vp, vp * .7, vp, 0); }
@@ -297,52 +321,62 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       }
       /* the bridge: two gates of steel and one long smile of bulbs, standing
          in the journey at the city line */
+      /* It is what the first track is driving at: floodlit legs and a long
+         smile of bulbs growing down the causeway while the title is read.
+         The portals sit high (nothing crosses the road at gantry height),
+         and the jet is waiting behind the far gate. */
       var bs = (.60 - T) * K.KM;
-      if (bs > -330 && bs < 470 && T < 1.2) {
+      if (bs > -330 && bs < 450 && T < 1.4) {
         var v = 1 - smooth((bs - 300) / 150), SP = 170;
         for (k = 0; k < 2; k++) {
           var ts = bs + (k ? 0 : -SP); if (v < .02) break;
           for (i = -1; i <= 1; i += 2) {
-            box(i * 12.6, -8, ts, 0, 2.2, 62, 3, 0, .16, .05, .2, 0, 0, 1, 0, v);
-            line(i * 11.4, 0, ts - 1.6, .22, 0, 53, 0, 1, .95 * v, .16 * v, .5 * v, .55); line(i * 12.6, 55.5, ts, 2.6, 0, 0, 0, 1, 1.1 * v, .12 * v, .12 * v, .1);
+            box(i * 12.6, -8, ts, 0, 2.2, 62, 3, 0, .2, .07, .22, 0, 0, 1, 0, v);
+            /* floodlights up the road face of each leg, a hot foot and a red lamp for aircraft */
+            line(i * 11.3, 1, ts - 1.7, .5, 0, 52, 0, 1, 1.25 * v, .46 * v, .2 * v, .7); line(i * 11.3, 2, ts - 1.7, 3.2, 0, 0, 0, 1, .5 * v, .2 * v, .1 * v, 0);
+            line(i * 12.6, 55.5, ts, 2.6, 0, 0, 0, 1, 1.1 * v, .12 * v, .12 * v, .1);
           }
-          [13.5, 30, 47].forEach(function (y, n) { box(0, y, ts, 0, 25, n ? 1.6 : 2.6, 2, 0, .16, .05, .2, 0, 0, 1, 0, v); line(-11, y + .1, ts - 1.2, .16, 22, 0, 0, 1, (n ? .9 : .1) * v, (n ? .2 : .95) * v, (n ? .6 : 1) * v, .6); });
+          [27, 41, 52].forEach(function (y, n) { box(0, y, ts, 0, 25, n ? 1.4 : 2.2, 2, 0, .2, .07, .22, 0, 0, 1, 0, v); line(-11, y - (n ? 1 : 1.4), ts - 1.2, .2, 22, 0, 0, 1, (n ? 1.1 : 1.3) * v, (n ? .22 : .5) * v, (n ? .6 : .2) * v, .6); });
         }
         /* cables: side span up, main span down and up, side span down */
         for (i = -1; i <= 1; i += 2) for (k = 0; k < 40; k++) {
           var c0 = -SP - 90 + k * 8.75, cy = function (s) { return s < -SP ? 12 + 42 * Math.pow((s + SP + 90) / 90, 1.5) : (s > 0 ? 12 + 42 * Math.pow(1 - s / 90, 1.5) : 14 + 40 * Math.pow((s + SP / 2) / (SP / 2), 2)); };
           var h0 = cy(c0), h1 = cy(c0 + 8.75); if (Math.abs(bs + c0) > 460) continue;
-          line(i * 12.6, h0, bs + c0, .12, 0, h1 - h0, 8.75, 1, .34 * v, .1 * v, .3 * v, .5); line(i * 12.6, h0, bs + c0, .62, 0, 0, 0, 1, 1.05 * v, .78 * v, .42 * v, .25);
-          if (k % 2 && !port) line(i * 12.6, 1, bs + c0, .05, 0, h0 - 1, 0, 1, .3 * v, .1 * v, .3 * v, .4);
+          line(i * 12.6, h0, bs + c0, .16, 0, h1 - h0, 8.75, 1, .5 * v, .16 * v, .36 * v, .5); line(i * 12.6, h0, bs + c0, 1.0, 0, 0, 0, 1, 1.6 * v, 1.15 * v, .6 * v, .25);
+          if (k % 2 && !port) line(i * 12.6, 1, bs + c0, .07, 0, h0 - 1, 0, 1, .46 * v, .17 * v, .4 * v, .4);
         }
       }
 
       /* ---------- 02 ---------- */
-      e = port ? env(T, .84, .98, 1.27, 1.40) : env(T, .98, 1.2, 1.84, 1.94); /* a phone only looks down the avenue early on */
+      /* Far down the avenue while the copy is read, a figure in the haze; we
+         gain on him through the back half of the track and he is at his
+         tallest, a block off, as the camera cranes up to look. He is never
+         nearer than that: a hologram you can drive through is a pink blob. */
+      e = env(T, 1.16, 1.42, 1.86, 1.95);
       if (e > .01) {
-        /* he keeps ahead of the car until the tape catches him up, so letting
-           go of the scroll leaves you driving between his heels */
-        A.man = e; var ms = 40 + 72 * smooth((1.9 - T) / .7) - 84 * smooth((T - 1.68) / .26) - (port ? 34 : 0), g = rm ? 1.05 : time * 1.75, sc = port ? 11.5 : 18, hd, st, lift = Math.abs(Math.cos(g)) * .035;
-        hd = K.heading(ms); a = K.roadP(port ? -10.4 : -9.4, 0, ms);
+        A.man = e; var ms = (port ? 54 : 64) + 76 * smooth((1.86 - T) / .62), g = rm ? 1.05 : time * 1.75, sc = port ? 12.5 : 18, hd, st, lift = Math.abs(Math.cos(g)) * .035, mu = port ? -6.6 : -9.4;
+        hd = K.heading(ms); a = K.roadP(mu, 0, ms);
         A.mm = M.chain(M.trans(a[0], a[1] + (lift - .02) * sc, a[2]), M.rotY(hd + (port ? -.10 : -.18)), M.scale(sc, sc, sc));
         var L = Math.sin(g) * .46, kn = function (p) { return -.12 - .85 * Math.pow(Math.max(0, Math.cos(p)), 2) * (Math.cos(p) > 0 ? 1 : 0); };
         /* forward is -z: a positive turn about x swings the foot forward */
         var lL = pivot(.9, 0, L), lR = pivot(.9, 0, -L), aL = pivot(1.42, 0, -L * .7), aR = pivot(1.42, 0, L * .34);
         st = pivot(.0, 0, -.03 + .012 * Math.sin(g * 2));
         A.mb = [st, lL, M.mul(lL, pivot(.51, 0, kn(g))), lR, M.mul(lR, pivot(.51, 0, kn(g + 3.1416))), aL, M.mul(aL, pivot(1.19, 0, .28 + .18 * Math.max(0, -Math.sin(g)))), aR, M.mul(aR, pivot(1.19, 0, .1))];
-        line(port ? -10.4 : -9.4, .4, ms, 13, 0, 0, 0, 1, .02 * e, .13 * e, .2 * e, 0); /* the projector's spill */
+        line(mu, .4, ms, 13, 0, 0, 0, 1, .02 * e, .13 * e, .2 * e, 0); /* the projector's spill */
       }
       /* the rival. White, louder than us, and out of its depth past midnight */
-      if (T > .93 && T < 2.66 && !rm || rm && T < 2) {
+      if (T > .97 && T < 2.66 && !rm || rm && T > .97 && T < 2) {
         RIV(T, rv); var js = rm ? 0 : Math.sin(time * .7) * 1.1 + Math.sin(time * .31) * .9;
-        A.riv = 1; A.rs = rv[0] + js * smooth((T - 1) * 5); A.ru = -1.9 + (rm ? 0 : Math.sin(time * .43) * .22);
-        A.rh = smooth((T - .95) / .08) * (1 - smooth((T - 2.54) / .08));
+        A.riv = 1; A.rs = rv[0] + js * smooth((T - 1.1) * 5); A.ru = -1.9 + (rm ? 0 : Math.sin(time * .43) * .22);
+        A.rh = smooth((T - .99) / .08) * (1 - smooth((T - 2.54) / .08));
       }
-      /* weather over the hills: one stroke at a time, minutes from here */
-      e = env(T, .86, 1.05, 2.2, 2.4);
+      /* weather over the town we left: one stroke at a time, minutes from
+         here, and only where the lens is pointing at open sky. (Down the
+         avenue it was 700 m behind the towers; nobody ever saw it.) */
+      e = env(T, 2.04, 2.16, 2.5, 2.62);
       if (e > .01 && !rm) {
         var P0 = 6.4, sl = Math.floor(time / P0), tt = time - sl * P0 - 1; k = tt < 0 ? 0 : Math.min(1, tt / .07) * Math.exp(-Math.max(0, tt - .07) * 3.4) * (.86 + .14 * Math.cos(tt * 21));
-        a = T < 2 ? (rnd(sl, 301) - .5) * .26 : c.look + (rnd(sl, 301) - .5) * (port ? .3 : .6); /* down the avenue, or wherever the hills are showing */
+        a = stage(c, port ? -.3 + rnd(sl, 301) * .6 : -.5 + rnd(sl, 301) * .7) * .0174533; /* upper left of the car, wherever the operator is */
         A.bolt = e * k; A.bx = Math.sin(a); A.bz = -Math.cos(a);
         if (k > .02) {
           /* it has to burn through the same air as everything else out there */
@@ -362,7 +396,7 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
         a = K.roadP(hu, hh, hs); b = K.roadP(c.cu + Math.sin(sw * .8) * .8, .4, c.cs + Math.sin(sw * .6 + 2) * 1.1);
         A.hp = a; A.hb = b;
         var face = Math.atan2(b[0] - a[0], b[2] - a[2]) + Math.PI, toward = K.heading(hs);
-        A.hm = M.chain(M.trans(a[0], a[1], a[2]), M.rotY(mix(face, port ? face : toward, .35) + Math.sin(sw * .5) * .1), M.rotX(-.14), M.rotZ(-Math.cos(sw * .5) * .12), M.scale(port ? 1.7 : 1.25, port ? 1.7 : 1.25, port ? 1.7 : 1.25));
+        A.hm = M.chain(M.trans(a[0], a[1], a[2]), M.rotY(mix(face, port ? face : toward, .35) + Math.sin(sw * .5) * .1), M.rotX(-.14), M.rotZ(-Math.cos(sw * .5) * .12), M.scale(port ? 1.7 : 1.5, port ? 1.7 : 1.5, port ? 1.7 : 1.5));
         A.hr = rm ? .5 : time * 23;
         q = M.pt(A.hm, [0, -1.2, -2.2]); A.hl = q; A.sI = e * (1 - (c.tun.a || 0));
         line(q[0], q[1], -q[2], 2.4, 0, 0, 0, 0, .8 * A.sI, .85 * A.sI, 1.05 * A.sI, .1);
@@ -372,42 +406,59 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       }
 
       /* ---------- 04 ---------- */
-      e = env(T, 3.06, 3.2, 3.74, 3.9);
+      /* The sea is empty while the copy is read. Then, once, on the journey's
+         own beat: out at 3.56, the top of the arc at 3.72 under the moon,
+         back in by 3.88. The clock only lets it breathe if you stop to look.
+         It has no address: it leaves the water where the operator has room
+         for it, over the car, and drifts the way we are going. */
+      e = env(T, 3.44, 3.54, 3.92, 3.98);
       if (e > .01) {
-        t = rm ? 2.05 : cyc(time + (T - 3.2) * 9, 13.5, 1.5); A.wt = t; var FL = 4.4, wa = port ? -70 : -68 + (T - 3.3) * 30, /* the operator pans, and the whale keeps in his shot */ wd = port ? 170 : 122, tr = clamp(t / FL, 0, 1);
-        dir(wa + (port ? 7 : 14) * tr, 0, wd, j0);
-        if (t < FL + .5) {
-          A.whale = e; var top = port ? 30 : 34, WY = c.sea - 22 + (top + 22) * 4 * tr * (1 - tr), pitch = mix(1.18, -1.0, smooth(tr * 1.02)) , W2 = port ? 48 : 50;
+        var FL = 4.4; t = rm ? 2.05 : (T - 3.56) / .32 * FL + .2 * Math.sin(time * .5); A.wt = t;
+        var tr = clamp(t / FL, 0, 1), wd = port ? 190 : 122, wa = stage(c, port ? -.12 : .08), wr = stage(c, port ? .16 : .30) - wa;
+        dir(wa + wr * tr, 0, wd, j0); j0[0] += c.eye[0]; j0[2] += c.eye[2];
+        if (t > -.2 && t < FL + .5) {
+          A.whale = e; var top = port ? 30 : 34, WY = c.sea - 22 + (top + 22) * 4 * tr * (1 - tr), pitch = mix(1.18, -1.0, smooth(tr * 1.02)) , W2 = port ? 44 : 50;
           j0[1] = WY; A.wm = M.chain(M.trans(j0[0], WY, j0[2]), M.rotY((-wa - 64) * .0174533), M.rotX(pitch), M.rotZ(-.55 * smooth(tr * 1.6)), M.scale(W2, W2, W2)); A.wb = mix(-1.5, 1.7, smooth(tr * 1.1));
           line(j0[0], WY, -j0[2], 30, 0, 0, 0, 0, .008 * e, .05 * e, .085 * e, 0);
         }
         /* out, and back in: the sea answers twice */
-        A.splash = e; A.s1 = t - .75; A.s2 = t - FL * .86; dir(wa, 0, wd, j0); A.p1 = [j0[0], c.sea, j0[2]]; dir(wa + (port ? 7 : 14), 0, wd, j0); A.p2 = [j0[0], c.sea, j0[2]];
+        A.splash = e; A.s1 = t - .75; A.s2 = t - FL * .86; dir(wa, 0, wd, j0); A.p1 = [j0[0] + c.eye[0], c.sea, j0[2] + c.eye[2]]; dir(wa + wr, 0, wd, j0); A.p2 = [j0[0] + c.eye[0], c.sea, j0[2] + c.eye[2]];
         [[A.s1, A.p1, .7], [A.s2, A.p2, 1]].forEach(function (w) { var tt = w[0]; if (tt < 0 || tt > 6) return; for (var r = 0; r < 2; r++) { var R = 6 + (tt - r * .7) * 13; if (tt < r * .7) continue; var al = e * w[2] * .9 * Math.exp(-tt * .7); for (var i = 0; i < 26; i++) { var g0 = i / 26 * TAU, g1 = (i + 1) / 26 * TAU; line(w[1][0] + Math.cos(g0) * R, c.sea + .3, -w[1][2] + Math.sin(g0) * R, .9, (Math.cos(g1) - Math.cos(g0)) * R, 0, (Math.sin(g1) - Math.sin(g0)) * R, 0, .06 * al, .7 * al, 1.1 * al, .2); } } });
       }
       e = env(T, 2.95, 3.14, 3.92, 4.2); A.lh = e;
       if (e > .01) {
-        a = -1.21 + (T - 3.5) * .16; A.lp = [Math.sin(a) * 250, c.sea + 25.5, -Math.cos(a) * 250];
-        A.lth = rm ? -a * 0 + 2.2 : time * .42; A.beams = e;
+        a = K.lhAz(T, port); A.lp = [Math.sin(a) * 250, c.sea + 25.5, -Math.cos(a) * 250];
+        A.lth = rm ? 2.2 : time * .42 + T * 9; A.beams = e; /* the journey turns the lamp too: it finds you as you pass, not when the clock says */
         /* th runs in (x, ahead). How squarely is a beam looking at the car? */
         for (k = 0; k < 2; k++) { var th = A.lth + k * Math.PI, co = Math.cos(th) * -Math.sin(a) + Math.sin(th) * -Math.cos(a); if (co > .5) { b = e * Math.pow(co, 140); if (b > .01) { kd[0] = Math.sin(a) * .97; kd[1] = .24; kd[2] = -Math.cos(a) * .97; kc[0] = 1.7 * b; kc[1] = 1.45 * b; kc[2] = 1.05 * b; line(A.lp[0], A.lp[1], -A.lp[2], 14, 0, 0, 0, 0, .8 * b, .68 * b, .5 * b, 0); } } }
       }
 
       /* ---------- 05 ---------- */
-      A.fold = env(T, 4.22, 4.56, 4.70, 5.0);
-      e = env(T, 4.3, 4.42, 4.66, 4.80); /* paint → wire → paint, nose first both ways */
+      /* the valley closes over the copy and opens again on the stars: rolled
+         by the time the card has been read, flat again for the sunrise */
+      A.fold = env(T, 4.20, 4.50, 4.62, 4.86);
+      e = env(T, 4.42, 4.54, 4.72, 4.86); /* paint → wire → paint, nose first both ways */
       A.wire = e;
-      e = env(T, 4.70, 4.86, 5.02, 5.16); /* gone before the last headline needs the sky */
-      if (e > .01) shake(clamp((T - 4.70) / .22, 0, 1), e, port, time, rm);
+      /* drawn as the sky comes back, the hands meet at 4.88, and it is gone
+         before the last headline needs the sky */
+      e = env(T, 4.66, 4.78, 4.99, 5.09);
+      if (e > .01) shake(clamp((T - 4.66) / .22, 0, 1), e, port, time, rm);
 
       /* ---------- 06 ---------- */
-      e = env(T, 4.98, 5.16, 5.72, 5.86);
+      /* one line of birds, low across the top of the disc while it waits:
+         the sky above them is left to the last headline */
+      e = env(T, 5.0, 5.12, 5.6, 5.74);
       if (e > .01) {
-        A.bird = e; t = rm ? .5 : cyc(time + (T - 5) * 14, 26, 2) / 26;
-        dir(mix(-30, 30, t) * (port ? .55 : 1), (port ? 14.5 : 20.5) + Math.sin(t * 3.14) * 1.5, port ? 175 : 128, j0); A.bc = [c.eye[0] + j0[0], c.eye[1] + j0[1], c.eye[2] + j0[2], 0]; A.bd = [.62, .04, -.8];
+        A.bird = e; t = rm ? .5 : (T - 5.0) / .74 + .01 * Math.sin(time * .4);
+        dir(mix(-24, 24, t) * (port ? .5 : 1), (port ? 11 : 12) + Math.sin(t * 3.14) * 1.5, port ? 175 : 128, j0); A.bc = [c.eye[0] + j0[0], c.eye[1] + j0[1], c.eye[2] + j0[2], 0]; A.bd = [.62, .04, -.8];
       }
-      A.petal = smooth((T - 5.1) / .4) * c.lx;
-      A.rays = smooth((T - 4.82) / .5) * (1 - smooth((T - 5.78) / .2)); A.flare = smooth((T - 4.8) / .4) * (1 - smooth((T - 5.6) / .25));
+      /* the finale is the one place the extras are the picture: a machine
+         that had to shed them still gets its rays and a thinner fall of
+         petals, and gets all of it back when the governor lets go (c.lx) */
+      var fin = .5 + .5 * c.lx;
+      A.petal = smooth((T - 5.1) / .4) * (.4 + .6 * c.lx);
+      /* held back while the headline is up, let go for the swell */
+      A.rays = smooth((T - 4.86) / .4) * (.5 + .5 * smooth((T - 5.54) / .2)) * (1 - smooth((T - 5.8) / .18)) * fin; A.flare = smooth((T - 4.86) / .4) * (1 - smooth((T - 5.6) / .25)) * fin;
     }
 
     /* TWO STRANGERS, one bright star where the hands meet: the Caller, hat and
@@ -423,14 +474,17 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       [-.48, .93, -.41, .88, -.22, .78, 0, .72], [-.38, .72, -.21, .69, 0, .66],
       [-.63, .20, -.64, 0, -.54, 0, -.53, .20], [-.48, .20, -.45, 0, -.35, 0, -.39, .20]
     ], [
-      [-.62, .95, -.63, 1.09, -.56, 1.19, -.46, 1.18, -.42, 1.10, -.41, 1.04, -.45, .98, -.49, .92],
-      [-.62, .95, -.55, .96, -.56, .91, -.66, .86, -.70, .70, -.62, .55],
-      [-.61, .74, -.58, .60, -.70, .24, -.34, .24, -.43, .60, -.41, .74],
-      [-.49, .92, -.42, .87, -.22, .77, 0, .72], [-.41, .74, -.21, .69, 0, .66],
-      [-.58, .24, -.56, 0, -.48, 0, -.50, .24], [-.45, .24, -.41, 0, -.33, 0, -.38, .24]
+      /* whoever he was calling: bare head, a long coat with the collar up, a
+         scarf the wind has hold of. Two strangers, not a door sign. */
+      [-.60, 1.00, -.625, 1.08, -.585, 1.165, -.51, 1.185, -.45, 1.15, -.425, 1.07, -.455, .995, -.52, .965, -.60, 1.00],
+      [-.57, .975, -.72, 1.00, -.84, .955, -.90, .985],
+      [-.555, .955, -.565, .915, -.665, .875, -.705, .70, -.685, .50],
+      [-.635, .865, -.665, .50, -.685, .22, -.375, .22, -.41, .50, -.40, .74],
+      [-.49, .925, -.42, .87, -.22, .77, 0, .72], [-.40, .74, -.21, .69, 0, .66],
+      [-.61, .22, -.60, 0, -.50, 0, -.525, .22], [-.47, .22, -.44, 0, -.34, 0, -.39, .22]
     ]], FA = [0, 0, 0], FB = [0, 0, 0];
     function shake(p, e, port, time, rm) {
-      var az0 = port ? 0 : 1, el0 = port ? 8 : 8.4, sc = port ? 9.6 : 13.5, D = 700, a = FA, b = FB, i, j, k, f, q, w = port ? 1.35 : 1.5;
+      var az0 = port ? 0 : 1, el0 = port ? 6.5 : 8.4, sc = port ? 8.6 : 13.5, D = 700, a = FA, b = FB, i, j, k, f, q, w = port ? 1.35 : 1.5;
       function at(x, y, out) { dir(az0 + x * sc, el0 + y * sc * .86, D, out); }
       function star(x, y, r, g) { at(x, y, a); line(a[0], a[1], -a[2], r * 3, 0, 0, 0, 0, .20 * g * e, .17 * g * e, .22 * g * e, 0); line(a[0], a[1], -a[2], r, 0, 0, 0, 0, 1.5 * g * e, 1.45 * g * e, 1.6 * g * e, .4); }
       for (f = 0; f < 2; f++) {
@@ -446,19 +500,20 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
         /* a little nebula in the coat, so it is a person and not a diagram */
         q = smooth(p * 1.5 - .5) * e * .16; at(-.54 * k, .80, a); at(-.54 * k, .36, b); line(a[0], a[1], -a[2], port ? 26 : 36, b[0] - a[0], b[1] - a[1], -(b[2] - a[2]), 0, (f ? .9 : .2) * q, .35 * q, q, 0);
       }
-      k = smooth((p - .8) * 5) * (rm ? 1 : .9 + .1 * Math.sin(time * 3)); if (k > 0) { star(0, .69, 7, 1.5 * k); at(0, .69, a); line(a[0] - 60, a[1], -a[2], 1.3, 120, 0, 0, 0, .8 * k * e, .6 * k * e, .9 * k * e, .1); line(a[0], a[1] - 34, -a[2], 1.3, 0, 68, 0, 0, .8 * k * e, .6 * k * e, .9 * k * e, .1); }
+      /* the handshake is the brightest star in the sky, with the long cross a lens gives one */
+      k = smooth((p - .8) * 5) * (rm ? 1 : .9 + .1 * Math.sin(time * 3)); if (k > 0) { star(0, .69, 10, 1.8 * k); at(0, .69, a); line(a[0], a[1], -a[2], 30, 0, 0, 0, 0, .22 * k * e, .2 * k * e, .3 * k * e, 0); line(a[0] - 90, a[1], -a[2], 1.5, 180, 0, 0, 0, 1.0 * k * e, .8 * k * e, 1.1 * k * e, .1); line(a[0], a[1] - 46, -a[2], 1.5, 0, 92, 0, 0, 1.0 * k * e, .8 * k * e, 1.1 * k * e, .1); }
     }
 
     /* ---------- passes ---------- */
     var FLIP = M.scale(1, -1, 1);
-    function body(c, mesh, mo, kind, col, em, bend, list, mir) {
-      c.common(P.mdl, mir); P.mdl.set({ uMo: mir < 0 ? M.chain(M.trans(0, 2 * (kind ? c.sea : 0), 0), FLIP, mo) : mo, uBend: bend || 0, uTear: 0, uKind: kind, uCol: col, uEm: em, uKey: A.key, uKeyC: A.keyC });
+    function body(c, mesh, mo, kind, col, em, bend, list, mir, rim) {
+      c.common(P.mdl, mir); P.mdl.set({ uMo: mir < 0 ? M.chain(M.trans(0, 2 * (kind ? c.sea : 0), 0), FLIP, mo) : mo, uBend: bend || 0, uTear: 0, uKind: kind, uCol: col, uEm: em, uKey: A.key, uKeyC: A.keyC, uRim: rim || WC });
       setBones(list); gl.uniformMatrix4fv(P.mdl.u('uB'), false, bones); mesh.draw();
     }
-    var JC = [.13, .10, .19], JE = [3.4, 2.2, 1.7], HC = [.10, .07, .16], HE = [2.2, 2.4, 2.8], WC = [0, 0, 0];
+    var JC = [.13, .10, .19], JE = [3.4, 2.2, 1.7], HC = [.10, .07, .16], HE = [2.2, 2.4, 2.8], WC = [0, 0, 0], JR = [.7, .2, .3], HR = [.95, .42, .1];
     function solids(c, mir) {
-      if (A.jet > .3 && (mir > 0 || A.jt < 3)) body(c, E.jet, A.jm, 0, JC, JE, 0, null, mir);
-      if (A.heli) body(c, E.heli, A.hm, 0, HC, HE, 0, [ID, M.rotY(A.hr), M.chain(M.trans(0, 1.1, 8.3), M.rotX(A.hr * 1.7))], mir);
+      if (A.jet > .3 && (mir > 0 || A.jt < 3)) body(c, E.jet, A.jm, 0, JC, JE, 0, null, mir, JR);
+      if (A.heli) body(c, E.heli, A.hm, 0, HC, HE, 0, [ID, M.rotY(A.hr), M.chain(M.trans(0, 1.1, 8.3), M.rotX(A.hr * 1.7))], mir, HR);
       if (A.whale) body(c, E.whale, A.wm, 1, WC, WC, A.wb, null, mir);
     }
     function holo(c, mir) {
@@ -480,13 +535,13 @@ void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
       if (A.heli && A.sI > .01) { if (c.port) gl.disable(gl.DEPTH_TEST); var h = A.hl, b = A.hb, d = [b[0] - h[0], b[1] - h[1], b[2] - h[2]]; beam(c, h, .25, [h[0] + d[0] * 1.04, h[1] + d[1] * 1.04, h[2] + d[2] * 1.04], 3.1, [.6, .72, 1.05, (c.port ? .52 : .40) * A.sI], c.port ? 1.1 : .35); if (c.port) gl.enable(gl.DEPTH_TEST); }
       if (A.beams > .01) for (i = 0; i < 2; i++) { var th = A.lth + i * Math.PI, L = 330; beam(c, A.lp, 1.2, [A.lp[0] + Math.cos(th) * L, A.lp[1] - 5, A.lp[2] - Math.sin(th) * L], 30, [1, .86, .62, .34 * A.beams], 1.3); }
       if (A.splash > .01) { if (A.s1 > 0 && A.s1 < 4) parts(c, 1, n, [A.p1[0], A.p1[1], A.p1[2], A.s1], [A.splash * .7, 0, 0, 0]); if (A.s2 > 0 && A.s2 < 5) parts(c, 1, n, [A.p2[0], A.p2[1], A.p2[2], A.s2], [A.splash, 0, 0, 0]); }
-      var wet = env(c.T, .72, .98, 1.86, 2.06), sp = clamp(c.sp / 70, .3, 1.5); if (wet > .02 && c.lux > 0 && !c.rm) { parts(c, 0, Math.min(n, 220), [c.cu, c.cs, sp, 0], [0, 0, 0, 0]); }
+      var wet = env(c.T, .92, 1.12, 1.86, 2.06), sp = clamp(c.sp / 70, .3, 1.5); if (wet > .02 && c.lux > 0 && !c.rm) { parts(c, 0, Math.min(n, 220), [c.cu, c.cs, sp, 0], [0, 0, 0, 0]); }
       if (A.petal > .01) parts(c, 2, n, [0, 0, 0, 0], [A.petal, 0, 0, 0]);
       if (A.bird > .02) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); c.common(P.brd, 1); P.brd.set({ uC: A.bc, uDir: A.bd, uSz: c.port ? 2.5 : 2.3, uA: A.bird }); E.brd.draw(undefined, c.lux > 0 ? 27 : 15); gl.blendFunc(gl.ONE, gl.ONE); }
     }
     /* over everything, no depth. sun: its centre in NDC */
     function over(c, sunNdc) {
-      var rays = A.rays * .8 * c.lx, fl = A.flare * c.lx;
+      var rays = A.rays * .8, fl = A.flare;
       if (rays > .01 || fl > .01 || c.tb > .01) { gl.blendFunc(gl.ONE, gl.ONE); P.ovl.use().set({ uC: sunNdc, uAsp: c.asp, uTime: c.time % 600, uK: [rays, fl, c.tb, c.port ? .3 : -.12] }); GL.quad(gl); }
     }
 

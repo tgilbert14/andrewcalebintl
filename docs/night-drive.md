@@ -13,9 +13,11 @@ requests. Sources live in `src/drive/`, and `node build.js` emits
 every prop hashed from its distance slot so the same `T` always draws the same
 place. `03-app.html` picks it at ignition; `html.gl-pending` covers the compile
 and `html.gl-drive` hides the 2D canvas and DOM car once it is live. The 2D
-drive described below is the full fallback. `__ndState()` reports `gl`, `v`,
-`bass`; `ACI.B3D.pose = {az, el, dist, sx, sy, fov}` overrides the camera for
-stills. Headless captures of the 3D world need `&gl=1`.
+drive described below is the full fallback. On a rig, `ACI.dbg.ndState()`
+reports `gl`, `v`, `bass`, and `ACI.B3D.pose = {sx, sy, az, el, dist, fov, ty,
+tz}` overrides any field of the camera for stills (`sx`, `sy`: where the car
+sits in the frame, in NDC). Headless captures of the 3D world need `&gl=1`.
+The share card (`drive/og.jpg`) is cut this way by `node tools/og.js`.
 
 ## How it works
 
@@ -68,8 +70,10 @@ stills. Headless captures of the 3D world need `&gl=1`.
 - **Reduced motion** is dual-path, per house law: the `@media` block and
   `html.rm` both kill every animation, and the canvas renders one static
   postcard per scene (repainting whenever the canvas was cleared —
-  `lastDrawnT === -9` — not just on scene change). The FX chip and radio chip
-  share `aci_fx` / `aci_audio` with Side A.
+  `lastDrawnT === -9` — not just on scene change). The FX chip shares `aci_fx`
+  with Side A: one tape, one FX law. The radio chip does not share a key: it
+  keeps `acib_audio`, as above. Every key is listed in `docs/immersion.md`,
+  What the tape remembers.
 
 ## Deep links + capture rig
 
@@ -82,15 +86,20 @@ stills. Headless captures of the 3D world need `&gl=1`.
 - `&audio=1` — tune in without a gesture; only obeys where autoplay policy
   allows (add `--autoplay-policy=no-user-gesture-required` in headless). Pair
   with `--enable-logging=stderr` to smoke-test the scheduler for exceptions.
-- `window.__ndSeek(T, metres)` — pin the tape and roll the car, for filmstrips.
-- `window.__ndState()` — engine state dump (ctx state, T, scene, lift, runout).
+- `ACI.dbg.ndSeek(T, metres)` (also `window.__ndSeek`) — pin the tape and roll
+  the car, for filmstrips.
+- `ACI.dbg.ndState()` (also `window.__ndState`) — engine state dump (ctx state,
+  T, scene, lift, runout).
+- Both are rig hooks: they exist only under a debug switch in the address
+  (`?gl=1`, `?gl=0`, `?diag=1`, `?debug=1`) or in a driven browser, never for
+  a visitor. See Debug switches in `docs/immersion.md`.
 - Konami code (or triple-tap the speedo) — TURBO.
 
 
 ## Cruise (Press Play)
 
 The deck can run the tape itself: `#playCue` on the title card and the
-`#cruiseBtn` dash chip toggle a rAF loop that only ever writes
+`#cruiseBtn` dash chip (Auto Drive) toggle a rAF loop that only ever writes
 `scrollTo()` — scroll stays the single source of truth, so bands,
 linger, music arming, and the capture rig are untouched. Pace: the full
 journey in ~85s of track (measured ~94s wall including the tail), which

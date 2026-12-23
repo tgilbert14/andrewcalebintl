@@ -699,7 +699,7 @@
   /* ============================================================
      VIEW — runtime
      ============================================================ */
-  var gl = null, post = null, V = null, gov = GL.governor({ max: GL.coarse ? 1.15 : 1.4, px: GL.coarse ? 8e5 : 1.5e6 });
+  var gl = null, post = null, V = null, gov = GL.governor('arcade'); /* budgets live in GL.TIERS */
   var MAXBOX = 1500, MAXSPR = 520;
   var cssW = 0, cssH = 0, pal = {}, bxN = 0, bxRev = -1, bxG = null;
   var cam = { x: 0, y: 10, z: 13, fov: 0, shake: 0, near: 0, ab: 0, flash: 0, fx: 0, fy: .3, fz: -1, flashNext: 4, roll: 0 };
@@ -719,14 +719,14 @@
     var src = sources(), names = Object.keys(src), W = V = {};
     function job(fn) { return function () { if (V !== W || gl.isContextLost()) return false; fn(); }; }
     var jobs = names.map(function (k) { return job(function () { W[k] = GL.prog(gl, src[k][0], src[k][1]); }); });
-    jobs.push(job(function () { post = GL.post(gl, { levels: GL.coarse ? 4 : 5 }); }));
+    jobs.push(job(function () { post = GL.post(gl, { levels: GL.coarse ? 4 : 5, samples: 2 }); })); /* two samples: the cabinet is small on the page and big only when it is the whole screen */
     jobs.push(job(models3d));
     GL.warm(gl, GL.POST.concat(names.map(function (k) { return src[k]; })), function () {
       if (ACI.kit && ACI.kit.slices) return ACI.kit.slices(jobs, done, bad);
       try { if (jobs.every(function (f) { return f() !== false; })) done(); } catch (e) { bad(e); }
     });
   }
-  function bad(e) { if (window.console) console.warn('arcade:', e.message); fail(e); }
+  function bad(e) { GL.oops('arcade', e); fail(e); }
   function models3d() {
 
     /* ground: columns fine near the road, coarse at the edges; rows snap to
@@ -988,29 +988,48 @@
   /* ============================================================
      SOUND — A minor throughout, so it sits on top of the radio
      ============================================================ */
-  var A = null, muted = false, eng = null, quiet = false; /* quiet: scripted fast-forward */
+  var A = null, muted = false, own = false, eng = null, quiet = false; /* quiet: scripted fast-forward */
   var PENTA = [0, 3, 5, 7, 10];
   function note(n) { return 440 * Math.pow(2, n / 12); }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
   muted = store('aci_arcade_mute') === '1';
+  /* Sound on this site is opt-in, and the cabinet is part of the site. It
+     makes noise once the visitor has chosen sound (the radio, Press Play)
+     or has pressed the cabinet's own speaker key, which is that choice made
+     for the cabinet alone. Until then the key shows the speaker off,
+     because it is, and no audio context is made for a silent game.
+     Levels are set against the records through the desk: docs/sound.md. */
+  try { own = sessionStorage.getItem('aci_arcade_snd') === '1'; } catch (e) {}
+  function silent() {
+    if (muted) return true;
+    try { return !(own || ACI.store.get('aci_audio') === '1'); } catch (e) { return !own; }
+  }
+  var OUT = .8;
   function wake() {
+    if (silent()) return;
     var w = ACI.wake && ACI.wake();
     if (!w) return;
     if (!A || A.ctx !== w.ctx) {
       A = { ctx: w.ctx, noise: w.noise, out: w.ctx.createGain() };
-      A.out.gain.value = muted ? 0 : .8; A.out.connect(w.bus); eng = null;
+      A.out.gain.value = OUT; A.out.connect(w.bus); eng = null;
     }
+  }
+  /* the cabinet's speaker follows both keys: its own, and the house's */
+  function speaker() {
+    muteUI();
+    if (!A && mode === 'play' && !silent()) { wake(); engineOn(); } /* the radio came on in the middle of a game */
+    if (A) A.out.gain.setTargetAtTime(silent() ? 0 : OUT, A.ctx.currentTime, .03);
   }
   function env(g, t, a, peak, d) { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
   function tone(type, f0, f1, d, vol, delay, cut) {
-    if (!A || muted || quiet) return;
+    if (!A || quiet || silent()) return;
     var c = A.ctx, t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain(), l = c.createBiquadFilter();
     o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d);
     l.type = 'lowpass'; l.frequency.value = cut || 6000; env(g, t, .006, vol, d);
     o.connect(l); l.connect(g); g.connect(A.out); o.start(t); o.stop(t + d + .1);
   }
   function hiss(type, f0, f1, q, d, vol, attack) {
-    if (!A || muted || quiet || !A.noise) return;
+    if (!A || quiet || !A.noise || silent()) return;
     var c = A.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = A.noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
     env(g, t, attack || .01, vol, d); s.connect(f); f.connect(g); g.connect(A.out); s.start(t, Math.random()); s.stop(t + d + .3);
@@ -1067,7 +1086,7 @@
       if (mode === 'play') { if (!document.hidden) wake(); } else if (A.ctx.state === 'running') try { A.ctx.suspend(); } catch (e) {}
     }, mode === 'play' ? 560 : 2600);
   }
-  ACI.on('radio', function () { if (mode === 'play' && !ACI.radio.on()) hush(); });
+  ACI.on('radio', function () { speaker(); if (mode === 'play' && !ACI.radio.on()) hush(); });
 
   /* popups live in the DOM: crisp VT323 beats a texture atlas */
   var pops = [], popI = 0;
@@ -1097,19 +1116,19 @@
       shock(x, y, d, 6, c, .42, v * .55); boom(x, y, d, 14, 16, [c, [1, 1, 1]], v * .9);
       if (live) {
         var st = Math.min(14, G.combo - 1), n = PENTA[st % 5] + 12 * Math.floor(st / 5);
-        tone('triangle', note(n), note(n), .5, .22); tone('sine', note(n + 12), note(n + 12), .35, .1); tone('square', note(n + 7), note(n + 7), .16, .035, .05, 3000);
+        tone('triangle', note(n), note(n), .5, .3); tone('sine', note(n + 12), note(n + 12), .35, .14); tone('square', note(n + 7), note(n + 7), .16, .05, .05, 3000);
         pop('+' + 100 * mult(), x, y + 3, d, 'rgb(' + (c[0] * 255 | 0) + ',' + (c[1] * 255 | 0) + ',255)');
         if (G.combo > 1 && G.combo % 2 === 0 && mult() > 1) { bump(); if (G.combo % 6 === 0) pop('Chain ' + m, x, y + 5, d, '#ffffff', true); }
       }
     } else if (ev === 'hand') {
       boom(x, y, d, 16, 13, [[1, .8, .15], [1, .5, .9]], v * .9); shock(x, y, d, 4.5, [1, .75, .1], .4, v * .8);
-      if (live) { tone('square', note(3), note(3), .09, .07, 0, 2600); tone('square', note(7), note(7), .1, .07, .06, 2600); tone('square', note(12), note(12), .22, .08, .12, 3200); pop('Handshake +' + 250 * mult(), x, y + 2, d, '#ffcc00'); }
+      if (live) { tone('square', note(3), note(3), .09, .2, 0, 2600); tone('square', note(7), note(7), .1, .2, .06, 2600); tone('square', note(12), note(12), .22, .23, .12, 3200); pop('Handshake +' + 250 * mult(), x, y + 2, d, '#ffcc00'); }
     } else if (ev === 'shield') {
       shock(x, y, d, 9, [0, 1, 1], .7, v);
-      if (live) { [0, 3, 7, 12, 15].forEach(function (n, i) { tone('triangle', note(n), note(n), .5, .12, i * .06); }); pop('Diplomatic immunity', x, y + 3, d, '#00f2ff', true); }
+      if (live) { [0, 3, 7, 12, 15].forEach(function (n, i) { tone('triangle', note(n), note(n), .5, .16, i * .06); }); pop('Diplomatic immunity', x, y + 3, d, '#00f2ff', true); }
     } else if (ev === 'near') {
       if (live) {
-        hiss('bandpass', 500, 3800, 1.4, .4, .5, .08); cam.near = 1; cam.ab = Math.max(cam.ab, .35); if (!rm) slow = .3;
+        hiss('bandpass', 500, 3800, 1.4, .4, 1.3, .08); cam.near = 1; cam.ab = Math.max(cam.ab, .35); if (!rm) slow = .3;
         pop(['Close shave', 'Paint exchanged', 'Nothing to declare', 'By a whisker'][G.near % 4] + ' +' + 150 * mult(), G.x, G.y + 3, G.D, '#ff9bff', true);
       }
       boom(x, y, d, 10, 9, [[1, .8, .5], [1, .4, 1]], v * .8);
@@ -1118,7 +1137,7 @@
       part(x, y, d, 0, 0, v * .8, 7, [1, .35, .5], .5, 0); shock(x, y, d, 9, [1, .4, .6], .5, v * .8);
       if (live) {
         hiss('lowpass', 2600, 90, .8, .9, .9); tone('sine', 130, 34, .6, .5);
-        if (ev === 'smash') { cam.shake = Math.max(cam.shake, .22); tone('square', note(12), note(24), .2, .06, .03); pop('Declassified +' + 300 * mult(), x, y + 2, d, '#00f2ff', true); }
+        if (ev === 'smash') { cam.shake = Math.max(cam.shake, .22); tone('square', note(12), note(24), .2, .12, .03); pop('Declassified +' + 300 * mult(), x, y + 2, d, '#00f2ff', true); }
         else if (ev === 'hit') { cam.shake = .8; cam.ab = 1; say(G.hull + ' of 3 hulls left'); if (G.hull > 0) pop(G.hull === 1 ? 'Last hull' : 'Hull breach', G.x, G.y + 3, G.D, '#ff5a78', true); }
       }
     } else if (ev === 'shieldhit') {
@@ -1126,18 +1145,18 @@
     } else if (ev === 'die') {
       for (var i = 0; i < 3; i++) boom(x, y, d, 40, 18 + i * 14, [[1, .3, .6], [1, .8, .3], [0, .9, 1], [1, .1, 1]], v * .9);
       part(x, y, d, 0, 0, v * .85, 14, [1, .4, .7], 1, 0); shock(x, y, d, 16, [1, .3, .8], .9, v * .85);
-      hiss('lowpass', 4000, 60, .7, 1.8, 1); tone('sine', 98, 25, 1.4, .6); if (!rm) { cam.shake = 1.3; cam.ab = 1.4; slow = .55; }
+      hiss('lowpass', 4000, 60, .7, 1.8, .85); tone('sine', 98, 25, 1.4, .5); if (!rm) { cam.shake = 1.3; cam.ab = 1.4; slow = .55; }
     } else if (ev === 'boost') {
-      if (live) { hiss('bandpass', 300, 2600, .9, .9, .5, .05); tone('sawtooth', 110, 440, .5, .07, 0, 1800); }
-    } else if (ev === 'drop') { if (live) { tone('triangle', note(-5), note(-12), .25, .1); pop('Chain dropped', x, y + 3, d, '#c9b6e8'); } }
+      if (live) { hiss('bandpass', 300, 2600, .9, .9, 1.15, .05); tone('sawtooth', 110, 440, .5, .16, 0, 1800); }
+    } else if (ev === 'drop') { if (live) { tone('triangle', note(-5), note(-12), .25, .28); pop('Chain dropped', x, y + 3, d, '#c9b6e8'); } }
     else if (ev === 'strike') {
       if (!rm && cam.flash < .15) { cam.flash = .6; cam.fx = x * .01; cam.fy = .3; cam.fz = -1; }
-      if (live) hiss('lowpass', 1800, 70, .5, 1.3, .35, .03);
+      if (live) hiss('lowpass', 1800, 70, .5, 1.3, .57, .03);
     } else if (ev === 'port') {
       var P = PORTS[G.sec[G.secI].p];
       if (live) {
         banner('Port of entry ' + G.ports, P.name, G.patched ? 'Duty free: hull restored' : P.note, P.ink); say('Entering ' + P.name);
-        [[0, -12], [3, -5], [7, 0], [10, 3], [14, 7]].forEach(function (c, i) { tone('sawtooth', note(c[1]), note(c[1]), 1.3, .055, i * .05, 1700); });
+        [[0, -12], [3, -5], [7, 0], [10, 3], [14, 7]].forEach(function (c, i) { tone('sawtooth', note(c[1]), note(c[1]), 1.3, .12, i * .05, 1700); });
         pop('+1000', G.x, G.y + 3, G.D, '#ffcc00', true);
       }
     } else if (ev === 'over') gameOver();
@@ -1195,17 +1214,17 @@
       else if (n === 'Enter') sign();
       else if (/^[a-z-]$/i.test(n)) { setSlot(i, ABC.indexOf(n.toUpperCase())); if (i < 2) slots[i + 1].focus(); }
       else return;
-      k.preventDefault(); tone('square', note(3 + i * 4), note(3 + i * 4), .06, .05, 0, 2600);
+      k.preventDefault(); tone('square', note(3 + i * 4), note(3 + i * 4), .06, .2, 0, 2600);
     });
   });
-  $('arInit').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-s]') : null; if (b) { setSlot(+b.dataset.s, ini[+b.dataset.s] + +b.dataset.v); tone('square', note(3), note(3), .05, .05, 0, 2600); } });
+  $('arInit').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-s]') : null; if (b) { setSlot(+b.dataset.s, ini[+b.dataset.s] + +b.dataset.v); tone('square', note(3), note(3), .05, .2, 0, 2600); } });
   $('arInit').addEventListener('submit', function (e) { e.preventDefault(); sign(); });
   function sign() {
     if (!cab.classList.contains('ar-sign')) return;
     var n = ini.map(function (i) { return ABC[i]; }).join(''), row = [n, Math.floor(G.score)];
     store('aci_arcade_me', n); board.push(row); board.sort(function (a, b) { return b[1] - a[1]; }); board = board.slice(0, 8);
     store('aci_arcade_log', JSON.stringify(board)); drawBoard(board.indexOf(row)); hud = {};
-    cab.classList.remove('ar-sign'); say('Signed ' + n + ', place ' + (board.indexOf(row) + 1)); [0, 7, 12].forEach(function (k, i) { tone('triangle', note(k), note(k), .3, .12, i * .07); });
+    cab.classList.remove('ar-sign'); say('Signed ' + n + ', place ' + (board.indexOf(row) + 1)); [0, 7, 12].forEach(function (k, i) { tone('triangle', note(k), note(k), .3, .25, i * .07); });
     $('arAgain').focus({ preventScroll: true });
   }
 
@@ -1216,7 +1235,7 @@
     $('arRank').textContent = r; $('arFScore').textContent = s.toLocaleString('en-US'); $('arFHands').textContent = G.hands; $('arFPorts').textContent = G.ports; $('arFChain').textContent = G.bestChain;
     $('arShare').textContent = 'Copy brag';
     cab.classList.toggle('ar-sign', q); if (!q) drawBoard(-1);
-    [0, -2, -4, -5, -12].forEach(function (n, i) { tone('triangle', note(n), note(n), .5, .16, .15 + i * .16); });
+    [0, -2, -4, -5, -12].forEach(function (n, i) { tone('triangle', note(n), note(n), .5, .22, .15 + i * .16); });
     say('Game over. ' + r + '. Score ' + s + ', ' + G.hands + ' handshakes.' + (q ? ' You made the logbook, enter three initials.' : ''));
     armed = performance.now() + 550; /* someone is still leaning on Space */
     (q ? slots[0] : $('arAgain')).focus({ preventScroll: true });
@@ -1226,12 +1245,12 @@
   var demo = false;
   function start(seed) {
     if (!ready) return;
-    wake(); newGame(seed === undefined || typeof seed !== 'number' ? (Math.random() * 1e9) | 0 : seed, false);
+    speaker(); wake(); newGame(seed === undefined || typeof seed !== 'number' ? (Math.random() * 1e9) | 0 : seed, false);
     hud = {}; slow = acc = 0; cam.shake = cam.ab = cam.near = cam.flash = 0; cam.x = 0; cam.y = 10; bank = pitch = 0; cab.classList.remove('ar-sign');
     setMode('play');
     /* the coin, then the soundtrack, unless the visitor has switched the radio off */
-    tone('square', note(14), note(14), .07, .09, 0, 4000); tone('square', note(19), note(19), .4, .09, .07, 4000);
-    try { if (ACI.store.get('aci_audio') !== '0' && !ACI.radio.on()) ACI.radio.set(true); } catch (e) {}
+    tone('square', note(14), note(14), .07, .19, 0, 4000); tone('square', note(19), note(19), .4, .19, .07, 4000);
+    try { if (ACI.store.get('aci_audio') === '1' && !ACI.radio.on()) ACI.radio.set(true); } catch (e) {}
     if (!document.fullscreenElement) stage.scrollIntoView({ block: 'center', behavior: 'instant' });
     graceT = performance.now() + 700;
     canvas.focus({ preventScroll: true });
@@ -1249,8 +1268,15 @@
   $('arResume').addEventListener('click', resume); $('arQuit').addEventListener('click', quit); $('arPause').addEventListener('click', function () { pause('user'); });
   $('arContact').addEventListener('click', function () { maximise(false); setTimeout(quitQuiet, 0); });
   function quitQuiet() { newGame((Math.random() * 1e9) | 0, true); warmup(); setMode('attract'); cab.classList.remove('ar-sign'); kick(); }
-  $('arMute').addEventListener('click', function () { muted = !muted; store('aci_arcade_mute', muted ? '1' : '0'); muteUI(); if (A) A.out.gain.setTargetAtTime(muted ? 0 : .8, A.ctx.currentTime, .03); refocus(); });
-  function muteUI() { $('arMute').setAttribute('aria-pressed', muted ? 'true' : 'false'); }
+  $('arMute').addEventListener('click', function () {
+    if (silent()) {
+      /* speaker on: a sound choice, made for the cabinet (the radio is left as the visitor has it) */
+      muted = false; own = true; try { sessionStorage.setItem('aci_arcade_snd', '1'); } catch (e) {}
+      wake(); if (mode === 'play') engineOn();
+    } else muted = true;
+    store('aci_arcade_mute', muted ? '1' : '0'); speaker(); refocus();
+  });
+  function muteUI() { $('arMute').setAttribute('aria-pressed', silent() ? 'true' : 'false'); }
   muteUI();
   function refocus() { if (mode === 'play') canvas.focus({ preventScroll: true }); }
 
@@ -1271,7 +1297,7 @@
     if (on !== stage.classList.contains('ar-max')) { var bz = stage.parentNode; bz.style.height = on ? bz.offsetHeight + 'px' : ''; }
     stage.classList.toggle('ar-max', on); root.classList.toggle('ar-lock', on); fsUI(on); measure();
   }
-  function fsUI(on) { var b = $('arFull'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  function fsUI(on) { var b = $('arFull'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); claim(claimed); }
   $('arFull').addEventListener('click', function () { maximise(!(document.fullscreenElement === stage || stage.classList.contains('ar-max'))); graceT = performance.now() + 900; refocus(); });
   document.addEventListener('fullscreenchange', function () {
     var on = document.fullscreenElement === stage; fsUI(on); graceT = performance.now() + 900;
@@ -1347,7 +1373,12 @@
 
   /* ---------- the loop ---------- */
   var ready = false, vis = false, running = false, enrolled = false, lastT = 0, graceT = 0, claimed = false, frames = 0, still = false;
-  function claim(on) { if (on !== claimed) { claimed = on; ACI.claim('arcade', on); } }
+  /* covering: the cabinet is the whole screen and opaque, so the world behind it stops drawing */
+  var covering = 0;
+  function claim(on) {
+    var c = on && (document.fullscreenElement === stage || stage.classList.contains('ar-max')) ? 1 : 0;
+    if (on !== claimed || c !== covering) { claimed = on; covering = c; ACI.claim('arcade', on, c); }
+  }
   function warmup() { for (var i = 0; i < 500; i++) step(); G.pD = G.D; G.px = G.x; G.py = G.y; }
   function kick() {
     if (!ready || running) return;
@@ -1359,7 +1390,7 @@
   function stop() { running = enrolled = false; claim(false); return false; }
   /* the shared loop drops a task that throws, silently; catch it here so a
      fault ends in the unplugged panel instead of a frozen picture */
-  function frame(t) { try { return tick(t); } catch (e) { if (window.console) console.warn('arcade:', e.message); fail(e); enrolled = false; return false; } }
+  function frame(t) { try { return tick(t); } catch (e) { GL.oops('arcade', e); fail(e); enrolled = false; return false; } }
   function tick(t) {
     if (!running || !ready || !vis || document.hidden) return stop();
     var idle = mode === 'attract' || mode === 'over';
@@ -1384,7 +1415,7 @@
   function boot() {
     if (gl || ready) return;
     cab.classList.add('ar-warming');
-    gl = GL.create(canvas, { onLost: function () { maximise(false); $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live', 'ar-warming'); }, onRestored: function () { cab.classList.add('ar-warming'); build(live); } });
+    gl = GL.create(canvas, { name: 'arcade', power: 'high-performance', onLost: function () { maximise(false); $('arOffWhy').textContent = 'Signal lost. The cabinet is trying the other fuse.'; if (mode === 'play') setMode('paused'); ready = false; claim(false); running = false; cab.classList.remove('ar-live', 'ar-warming'); }, onRestored: function () { cab.classList.add('ar-warming'); build(live); } });
     if (!gl) { cab.classList.remove('ar-warming'); return; }
     build(live);
   }
@@ -1392,24 +1423,25 @@
     if (!G) { newGame(1986, true); warmup(); setMode('attract'); }
     measure(); viewT = Math.max(3, viewT); render(1, 0);
     if (gl.getError() && !gl.isContextLost()) throw new Error('GL state');
-    ready = true; cab.classList.remove('ar-warming'); cab.classList.add('ar-live');
+    ready = true; cab.classList.remove('ar-warming'); cab.classList.add('ar-live'); rest();
     kick();
   }
 
-  /* test hooks: drive the sim without waiting for a renderer */
-  window.__acArcade = {
+  /* test hooks: drive the sim without waiting for a renderer. Only under a
+     debug switch (ACI.dbg.arcade; __acArcade is the old name the rigs still use). */
+  GL.hook('arcade', {
     state: function () { return G && { mode: mode, score: Math.floor(G.score), hull: G.hull, combo: G.combo, hands: G.hands, rings: G.rings, near: G.near, ports: G.ports, port: PORTS[G.sec[G.secI].p].name, boost: G.boost, boosting: G.boosting, shield: G.shield, inv: G.inv, t: G.t, d: G.D, x: G.x, y: G.y, v: G.v, dead: G.dead, boxes: G.box.length, bolts: G.bolt.map(function (b) { return [Math.round(b.d - G.D), b.on]; }), scale: gov.scale(), running: running, sprites: sN }; },
     start: function (seed) { start(seed); return this.state(); },
     step: function (s) { var n = Math.round(s / DT), m = mode; quiet = true; while (n-- > 0 && mode === m) step(); quiet = false; G.pD = G.D; G.px = G.x; G.py = G.y; if (ready) { render(1, 0); if (mode === 'play') hudTick(); } return this.state(); },
     god: function (b) { G.god = !!b; return G.god; },
     auto: function (b) { G.auto = !!b; return G.auto; }
-  };
+  }, '__acArcade');
 
   /* Demo play for src/fx/show.js: the real game, engine note, score and all, with
      the cabinet's own pilot on the stick. It can't lose and signs nothing. */
   ACI.arcade = {
     ready: function () { return ready; },
-    warm: function () { pre.disconnect(); if (!gl) boot(); },
+    warm: function () { if (!pre) return; pre.disconnect(); if (!gl) boot(); }, /* no WebGL: there is no observer and nothing to warm */
     demo: function (go) {
       if (!go) { if (demo) { demo = false; cab.classList.remove('ar-demo'); if (mode !== 'attract') quitQuiet(); } return; }
       if (!ready || mode === 'play') return;
@@ -1422,12 +1454,17 @@
   cab.classList.add('ar-warming');
   if (window.ResizeObserver) new ResizeObserver(measure).observe(stage); else addEventListener('resize', measure);
   /* build a screen early so nobody watches shaders compile, play only when seen */
-  var pre = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { pre.disconnect(); boot(); } }); }, { rootMargin: '900px 0px' });
+  /* (built ahead of the scroll, the cabinet draws one frame nobody sees: that chain goes back too) */
+  var restT = 0;
+  function rest() { clearTimeout(restT); if (!vis) restT = setTimeout(function () { if (!vis && post && ready && mode !== 'play') post.dispose(); }, 8000); }
+  var pre = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { pre.disconnect(); GL.live(boot); } }); }, { rootMargin: GL.NEAR });
   pre.observe(stage);
   new IntersectionObserver(function (es) {
     var r = es[es.length - 1].intersectionRatio; vis = r > .14; /* a sliver at the foot of the page keeps its last frame: the finale needs the GPU more */
     if (mode === 'play' && r < .45 && performance.now() > graceT) pause('away');
     if (vis) { still = false; kick(); }
+    /* eight seconds off screen and the post chain goes back to the GPU; the next frame drawn rebuilds it */
+    rest();
   }, { threshold: [0, .03, .14, .2, .45, .6, .9] }).observe(stage);
   document.addEventListener('visibilitychange', function () { if (document.hidden) pause('away'); else kick(); });
   addEventListener('blur', function () { pause('away'); });

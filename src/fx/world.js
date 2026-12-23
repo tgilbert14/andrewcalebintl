@@ -68,44 +68,44 @@
       /* a climbing turn into the cloud deck */
       via: [[.30, { roll: .035, yaw: -.03 }], [.62, { roll: .075, yaw: -.05 }]] },
     { sel: '#fleet',
-      i: K(ORBIT, { y: 430, z: -830, hz: -.20, sy: -.05, si: .4, star: 1, curve: .00026, lit: 1, fog: .0009, dc: .38, de: 1, spd: 5, bloom: .55 }),
-      o: K(ORBIT, { y: 396, z: -1100, hz: .14, sy: -.08, si: .3, star: 1, moon: .12, mx: .62, curve: .00026, lit: 1, fog: .0009, dc: .42, de: 1, spd: 7, bloom: .55 }),
+      i: K(ORBIT, { y: 430, z: -830, hz: -.20, sy: -.05, si: .4, star: 1, curve: .00026, lit: 1, fog: .0009, dc: .6, de: 1, spd: 5, bloom: .55 }),
+      o: K(ORBIT, { y: 396, z: -1100, hz: .14, sy: -.08, si: .3, star: 1, moon: .12, mx: .62, curve: .00026, lit: 1, fog: .0009, dc: .6, de: 1, spd: 7, bloom: .55 }),
       /* roll over the limb and dive; the moon only comes up once we are under the cloud */
-      via: [[.42, { roll: -.085, yaw: .05, moon: .3 }], [.74, { roll: -.05, yaw: .02 }]] },
+      via: [[.42, { roll: -.085, yaw: .05, moon: .3, dc: .76 }], [.74, { roll: -.05, yaw: .02, dc: .92 }]] },
     { sel: '#ethos',
-      i: K(NEONSKY, { y: 40, z: -1880, hz: .22, star: 1, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .42, de: 1.1, spd: 26 }),
-      o: K(NEONSKY, { y: 32, z: -2370, hz: .13, star: .9, moon: 1, mx: .52, grd: 1, fog: .0019, dc: .42, de: 1.1, spd: 24 }),
+      i: K(NEONSKY, { y: 40, z: -1880, hz: .22, star: 1, moon: 1, mx: .52, grd: 1, fog: .0021, dc: .6, de: 1, spd: 26 }),
+      o: K(NEONSKY, { y: 32, z: -2370, hz: .13, star: .9, moon: 1, mx: .52, grd: 1, fog: .0019, dc: .6, de: 1, spd: 24 }),
       /* the haze thins at the canyon mouth so the skyline is there to fly at */
-      via: [[.46, { y: 40, fog: .00155, spd: 19, roll: .03 }]] },
+      via: [[.46, { y: 40, fog: .00155, spd: 19, roll: .03, dc: .9 }]] },
     { sel: '#channels',
-      i: K(CITYSKY, { y: 68, z: -3440, hz: .18, star: .5, moon: .8, mx: .4, str: 1, fog: .0021, dc: .42, de: 1.15, spd: 15 }),
-      o: K(CITYSKY, { y: 54, z: -4080, hz: .09, star: .35, moon: .5, mx: .4, str: 1, fog: .0024, dc: .42, de: 1.15, spd: 14 }),
+      i: K(CITYSKY, { y: 68, z: -3440, hz: .18, star: .5, moon: .8, mx: .4, str: 1, fog: .0021, dc: .6, de: .92, spd: 15 }),
+      o: K(CITYSKY, { y: 54, z: -4080, hz: .09, star: .35, moon: .5, mx: .4, str: 1, fog: .0024, dc: .6, de: .92, spd: 14 }),
       /* peel off the rooftops and down between the towers; rain finds us low */
-      via: [[.38, { y: 34, roll: -.07, yaw: .03, rain: .08 }], [.70, { roll: -.03, rain: .5 }]] },
+      via: [[.38, { y: 34, roll: -.07, yaw: .03, rain: .08, dc: .74 }], [.70, { roll: -.03, rain: .5, dc: .9 }]] },
     { sel: '#operator',
-      i: K(RAINSKY, { y: 8.5, z: -4960, hz: .10, star: .1, str: 1, fog: .0042, dc: .34, de: 1.2, rain: 1, spd: 4, bloom: .7 }),
-      o: K(RAINSKY, { y: 7.8, z: -5290, hz: .15, star: .12, str: 1, fog: .0040, dc: .34, de: 1.2, rain: .9, spd: 4, bloom: .68 }),
+      i: K(RAINSKY, { y: 8.5, z: -4960, hz: .10, star: .1, str: 1, fog: .0042, dc: .52, de: .95, rain: 1, spd: 4, bloom: .56 }),
+      o: K(RAINSKY, { y: 7.8, z: -5290, hz: .15, star: .12, str: 1, fog: .0040, dc: .52, de: .95, rain: .9, spd: 4, bloom: .56 }),
       /* the rain gives out before the buildings do: open sky at the end of the street */
-      via: [[.46, { y: 14, rain: .22, fog: .0026, star: .55, roll: .035 }], [.72, { y: 27, rain: 0, fog: .0019, star: .85 }]] },
+      via: [[.46, { y: 14, rain: .22, fog: .0026, star: .55, roll: .035, dc: .76 }], [.72, { y: 27, rain: 0, fog: .0019, star: .85, dc: .92 }]] },
     { sel: '#contact',
-      i: K(MASTSKY, { y: 44, z: -6190, hz: .46, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
-      o: K(MASTSKY, { y: 57, z: -6480, hz: .32, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .48, de: 1.15, spd: 0 }),
+      i: K(MASTSKY, { y: 44, z: -6190, hz: .46, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .62, de: 1, spd: 0 }),
+      o: K(MASTSKY, { y: 57, z: -6480, hz: .32, star: 1, moon: .9, mx: -.5, grd: 1, fog: .0016, dc: .62, de: 1, spd: 0 }),
       /* moon out first, then the portal has the sky to itself */
-      via: [[.30, { moon: .45 }], [.55, { y: 40, moon: 0, roll: -.03, tt: .25 }]] },
+      via: [[.30, { moon: .45, dc: .78 }], [.55, { y: 40, moon: 0, roll: -.03, tt: .25, dc: .9 }]] },
     { sel: '#text',
-      i: K(DEEP, { y: 30, z: -7350, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }),
-      o: K(DEEP, { y: 30, z: -7740, hz: 0, fog: .004, dc: .34, de: 1, spd: 13, tt: 1 }) },
+      i: K(DEEP, { y: 30, z: -7350, hz: 0, fog: .004, dc: .52, de: 1, spd: 13, tt: 1 }),
+      o: K(DEEP, { y: 30, z: -7740, hz: 0, fog: .004, dc: .52, de: 1, spd: 13, tt: 1 }) },
     { sel: '#deck',
-      i: K(DEEP, { y: 30, z: -8230, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 26, td: 1 }),
-      o: K(DEEP, { y: 30, z: -8560, hz: 0, fog: .004, dc: .44, de: 1.05, spd: 26, td: 1 }) },
+      i: K(DEEP, { y: 30, z: -8230, hz: 0, fog: .004, dc: .6, de: 1.05, spd: 26, td: 1 }),
+      o: K(DEEP, { y: 30, z: -8560, hz: 0, fog: .004, dc: .6, de: 1.05, spd: 26, td: 1 }) },
     { sel: '#arcade',
-      i: K(DEEP, { y: 30, z: -9080, hz: 0, fog: .004, dc: .44, de: 1, spd: 20, ta: 1 }),
-      o: K(DEEP, { y: 30, z: -9330, hz: 0, fog: .004, dc: .44, de: 1, spd: 17, ta: 1 }),
+      i: K(DEEP, { y: 30, z: -9080, hz: 0, fog: .004, dc: .6, de: 1, spd: 20, ta: 1 }),
+      o: K(DEEP, { y: 30, z: -9330, hz: 0, fog: .004, dc: .6, de: 1, spd: 17, ta: 1 }),
       /* first light is waiting outside long before the walls end */
-      via: [[.34, sunup({ y: 30, z: -9640, dc: .46, spd: 10, hz: .02, ta: 1 })], [.72, sunup({ y: 24, z: -9990, dc: .50, spd: 6, hz: .10, ta: 1 })]] },
+      via: [[.34, sunup({ y: 30, z: -9640, dc: .74, spd: 10, hz: .02, ta: 1 })], [.72, sunup({ y: 24, z: -9990, dc: .94, spd: 6, hz: .10, ta: 1 })]] },
     { sel: 'footer.footer',
-      i: K(DAWN, { y: 13, z: BAY2 + 5, hz: .18, sy: .05, si: 1, star: .25, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .5, de: .95, bloom: .38 }),
-      o: K(DAWN, { y: 8, z: BAY2 - 25, hz: -.02, sy: .19, si: 1.05, star: .15, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .40, de: 1, bloom: .38 }) }
+      i: K(DAWN, { y: 13, z: BAY2 + 5, hz: .18, sy: .05, si: 1, star: .25, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .64, de: .95, bloom: .38 }),
+      o: K(DAWN, { y: 8, z: BAY2 - 25, hz: -.02, sy: .19, si: 1.05, star: .15, cld: 1, sea: 1, fog: .0006, spd: 5, dc: .52, de: 1, bloom: .38 }) }
   ];
   function sunup(o) {
     var d = { sy: -.02, si: 1, star: .3, cld: 1, sea: 1, fog: .0007, bloom: .42 }, k;
@@ -779,7 +779,8 @@
   /* ============================================================
      GPU SIDE
      ============================================================ */
-  var gl = null, R = null, A = null, gov = GL.governor({ max: LITE ? 1.1 : 1.25, min: .45, px: LITE ? 8e5 : 1.9e6 });
+  var gl = null, R = null, A = null, gov = GL.governor('world'); /* budgets live in GL.TIERS */
+  var CAM = { e: [0, 0, 0], t: [0, 0, 0], u: [0, 0, 0], v: new Float32Array(16), p: new Float32Array(16), vp: new Float32Array(16), b: new Float32Array(9) };
 
   function texture(img, w, h, f) {
     var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -889,7 +890,9 @@
     var cab = document.querySelector('#arcade .ar-cab, #arcade .ar-wrap') || document.querySelector('#arcade > :last-child'), ft = document.querySelector('footer.footer');
     if (cab && ft) {
       var g0 = Math.max(60, cab.getBoundingClientRect().bottom + y0 - max), g1 = Math.min(ft.getBoundingClientRect().top + y0 - max, vh * .505);
-      if (g1 - g0 > 40) { gapY = 1 - (g0 + g1) / H; gapH = (g1 - g0) / H; } else { gapY = .16; gapH = .18; }
+      /* no gap (the sign-off fills a short screen, and every phone): the shells
+         keep their height, and the letters stay down rather than burst behind the copy */
+      if (g1 - g0 > 40) { gapY = 1 - (g0 + g1) / H; gapH = (g1 - g0) / H; } else { gapY = .16; gapH = 0; }
     }
     var n = kx.length, i, k; if (!n) { kx = [0, 1]; kv = [PLAN[0].i, PLAN[0].i]; n = 2; }
     kx[0] = 0; kx[n - 1] = Math.max(kx[n - 1], n);
@@ -1200,6 +1203,8 @@
     for (i = 0; i < SHOW.length; i++) {
       var s = SHOW[i], a = t0 - Math.round(s[0] / bp) * bp, ty = s[4], letter = ty > 2.5; if (a < -1.0 || a > 4.4) continue;
       if (!rich && (i === 5 || i === 8 || i === 11 || i === 12)) continue;
+      /* the letters were measured for the last screen of the tape: anywhere above it that sky has copy in it */
+      if (letter && (gapH <= 0 || scr < endY - 80)) continue;
       var k = INKS[s[5]], sz = letter ? Math.min(tall * gapH * (narrow ? .60 : .70), wide * .25) : big * s[3], x = cx + (letter ? LX[ty - 3] * sz : wide * s[1] * (narrow ? .66 : 1)), y = letter ? cy + D * Math.tan(eye[6] + Math.atan((gapY - (narrow ? .02 : 0)) * tf)) : narrow ? cy + D * Math.tan(eye[6] + Math.atan((gapY + (s[2] - .68) * .5) * tf)) : cy + tall * (s[2] * .92 + Math.max(-.1, hz)), z = BAY2 - D - (letter ? 0 : i % 3) * 14;
       if (a < 0) { /* the climb */
         var u = 1 + a, e = 1 - (1 - u) * (1 - u), yy = y * e; if (frozen) continue;
@@ -1262,9 +1267,11 @@
     var dip = Math.asin(Math.min(.9, Math.sqrt(2 * curve * cy)));
     var pitch = Math.atan(G('hz') * tf) - lean * .014 - dip - py * .018 + (inTun ? (bendY(zc - 60) - bendY(zc)) / 60 * inTun * .8 : 0);
     var cp = Math.cos(pitch), f = [Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
-    var V = M.look([cx, cy, cz], [cx + f[0], cy + f[1], cz + f[2]], [Math.sin(roll), Math.cos(roll), 0]);
-    var VP = M.mul(M.persp(2 * Math.atan(tf), asp, .5, 3200), V);
-    var B = new Float32Array([V[0], V[4], V[8], V[1], V[5], V[9], V[2], V[6], V[10]]);
+    /* the camera's matrices are written into the same five arrays every frame */
+    CAM.e[0] = cx; CAM.e[1] = cy; CAM.e[2] = cz; CAM.t[0] = cx + f[0]; CAM.t[1] = cy + f[1]; CAM.t[2] = cz + f[2]; CAM.u[0] = Math.sin(roll); CAM.u[1] = Math.cos(roll);
+    var V = M.lookTo(CAM.v, CAM.e, CAM.t, CAM.u);
+    var VP = M.mulTo(CAM.vp, M.perspTo(CAM.p, 2 * Math.atan(tf), asp, .5, 3200), V);
+    var B = CAM.b; B[0] = V[0]; B[1] = V[4]; B[2] = V[8]; B[3] = V[1]; B[4] = V[5]; B[5] = V[9]; B[6] = V[2]; B[7] = V[6]; B[8] = V[10];
 
     var sunR = Math.min(.44 * tf, .70 * tf * asp), si = G('si');
     var cD = [G('dr'), G('dg'), G('db')], cC = [G('cr'), G('cg'), G('cb')], cB = [G('br'), G('bg'), G('bb')], cA = [G('ar'), G('ag'), G('ab')];
@@ -1300,7 +1307,7 @@
 
     /* what is on, and how much of it this machine can carry */
     var pl = where(cy, cz), set = R.set === true; frozen = still; cy0 = cy; if (pl !== place) { place = pl; placeT = T; }
-    sc = pin ? pin.sc : T - placeT; rich = GL.force ? !(pin && pin.lean) : gov.scale() > (LITE ? .85 : .62) && !(ACI.claimed > (LITE ? 0 : 1)); sn = rn = 0; RS[0] = w; RS[1] = h;
+    sc = pin ? pin.sc : T - placeT; rich = GL.force ? !(pin && pin.lean) : gov.head() > .6 && GL.strain() > .6 && !(ACI.claimed > 1); /* the extras follow measured headroom, here and in whoever shares the screen; a claim alone no longer costs a phone its set pieces */ sn = rn = 0; RS[0] = w; RS[1] = h;
     eye = eye || []; eye[0] = cx; eye[1] = cy; eye[2] = cz; eye[3] = tf * asp; eye[4] = tf; eye[5] = B; eye[6] = pitch;
     var tr = (cz + 830) / -300; /* 0..1 through the fleet leg */
 
@@ -1442,11 +1449,13 @@
     /* a context that died mid-call throws too, but that one comes back */
     if (gl && gl.isContextLost()) { running = false; root.classList.remove('gl-world'); return; }
     dead = true; running = false; root.classList.remove('gl-world');
-    if (e && window.console) console.warn('world: ' + (e.message || e));
+    root.classList.add('gl-world-was'); /* for the stylesheet: the page keeps the room it had made for the sky */
+    if (e) GL.oops('world', e);
+    GL.note('world', 'retired', e ? 'error' : 'beaten');
   }
   function show() {
     if (root.classList.contains('gl-world')) return;
-    root.classList.add('gl-world');
+    root.classList.add('gl-world'); GL.note('world', 'live', cv.width + 'x' + cv.height);
     /* until now the canvas was display:none and H a guess; on phones the real
        one is taller by the URL bar, and a wrong H is a squashed horizon */
     var h = cv.clientHeight; if (h && h !== H) { H = h; if (!running) render(true); }
@@ -1479,6 +1488,10 @@
   function frame(t) {
     if (!running || dead) { running = enrolled = false; return false; }
     if (document.hidden) { lastT = 0; return; }
+    /* none of this picture can be seen (the cabinet full screen, a channel open): draw nothing */
+    if (ACI.cover) { lastT = 0; return; }
+    /* the frames a 120 Hz panel adds are heat back here, not picture */
+    if (GL.tooSoon(t, lastT)) return;
     /* somebody else is holding the GPU: every other frame is plenty back here */
     if (ACI.claimed > 0 && (++frameNo & 1)) return;
     var raw = lastT ? t - lastT : 16, d = Math.min(.1, raw / 1000); lastT = t;
@@ -1487,6 +1500,7 @@
       /* lowest resolution and still a slideshow: the painted set is the better
          show on this machine, so strike this one and give the memory back */
       if (gov.beaten() && !GL.force) {
+        GL.strike('world'); /* remembered: the next page and Side B do not find this out again */
         enrolled = false; bail();
         var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
         return false;
@@ -1529,7 +1543,7 @@
     GL.warm(gl, GL.POST.concat([[GL.QUAD_VS, SKY_FS], [GL.QUAD_VS, SHD_FS], [CITY_VS, CITY_FS], [PALM_VS, PALM_FS], [JET_VS, JET_FS], [ADD_VS, ADD_FS]]), next);
   }
   function start() {
-    gl = GL.create(cv, { alpha: false, onLost: function () { running = false; root.classList.remove('gl-world'); R = null; },
+    gl = GL.create(cv, { name: 'world', power: 'high-performance', alpha: false, onLost: function () { running = false; root.classList.remove('gl-world'); R = null; },
       onRestored: function () { cur = -1; if (A) build(); } });
     if (!gl) return;
     /* two slices: together they are a dropped beat in the cold open on a phone */
@@ -1560,7 +1574,7 @@
   document.addEventListener('click', tap);
   /* Showtime: the camera arrives on cue, so the number does too */
   ACI.on('show', function (v) { showOn = !!v; placeT = T; });
-  if (GL.force) ACI.world = { pin: function (t, s, lean) { pin = t === undefined ? null : { t: t, sc: s === undefined ? t : s, lean: lean }; }, get place() { return place; }, get z() { return G('z'); }, get rich() { return rich; } };
+  if (GL.force) ACI.world = { pin: function (t, s, lean) { pin = t === undefined ? null : { t: t, sc: s === undefined ? t : s, lean: lean }; }, get place() { return place; }, get z() { return G('z'); }, get rich() { return rich; } }; GL.hook('world', ACI.world); /* one drawer for rig hooks: ACI.dbg */
   ACI.on('fx', sync);
   function curtainUp() { if (curtain) { curtain = null; sync(); } }
   ACI.on('boot', curtainUp);
@@ -1571,7 +1585,11 @@
 
   /* Tube lettering wants the tape's own faces; they are inlined, so this
      settles almost at once, but never let a font hold up the flight. */
-  var went = false, go = function () { if (!went) { went = true; start(); } };
+  /* On a first visit the cold open has the stage to itself: this whole build
+     is for a picture nobody can see until the glass opens, six seconds into
+     a film that is still compiling. ACI.onStage runs it when the film is
+     standing or over, and at once when there is no curtain. */
+  var went = false, go = function () { if (!went) { went = true; (ACI.onStage || function (fn) { fn(); })(function () { GL.live(start); }); } }; /* GL.live: not while this page is only being prerendered */
   try { Promise.all(["40px 'Audiowide'", "40px 'VT323'", "40px 'Yellowtail'"].map(function (f) { return document.fonts.load(f); })).then(go, go); } catch (e) {}
   setTimeout(go, 600);
 })();

@@ -101,7 +101,7 @@
 
 .fd-tune {
   display: inline-flex; align-items: center; gap: 9px; margin-top: 11px; padding: 6px 13px 4px 11px; cursor: pointer;
-  font: 400 18px/1.2 var(--font-osd); letter-spacing: .12em; text-transform: uppercase; color: #fff;
+  font: 400 var(--fs-osd)/1.2 var(--font-osd); letter-spacing: .12em; text-transform: uppercase; color: #fff;
   background: rgba(20,3,52,.72); border: 1px solid color-mix(in srgb, var(--acc) 78%, #fff 6%); border-radius: 3px;
   transition: background .15s, color .15s, box-shadow .15s;
 }
@@ -113,6 +113,12 @@
 .nosignal .fd-tune i { border-left-color: #d9ccff; }
 .nosignal:hover .fd-tune, .nosignal .fd-tune:focus-visible { background: #d9ccff; }
 
+/* On a desk the headline and the top two rows of the wall are one frame:
+   a tube gives up some height on a short screen rather than push the
+   featured set under the fold. */
+@media (min-width: 941px) {
+  .fd-wall .monitor:not(.featured) { aspect-ratio: auto; height: clamp(236px, calc((100vh - 372px) / 2), 310px); height: clamp(236px, calc((100svh - 372px) / 2), 310px); }
+}
 @media (max-width: 940px) {
   .fd-wall .monitor.featured { grid-row: auto; aspect-ratio: 16 / 10; }
   .fd-wall .monitor.nosignal { grid-column: span 2; aspect-ratio: 21 / 9; }
@@ -159,22 +165,22 @@
 .fd-low { align-items: flex-end; }
 .fd-fq { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; line-height: 1; }
 .fd-fq b { font-weight: 400; font-size: clamp(38px, 5vw, 64px); letter-spacing: .06em; color: var(--osd-amber); }
-.fd-live { display: inline-flex; align-items: center; gap: 9px; font-size: 20px; letter-spacing: .16em; text-transform: uppercase; }
+.fd-live { display: inline-flex; align-items: center; gap: 9px; font-size: var(--fs-osd-l); letter-spacing: .16em; text-transform: uppercase; }
 .fd-live i { width: 10px; height: 10px; border-radius: 50%; background: var(--red-rec); box-shadow: 0 0 12px var(--red-rec); animation: osdblink 2.2s steps(1) infinite; }
 .fd-keys, .fd-dial, .fd-pre { display: flex; gap: 8px; align-items: center; }
 .fd-keys { align-items: flex-start; }
 .fd-key {
   min-width: 44px; min-height: 44px; padding: 4px 12px 2px; cursor: pointer; border-radius: 3px; white-space: nowrap;
-  font: 400 20px/1 var(--font-osd); letter-spacing: .1em; text-transform: uppercase; color: var(--chrome);
+  font: 400 var(--fs-osd-l)/1 var(--font-osd); letter-spacing: .1em; text-transform: uppercase; color: var(--chrome);
   background: rgba(20,3,52,.66); border: 1px solid rgba(214,180,255,.42); transition: background .15s, border-color .15s, color .15s;
 }
-.fd-key kbd { font: inherit; font-size: 16px; opacity: .7; margin-left: 6px; }
+.fd-key kbd { font: inherit; font-size: var(--fs-osd); opacity: .7; margin-left: 6px; }
 .fd-key:hover { background: rgba(96,20,150,.8); border-color: var(--acc); }
 .fd-key[aria-current] { background: color-mix(in srgb, var(--acc) 82%, #fff); border-color: var(--acc); color: #12022e; }
 .fd-key[aria-pressed="true"] { border-color: var(--signal-cyan); color: var(--signal-cyan); }
 .fd-id { max-width: 620px; min-width: 0; }
 .fd-stat {
-  display: inline-block; padding: 2px 10px 0; margin-bottom: 12px; font-size: 18px; letter-spacing: .14em; text-transform: uppercase;
+  display: inline-block; padding: 2px 10px 0; margin-bottom: 12px; font-size: var(--fs-osd); letter-spacing: .14em; text-transform: uppercase;
   border: 1px solid currentColor; color: color-mix(in srgb, var(--acc) 72%, #fff); background: rgba(12,1,36,.6); text-shadow: none;
 }
 .fd-id h2 {
@@ -188,13 +194,13 @@
 @media (max-width: 860px) {
   .fd-low { flex-direction: column; align-items: stretch; }
   .fd-deck { align-items: stretch; }
-  .fd-tc { justify-content: space-between; font-size: 22px; }
+  .fd-tc { justify-content: space-between; font-size: var(--fs-osd-l); }
   .fd-dial { justify-content: space-between; }
   .fd-pre { flex: 1; gap: 4px; }
   .fd-pre .fd-key { flex: 1; min-width: 0; padding-inline: 0; }
   .fd-key kbd { display: none; }
 }
-@media (max-width: 480px) { .fd-live { font-size: 17px; } .fd-fq { gap: 6px 14px; max-width: 45%; } }
+@media (max-width: 480px) { .fd-live { font-size: var(--fs-osd); } .fd-fq { gap: 6px 14px; max-width: 45%; } }
 /* landscape phones: no room for the blurb and the dial stacked */
 @media (max-height: 460px) {
   .fd-low { flex-direction: row; align-items: flex-end; }

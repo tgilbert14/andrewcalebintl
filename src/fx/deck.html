@@ -1,8 +1,8 @@
 <!-- ============ CH 08 : SKYWAVE DECK ============ -->
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
-  <h2 class="section-title">The Station Has a Body</h2>
-  <p class="section-kicker">ACI Skywave 99.9. Four original records, synthesized live on this machine while you listen. No samples, no label, no request line.</p>
+  <h2 class="section-title">ACI Skywave 99.9 FM</h2>
+  <p class="section-kicker">Original records, synthesized live on this machine while you listen. No samples, no label, no request line.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
@@ -30,8 +30,13 @@
       <label class="dk-dial-l" for="dkTune">Tuning <span>dial marked in beats per minute</span></label>
       <div class="dk-band">
         <div class="dk-marks" id="dkMarks" aria-hidden="true"></div>
-        <input type="range" id="dkTune" min="86" max="116" step="0.1" value="102">
+        <input type="range" id="dkTune" min="80" max="122" step="0.1" value="102">
       </div>
+    </div>
+    <div class="dk-tone" role="group" aria-label="Volume and tone">
+      <label class="dk-knob">Volume <input type="range" id="dkVol" min="0" max="100" step="1" value="80"><output for="dkVol">80%</output></label>
+      <label class="dk-knob">Bass <input type="range" id="dkBass" min="-8" max="8" step="1" value="0"><output for="dkBass">0 dB</output></label>
+      <label class="dk-knob">Treble <input type="range" id="dkTreble" min="-8" max="8" step="1" value="0"><output for="dkTreble">0 dB</output></label>
     </div>
     <div class="dk-recs" id="dkRecs" role="group" aria-label="Records"></div>
     <p class="dk-hint"><b>Stay tuned.</b> Now and then the record drops back and somebody starts reading numbers. We do not announce it and we do not repeat it. Keep a pencil by the set.</p>

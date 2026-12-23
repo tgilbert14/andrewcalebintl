@@ -24,11 +24,8 @@
 :root {
   --void: #120230;
   --night: #3a0f5e;
-  --dusk: #6a00a8;
-  --magenta-burn: #d4009f;
   --neon-pink: #ff00ff;
   --signal-cyan: #00f2ff;
-  --cyan-dim: #04d9ff;
   --chrome: #E9EDF5;
   --osd-amber: #ffcc00;
   --orange: #ff6a00;
@@ -38,31 +35,123 @@
   --font-display: 'Audiowide', 'Arial Black', sans-serif;
   --font-osd: 'VT323', 'Courier New', monospace;
   --font-script: 'Yellowtail', 'Brush Script MT', cursive;
-  --font-body: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* The reading voice is named, not left to system-ui: that keyword hands
+     the page to whatever the OS uses for menus (a CJK UI face on some
+     Windows locales). Avenir Next shares Audiowide's round geometry and is
+     on every Apple device; Segoe UI and Roboto are its nearest relatives on
+     Windows and Android. Nothing is downloaded. */
+  --font-body: 'Avenir Next', 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif;
+
+  /* ---- ROLES. The hues above are the palette; these are their jobs.
+     Pink is the place and the brand. Amber is what you press. Cyan is what
+     you are told. White is what you read. ---- */
+  --c-env: var(--neon-pink);
+  --c-action: var(--osd-amber);
+  --c-action-ink: #1a0b00;            /* lettering on an amber key */
+  --c-info: var(--signal-cyan);
+  --c-copy: #fff;
+  --c-copy-2: rgba(233,237,245,.8);
+  --c-line: rgba(255,255,255,.18);    /* the one hairline */
+  --c-glass: rgba(11,0,26,.62);       /* ground of an outlined key */
+  --c-ink: #080118;                   /* the dark the lettering leans on */
+
+  /* ---- TYPE. Three sizes for the machine's lettering and no others (the
+     channel number, the clocks, the teletext screen and the cabinet are
+     displays and scale on their own). Headings carry their own leading:
+     the body's 1.6 under a display face is a hole in the page. ---- */
+  --fs-osd-s: 15px;
+  --fs-osd: 17px;
+  --fs-osd-l: 21px;
+  --fs-small: .875rem;
+  --fs-body: 1.0625rem;
+  --fs-lead: 1.1875rem;
+  --fs-h3: 1.375rem;
+  --fs-h2: clamp(1.75rem, 4.6vw, 4.5rem);
+  --fs-h1: clamp(2.35rem, 7.4vw, 8.5rem);
+  --lh-head: 1.04;
+  --lh-h3: 1.2;
+  --lh-body: 1.6;
+  --ls-head: .03em;
+  --ls-osd: .12em;
+  --ls-wide: .3em;
+
+  /* ---- SPACE ---- */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --sp-6: 32px; --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
+  --sec-pad: clamp(48px, 5vw, 72px);  /* a section's own top and bottom */
+  --beat: clamp(64px, 18vh, 200px);   /* open film between two places */
+  --head-gap: 28px;                   /* header to showpiece */
+  --land: 16px;                       /* where a nav stop puts a section's top */
+
+  /* ---- SHAPE. Four radii: an on-screen key, a pressed key, a hardware
+     shell, CRT glass. ---- */
+  --r-chip: 4px;
+  --r-key: 6px;
+  --r-set: 14px;
+  --r-tube: 26px / 20px;
+  --h-cta: 52px;                      /* display-face keys */
+  --h-key: 44px;                      /* OSD keys, and every touch target */
+  --h-chip: 30px;                     /* HUD chips under a mouse */
+
+  /* ---- LIGHT. Three glows and one lift. ---- */
+  --glow-amber: 0 0 26px rgba(255,190,0,.5);
+  --glow-cyan: 0 0 22px rgba(0,242,255,.4);
+  --glow-pink: 0 0 26px rgba(255,0,255,.4);
+  /* the display headings' misregistered edge: in ems, so a small heading
+     does not carry a large heading's ghost, over a dusk of its own */
+  --fringe: -.03em 0 rgba(255,0,255,.75), .03em 0 rgba(0,242,255,.75), 0 0 22px rgba(255,0,255,.35), 0 2px 4px rgba(8,1,24,.9), 0 3px 14px rgba(8,1,24,.9);
+  /* the lit tube (the script lines): near-white gas, the colour in the glow.
+     The ring nearest the letter is kept deep so the letter still stands 3:1
+     against its own light. */
+  --tube-ink: #fff4fd;
+  --tube: 0 0 3px #e619d8, 0 0 11px #ff00e6, 0 0 30px rgba(255,0,214,.7);
+  --lift: 0 24px 60px rgba(5,0,20,.7);
+  /* Copy that stands straight on the film carries its own shade: a tight
+     edge so thin strokes hold, then a wider pool. No plate behind it. */
+  --halo: 0 0 2px var(--c-ink), 0 0 4px var(--c-ink), 0 1px 9px var(--c-ink), 0 0 24px rgba(8,1,24,.95);
+  /* The machine's lettering: a one-pixel edge, as real OSDs carry. */
+  --edge: 1px 0 0 rgba(5,0,14,.95), -1px 0 0 rgba(5,0,14,.95), 0 1px 0 rgba(5,0,14,.95), 0 -1px 0 rgba(5,0,14,.95), 0 0 8px rgba(5,0,14,.85);
+  /* The hardware family (deck transport, teletext pad): one moulding. */
+  --hw-face: linear-gradient(180deg, #fff 0, #dcdcec 12%, #a9a5c6 55%, #c9c6de 100%);
+  --hw-edge: #4b3f70;
+  --hw-ink: #1a0533;
+  /* The moulded plum shell the TV sets wear; the dossier, the contact
+     cassette and the teletext set are cut from the same plastic. */
+  --shell:
+    linear-gradient(180deg, rgba(190,130,255,.3), transparent 7px),
+    linear-gradient(170deg, #35184f, #180628 46%, #26083e);
+  --shell-edge: 0 0 0 1px rgba(9,1,26,.9), inset 0 0 0 1px rgba(214,160,255,.16);
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
-html { scroll-behavior: smooth; overflow-x: clip; }
+/* scroll-padding: a Tab stop or a plain anchor jump comes to rest clear of the
+   bar above and the keys below, never underneath them. (The house glide reads
+   each section's own scroll-margin instead.) */
+html {
+  scroll-behavior: smooth; overflow-x: clip;
+  scroll-padding-top: 60px; scroll-padding-bottom: 80px;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
 html.rm { scroll-behavior: auto; }
 
 body {
   background: var(--void);
-  color: var(--chrome);
+  color: var(--c-copy);
   font-family: var(--font-body);
-  font-size: clamp(1rem, 1.05vw, 1.0625rem);
-  line-height: 1.65;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: var(--neon-pink); color: var(--void); }
+::selection { background: var(--c-env); color: var(--void); }
 
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-track { background: var(--void); }
-::-webkit-scrollbar-thumb { background: var(--neon-pink); border: 3px solid var(--void); border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: var(--signal-cyan); }
+::-webkit-scrollbar-thumb { background: var(--c-env); border: 3px solid var(--void); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--c-info); }
 
 /* Viewport-fixed violet glow: the client's original ground treatment */
 .fx-glow {
@@ -70,29 +159,30 @@ body {
   background: radial-gradient(ellipse 120% 90% at 50% 38%, var(--night) 0%, var(--void) 72%);
 }
 
-a { color: var(--signal-cyan); }
-a:focus-visible, button:focus-visible {
-  outline: 2px solid var(--signal-cyan);
+a { color: var(--c-info); }
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--c-info);
   outline-offset: 3px;
-  border-radius: 2px;
 }
 
 .skip-link {
   position: fixed; top: -60px; left: 12px; z-index: 10001;
-  background: var(--night); color: var(--chrome);
-  padding: 8px 16px; font-family: var(--font-osd); font-size: 18px;
-  border: 1px solid var(--signal-cyan); transition: top .2s;
+  background: var(--night); color: var(--c-copy);
+  padding: 8px 16px; font-family: var(--font-osd); font-size: var(--fs-osd-l);
+  border: 1px solid var(--c-info); border-radius: var(--r-chip); transition: top .2s;
 }
 .skip-link:focus { top: 12px; }
 
-/* ---------- OSD base style ---------- */
+/* ---------- OSD base style ----------
+   A readout, not a control: white, with the edge a real OSD carries so it
+   holds over any frame of the film. Amber is kept for what can be pressed. */
 .osd {
   font-family: var(--font-osd);
-  font-size: clamp(16px, 1.6vw, 20px);
-  letter-spacing: .05em;
-  color: var(--osd-amber);
+  font-size: var(--fs-osd);
+  letter-spacing: .08em;
+  color: var(--c-copy);
   text-transform: uppercase;
-  text-shadow: 0 0 10px rgba(255,204,0,.8), 0 0 22px rgba(255,204,0,.35), 2px 2px 0 rgba(0,0,0,.85);
+  text-shadow: var(--edge);
   font-variant-numeric: tabular-nums;
 }
 
@@ -137,13 +227,14 @@ a:focus-visible, button:focus-visible {
 }
 .fx-static.on { display: block; }
 .fx-chlabel {
-  position: fixed; top: 14vh; left: 8vw; z-index: 9510;
+  /* rides in at the lower left, clear of the section tab it used to land on */
+  position: fixed; bottom: 22vh; left: 8vw; z-index: 9510;
   pointer-events: none;
   /* arrives from one side and leaves by the other, like the tape */
   opacity: 0; visibility: hidden; transform: translateX(30px);
   transition: opacity .42s ease, transform .6s cubic-bezier(.3, 0, .6, 1), visibility 0s .6s;
   font-family: var(--font-osd);
-  color: #fff;
+  color: var(--c-copy);
   text-shadow: 3px 3px 0 rgba(0,0,0,.9);
   text-transform: uppercase;
 }
@@ -156,6 +247,12 @@ a:focus-visible, button:focus-visible {
 html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none; transform: none; }
 .fx-chlabel .num { font-size: clamp(48px, 8vw, 96px); display: block; line-height: 1; }
 .fx-chlabel .name { font-size: clamp(20px, 3vw, 32px); letter-spacing: .2em; }
+/* on a phone every corner is content: the label is cut down so its second and a half covers one line, not three */
+@media (max-width: 640px), (max-height: 480px) {
+  .fx-chlabel { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); left: 20px; }
+  .fx-chlabel .num { font-size: 40px; }
+  .fx-chlabel .name { font-size: var(--fs-osd-l); letter-spacing: .14em; }
+}
 
 /* ---------- Degauss easter egg ---------- */
 .fx-degauss {
@@ -204,17 +301,10 @@ html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none;
 }
 .boot .label {
   font-size: clamp(20px, 2.6vw, 30px); letter-spacing: .18em;
-  text-shadow: -2px 0 var(--neon-pink), 2px 0 var(--signal-cyan);
+  text-shadow: -2px 0 var(--c-env), 2px 0 var(--c-info);
   max-width: 92vw; white-space: normal; text-align: center;
 }
 .boot .sub { font-size: clamp(16px, 1.8vw, 20px); letter-spacing: .3em; opacity: .8; }
-.boot .hint {
-  position: absolute; bottom: calc(6vh + 2.9em); left: 6vw; right: 6vw;
-  max-width: 88vw; white-space: normal;
-  font-size: 16px; letter-spacing: .12em;
-  color: var(--osd-amber); opacity: .85;
-  text-align: left;
-}
 .boot .track {
   position: absolute; left: 0; right: 0; bottom: 18vh; height: 13vh;
   background-image: var(--noise);
@@ -227,109 +317,212 @@ html.rm .fx-chlabel, html.rm .fx-chlabel.on { transition: none; animation: none;
   50% { opacity: .75; transform: translateY(-8px); background-position: -80px 40px; }
   100% { opacity: .55; transform: translateY(5px); background-position: 60px -60px; }
 }
-.boot .skip {
-  position: absolute; bottom: 6vh; left: 0; right: 0;
-  text-align: center;
-  white-space: normal; padding: 0 10px;
-  font-size: 18px; letter-spacing: .25em; opacity: .75;
-  animation: osdblink 1.4s steps(1) infinite;
-}
 @keyframes osdblink { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
-html.rm .boot .play, html.rm .boot .skip { animation: none; }
+html.rm .boot .play { animation: none; }
 html.rm .boot .track { display: none; }
 
 /* ============================================================
    HUD (persistent VCR chrome) + NAV
+   The readouts are burned into the picture: lettering with an edge, no plate
+   under it. What can be pressed is an OSD key with its own glass. A scrim at
+   the top of the frame (and at the foot of it on a phone, where the keys
+   span the width) takes copy down as it scrolls toward the chrome, so
+   nothing is ever read through the bar or the keys.
    ============================================================ */
 .hud { position: fixed; inset: 0; z-index: 850; pointer-events: none; }
 .hud > div { position: fixed; }
-.hud .tl { top: 14px; left: 18px; }
-.hud .tr { top: 14px; right: 18px; text-align: right; }
-.hud .bl { bottom: 14px; left: 18px; }
-.hud .br { bottom: 14px; right: 18px; display: flex; gap: 14px; align-items: center; }
+.hud .tl { top: 16px; left: 18px; }
+.hud .tr { top: 16px; right: 18px; text-align: right; }
+.hud .bl { bottom: 18px; left: 18px; }
+.hud .br { bottom: 14px; right: 18px; display: flex; gap: 10px; align-items: center; }
+/* A phone on its side has a notch at one end. The picture runs under it
+   (viewport-fit=cover, set in build.js); the chrome and the copy stay clear.
+   Margins and not offsets, so each breakpoint's own left/right still holds. */
+.hud .tl, .hud .bl { margin-left: env(safe-area-inset-left, 0px); }
+.hud .tr, .hud .br { margin-right: env(safe-area-inset-right, 0px); }
+.page { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.page::before, .page::after {
+  content: ''; position: fixed; left: 0; right: 0; z-index: 700; pointer-events: none;
+  transition: opacity .4s ease;
+}
+.page::before { top: 0; height: 104px; background: linear-gradient(180deg, rgba(8,1,24,.88), rgba(8,1,24,.56) 44%, rgba(8,1,24,0)); }
+.page::after { display: none; bottom: 0; height: calc(92px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(0deg, rgba(8,1,24,.94) 34%, rgba(8,1,24,0)); }
+/* the show, the cabinet and the cold open have the whole frame */
+html.sw-on .page::before, html.sw-on .page::after,
+html.ar-room .page::before, html.ar-room .page::after,
+html.bt-on:not(.bt-land) .page::before, html.bt-on:not(.bt-land) .page::after { opacity: 0; }
 .hud .playglyph::before {
   content: ''; display: inline-block;
-  border-left: .5em solid var(--osd-amber);
+  border-left: .5em solid currentColor;
   border-top: .3em solid transparent;
   border-bottom: .3em solid transparent;
   margin-right: .3em;
 }
+/* The lamp is a lamp: no key around it, nothing that says press. It still
+   answers a finger by burning steady, and three presses are the cheat. */
+#recWrap { display: inline-flex; align-items: center; -webkit-tap-highlight-color: transparent; }
 .hud .recdot {
   display: inline-block; width: .55em; height: .55em;
   background: #FF2222; border-radius: 50%;
-  margin-right: .3em;
+  margin-right: .4em;
   box-shadow: 0 0 8px rgba(255,40,40,.8);
   animation: osdblink 1.1s steps(1) infinite;
 }
 html.rm .hud .recdot { animation: none; }
-#recWrap.hot .recdot { animation: none; } /* burns solid while a transmission is open */
+#recWrap.hot .recdot, #recWrap:active .recdot { animation: none; box-shadow: 0 0 14px 2px rgba(255,40,40,.95); } /* burns solid while a transmission is open */
+/* OSD keys. Neutral, so the corner never outshouts the page's own ask; the
+   radio's key alone is amber, because it is a Play. */
 .hud .audio-btn {
-  pointer-events: auto;
-  background: none; border: 1px solid rgba(255,204,0,.4);
-  padding: 2px 10px 0; border-radius: 4px; cursor: pointer;
-  font-family: var(--font-osd); font-size: 16px;
-  letter-spacing: .08em; color: var(--osd-amber);
-  text-transform: uppercase;
+  pointer-events: auto; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--h-chip); padding: 2px 12px 0;
+  font-family: var(--font-osd); font-size: var(--fs-osd);
+  letter-spacing: .08em; text-transform: uppercase; text-shadow: none;
+  color: var(--c-copy); background: rgba(8,1,24,.66);
+  border: 1px solid rgba(255,255,255,.3); border-radius: var(--r-chip);
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease, scale .08s ease, filter .08s ease;
 }
-.hud .audio-btn:hover { border-color: var(--osd-amber); background: rgba(255,204,0,.08); }
-.hud .audio-btn.on {
-  color: var(--osd-amber);
-  border-color: var(--signal-cyan);
-  box-shadow: 0 0 10px rgba(0,242,255,.45);
-}
+.hud #audioBtn { color: var(--c-action); border-color: rgba(255,204,0,.5); }
+.hud .audio-btn:hover { border-color: currentColor; background: rgba(40,20,70,.8); }
+.hud .audio-btn.on { border-color: var(--c-info); box-shadow: 0 0 10px rgba(0,242,255,.45); }
 .hud .audio-btn.on .livedot {
   display: inline-block; width: .45em; height: .45em;
-  background: var(--signal-cyan); border-radius: 50%;
+  background: var(--c-info); border-radius: 50%;
   margin-left: .35em; vertical-align: .08em;
   animation: osdblink 1.2s steps(1) infinite;
 }
 html.rm .hud .audio-btn.on .livedot { animation: none; }
-/* Attention pulse for when the radio auto-starts (primer path, not a click) */
+/* Attention pulse for when the radio starts from somewhere other than its key */
 .hud .audio-btn.pulse { animation: osdblink .45s steps(1) 3; }
 html.rm .hud .audio-btn.pulse { animation: none; }
 .hud .np {
   max-width: 60ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-transform: none;
-  font-family: var(--font-osd); font-size: 16px;
-  color: rgba(255,204,0,.85); letter-spacing: .06em;
-  text-shadow: 2px 2px 0 rgba(0,0,0,.85);
+  font-family: var(--font-osd); font-size: var(--fs-osd);
+  color: var(--c-copy-2); letter-spacing: .06em;
 }
 .hud .np[hidden] { display: none; }
 /* During a Skywave intercept the numbers own the line, in signal cyan */
-.hud .np.itc { color: var(--signal-cyan); }
+.hud .np.itc { color: var(--c-info); }
 .hud #hudCh { transition: color .45s ease, text-shadow .45s ease; }
-.hud #hudCh.flash { color: var(--nav-acc, var(--osd-amber)); text-shadow: 0 0 10px currentColor; }
+.hud #hudCh.flash { color: var(--nav-acc, var(--c-info)); text-shadow: var(--edge), 0 0 10px currentColor; }
+
+/* The bar: nine channels on one honest line, glass with its own ground. */
 .tapenav {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
   z-index: 800;
-  display: flex; gap: clamp(10px, 2.2vw, 26px);
-  padding: 4px 18px 2px;
-  background: linear-gradient(180deg, rgba(10,6,20,.82), rgba(10,6,20,.35) 75%, transparent);
-  border-radius: 0 0 10px 10px;
+  display: flex; align-items: center; gap: clamp(6px, 1.05vw, 18px);
+  padding: 3px 14px;
+  background: rgba(14,3,36,.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  border: 1px solid rgba(255,0,255,.28);
+  border-radius: var(--r-set);
+  box-shadow: 0 0 22px rgba(255,0,255,.16), inset 0 1px 0 rgba(255,255,255,.08);
 }
 .tapenav a {
-  font-family: var(--font-osd); font-size: 17px;
-  letter-spacing: .12em; text-decoration: none;
+  display: inline-flex; align-items: center; flex: none; min-height: var(--h-chip);
+  font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1;
+  letter-spacing: .07em; white-space: nowrap; text-decoration: none;
   color: rgba(244,246,255,.95);
   text-transform: uppercase;
-  text-shadow: 0 0 8px rgba(0,242,255,.35), 2px 2px 0 rgba(0,0,0,.85);
+  text-shadow: 2px 2px 0 rgba(0,0,0,.85);
   padding: 2px 2px 0;
   transition: color .3s ease, text-shadow .3s ease, background-color .3s ease;
 }
-.tapenav a:hover { color: var(--osd-amber); }
-.tapenav a.active { color: var(--nav-acc, var(--signal-cyan)); text-shadow: 0 0 8px currentColor, 2px 2px 0 rgba(0,0,0,.85); }
+.tapenav a:hover { color: var(--c-info); }
+.tapenav a:active { color: #fff; }
+/* the channel's colour, let down with white: the operator's violet alone is 3.6:1 on this bar */
+.tapenav a.active { color: #fff; color: color-mix(in srgb, var(--nav-acc, var(--c-info)) 52%, #fff); text-shadow: 0 0 8px var(--nav-acc, var(--c-info)), 2px 2px 0 rgba(0,0,0,.85); }
 /* Layout-neutral active marker: an underline bar instead of an injected glyph,
    so the centered bar never reflows when the section changes. */
-.tapenav a.active { box-shadow: 0 3px 0 -1px currentColor; }
+.tapenav a.active { box-shadow: 0 -4px 0 -2px var(--nav-acc, var(--c-info)) inset; }
 /* With script there is one bar and it slides to the next channel instead. It
    lives in the bar's own scroll box, so on phones it scrolls with the links. */
 .tapenav.inked a.active { box-shadow: none; }
 .nav-ink {
-  position: absolute; left: 0; bottom: 3px; width: 100px; height: 2px;
+  position: absolute; left: 0; bottom: 5px; width: 100px; height: 2px;
   transform-origin: 0 50%; transform: scaleX(0); pointer-events: none;
-  background: var(--nav-acc, var(--signal-cyan));
+  background: var(--nav-acc, var(--c-info));
   transition: transform .6s cubic-bezier(.3, .7, .15, 1), background-color .45s ease;
 }
+/* The three keys in the bar: this side, the other side, and the ask. Each is
+   a 30px chip in a full-height hit box (the transparent block borders are
+   the finger room; the edge is an inset line so it follows the chip). */
+.tapenav a.sidea, .tapenav a.sideb, .tapenav a.navcta {
+  padding: 2px 9px 0; border-radius: var(--r-chip);
+  background: rgba(11,0,26,.58); background-clip: padding-box;
+  border: 0 solid transparent; box-shadow: inset 0 0 0 1px currentColor;
+}
+.tapenav a.sidea { color: var(--c-info); }
+.tapenav a.sideb { color: #ff7bff; }
+.tapenav a.sideb:hover { color: #ffb0ff; background-color: rgba(255,0,255,.14); }
+/* Contact is the one amber thing in the bar, and it fills when it is the
+   channel. Last in the markup, pinned to the right edge wherever the bar
+   scrolls, so the ask is on screen at load on a phone. */
+.tapenav a.navcta { color: var(--c-action); text-shadow: none; }
+.tapenav a.navcta:hover, .tapenav a.navcta.active, .tapenav.inked a.navcta.active {
+  color: var(--c-action-ink); background-color: var(--c-action); box-shadow: inset 0 0 0 1px var(--c-action);
+}
 html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
+
+/* Under a thumb everything in the chrome is 44 tall. */
+@media (pointer: coarse), (max-width: 640px) {
+  :root { --land: 24px; }
+  .hud .audio-btn { min-height: var(--h-key); padding-inline: 12px; }
+  #recWrap { min-height: var(--h-key); padding-right: 10px; }
+  .tapenav { padding-block: 0; }
+  .tapenav a { min-height: var(--h-key); min-width: var(--h-key); justify-content: center; }
+  .tapenav a.sidea, .tapenav a.sideb, .tapenav a.navcta { border-block-width: 7px; }
+  .nav-ink { bottom: 9px; }
+}
+/* Below the width where bar and readouts fit on one line, the readouts
+   yield: the bar already names the channel, and the lamp moves down beside
+   the keys, so the top of the frame belongs to the picture. The bar scrolls
+   under its pinned Contact key; opaque here, so what slides beneath the key
+   is covered and no blur is asked of a phone's GPU. */
+@media (max-width: 1180px) {
+  .hud .tl, .tapegauge { display: none; }
+  .hud .tr { top: auto; right: auto; bottom: 14px; left: 18px; text-align: left; }
+  .hud .bl { left: 104px; }
+  .tapenav {
+    max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    overflow-x: auto; scrollbar-width: none;
+    background: rgba(18,2,48,.94);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .tapenav::-webkit-scrollbar { display: none; }
+  .tapenav a.navcta, .tapenav a.navcta:hover, .tapenav a.navcta.active, .tapenav.inked a.navcta.active {
+    position: sticky; right: 0; z-index: 2;
+    /* the links that scroll under it go dark before they reach it, and none
+       of them shows in the bar's own padding on the far side */
+    box-shadow: inset 0 0 0 1px var(--c-action), -8px 0 8px 2px #120230, 16px 0 0 #120230;
+  }
+  .tapenav a.navcta { background: linear-gradient(#150433, #150433) padding-box, linear-gradient(#120230, #120230) border-box; }
+  .tapenav a.navcta:hover, .tapenav a.navcta.active, .tapenav.inked a.navcta.active {
+    background: linear-gradient(var(--c-action), var(--c-action)) padding-box, linear-gradient(#120230, #120230) border-box;
+  }
+}
+/* a tablet in portrait fits the whole bar if the letters close up a little */
+@media (min-width: 700px) and (max-width: 900px) {
+  .tapenav { gap: 6px; padding-inline: 10px; }
+  .tapenav a { letter-spacing: .03em; }
+}
+@media (max-width: 640px) {
+  .tapenav { top: 6px; gap: 10px; padding-inline: 10px; }
+  .tapenav a { letter-spacing: .04em; }
+  .hud .tr { left: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .hud .br { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  .hud .audio-btn { letter-spacing: .04em; padding-inline: 10px; }
+  /* One mis-tap here used to take all the motion and the show away. The
+     Remote beside it carries the same key. */
+  .hud #fxBtn { display: none; }
+  .page::after { display: block; }
+  /* No room for the record's name on a phone, but the numbers station still
+     gets its line, above the keys (the :not([hidden]) guard covers
+     FM-off-mid-intercept, where the line hides while .itc lingers) */
+  .hud .np { display: none; }
+  .hud .np.itc:not([hidden]) { display: block; left: 14px; right: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); max-width: none; text-align: center; }
+}
 
 /* ============================================================
    CH 01 — HERO
@@ -339,9 +532,11 @@ html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
   min-height: 100svh;
   overflow: clip;
   display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
+  align-items: center;
   text-align: center;
-  padding: 96px 20px 120px;
+  /* --hero-top clears the bar; --hero-bot is what the lower cluster stands on */
+  --hero-top: 84px; --hero-bot: 22px;
+  padding: var(--hero-top) 20px var(--hero-bot);
   isolation: isolate;
 }
 .hero-sky {
@@ -408,7 +603,7 @@ html.rm .nav-ink, html.rm .tapenav a, html.rm .hud #hudCh { transition: none; }
 html.rm .hero-grid { animation: none; }
 .hero-horizon {
   position: absolute; left: 0; right: 0; top: 62%; height: 3px; z-index: -2;
-  background: linear-gradient(90deg, transparent, var(--signal-cyan) 28%, #FFFFFF 50%, var(--signal-cyan) 72%, transparent);
+  background: linear-gradient(90deg, transparent, var(--c-info) 28%, #FFFFFF 50%, var(--c-info) 72%, transparent);
   box-shadow: 0 0 18px rgba(0,242,255,.9), 0 0 50px rgba(0,242,255,.45);
 }
 .hero-palm {

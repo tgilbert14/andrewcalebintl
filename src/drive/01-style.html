@@ -43,6 +43,15 @@
   --font-osd: 'VT323', 'Courier New', monospace;
   --font-script: 'Yellowtail', 'Brush Script MT', cursive;
   --font-body: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* the dash is a hairline tracklist over one row of keys. Cards and the
+     finale's last line stand on --dash-h, so they clear it at every size. */
+  --key-h: 34px;
+  --dash-h: calc(var(--key-h) + 22px);
+  --rail-up: 18px; /* how far the tracklist's hit area reaches above its line */
+  --edge-l: max(18px, env(safe-area-inset-left, 0px));
+  --edge-r: max(18px, env(safe-area-inset-right, 0px));
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --ink: 8,1,26;
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -82,13 +91,15 @@ a:focus-visible, button:focus-visible {
 }
 .skip-link:focus { top: 12px; }
 
+/* Colour roles, same on both sides of the tape: cyan reads out, amber is
+   something you can press, white is the copy, pink belongs to the world. */
 .osd {
   font-family: var(--font-osd);
   font-size: clamp(16px, 1.6vw, 20px);
-  letter-spacing: .05em;
-  color: var(--osd-amber);
+  letter-spacing: .08em;
+  color: var(--signal-cyan);
   text-transform: uppercase;
-  text-shadow: 0 0 10px rgba(255,204,0,.8), 0 0 22px rgba(255,204,0,.35), 2px 2px 0 rgba(0,0,0,.85);
+  text-shadow: 0 0 10px rgba(0,242,255,.5), 2px 2px 0 rgba(0,0,0,.85);
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,6 +129,7 @@ a:focus-visible, button:focus-visible {
   border-radius: 26px / 20px;
   background: radial-gradient(ellipse at center, transparent 64%, rgba(8,2,22,.26) 100%);
   box-shadow: inset 0 0 80px rgba(0,0,0,.3);
+  transition: opacity .6s ease;
 }
 .fx-flicker {
   position: fixed; inset: 0; z-index: 9020; pointer-events: none;
@@ -133,6 +145,12 @@ a:focus-visible, button:focus-visible {
   74% { opacity: .02; }
 }
 html.rm .fx-flicker { animation: none; }
+/* The 3D frame grades itself (its own vignette and grain): a second, CSS
+   one only muddies it. And nothing of the tube may sit on the whiteout:
+   brown corners on white read as dirt. The scanlines stay; they are the tape. */
+html.gl-drive .fx-vignette, html.gl-drive .fx-flicker { display: none; }
+html.at-end .fx-vignette { opacity: 0; }
+html.at-end .fx-flicker { animation: none; opacity: 0; }
 
 /* Signal-drift static (the camera-swap handoff, scroll-driven, JS-painted) */
 .fx-drift {
@@ -167,23 +185,30 @@ html.rm .fx-drift { opacity: 0 !important; }
 
 /* Without JS there is no drive: the page reads as liner notes over the
    sunset, and the machinery stays out of the way (the rewind button is
-   machinery too — an inert control must not sit in the tab order). */
+   machinery too — an inert control must not sit in the tab order). The two
+   links in the corner are plain links and keep working. */
 html:not(.js) #carLane, html:not(.js) .rail, html:not(.js) .dash,
 html:not(.js) .hud, html:not(.js) #world, html:not(.js) .fx-drift,
 html:not(.js) .fx-osdflash, html:not(.js) .rewind,
 html:not(.js) .btn-play, html:not(.js) .cue { display: none; }
 
 /* ============================================================
-   THE CAR (DOM layer above canvas). Side view rides scenes 1–5;
-   rear view owns the finale. Transform-only, like Side A.
+   THE CAR (DOM layer above the flat canvas; the 3D set has its own).
+   Side view rides scenes 1–5; rear view owns the finale.
+   Transform-only, like Side A.
    ============================================================ */
 #carLane {
   position: fixed; left: 0; right: 0; bottom: 0; height: 34vh;
   z-index: 30; pointer-events: none;
 }
+/* Right of centre, where the 3D film keeps its car: the lower left belongs
+   to the copy in both worlds. On a narrow landscape window the car gives way
+   rather than the card. */
 #car {
-  position: absolute; bottom: 6vh; left: 50%; width: min(470px, 56vw);
-  transform: translateX(-58%);
+  position: absolute; bottom: 6vh;
+  left: max(64%, calc(5vw + 340px + min(235px, 20vw)));
+  width: min(470px, 40vw);
+  transform: translateX(-50%);
   will-change: transform;
 }
 #car svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -209,86 +234,113 @@ html.rm .car-underglow { animation: none; opacity: .5; }
 #carRear svg { display: block; width: 100%; height: auto; overflow: visible; }
 
 /* ============================================================
-   HUD — the dash. Top corners = tape chrome, bottom bar = dashboard.
+   CHROME. The picture is the star, so there are three things and no
+   more: which track this is (top left), the way off this side (top
+   right), and the dash. In Cruise they step back further.
    ============================================================ */
-.hud { position: fixed; inset: 0; z-index: 850; pointer-events: none; }
-.hud, .rail { transition: opacity .35s ease, visibility .35s ease; }
-html.at-end .hud, html.at-end .rail { opacity: 0; visibility: hidden; }
-.hud > div { position: fixed; }
-/* the same shade the dash stands in: the readouts cross neon, bulbs and a sun */
-.hud::before {
-  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 92px;
-  background: linear-gradient(180deg, rgba(10,6,20,.78), rgba(10,6,20,.5) 55%, transparent);
+.hud {
+  position: fixed; left: 0; right: 0; top: 0; height: 100px;
+  z-index: 850; pointer-events: none;
+  /* the two corners cross neon, bulbs, a moon and a sunrise: each gets its
+     own pool of ink, and the sky between them is left alone */
+  background:
+    radial-gradient(ellipse 400px 96px at 0 0, rgba(10,6,20,.88), rgba(10,6,20,.8) 48%, rgba(10,6,20,.5) 72%, transparent),
+    radial-gradient(ellipse 380px 96px at 100% 0, rgba(10,6,20,.88), rgba(10,6,20,.8) 48%, rgba(10,6,20,.5) 72%, transparent);
 }
-.hud .tl { top: 14px; left: 18px; }
-.hud .tr { top: 14px; right: 18px; text-align: right; line-height: 1.15; }
-.hud .tc {
-  top: 14px; left: 50%; transform: translateX(-50%);
-  width: min(330px, 32vw); text-align: center;
+.hud .tl {
+  position: absolute; left: var(--edge-l); top: max(15px, env(safe-area-inset-top, 0px));
+  white-space: nowrap;
 }
-.hud .route-name {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: .78em; letter-spacing: .16em; color: var(--osd-amber);
+.exits {
+  position: fixed; z-index: 870;
+  right: calc(var(--edge-r) - 10px); top: max(3px, env(safe-area-inset-top, 0px));
+  display: flex; gap: 2px;
 }
-.hud .route-progress {
-  position: relative; display: block; height: 2px; margin-top: 4px;
-  background: rgba(233,237,245,.2); overflow: hidden;
+.exits a {
+  display: inline-flex; align-items: center;
+  min-height: 44px; padding: 2px 10px 0;
+  font-family: var(--font-osd); font-size: clamp(16px, 1.6vw, 20px);
+  letter-spacing: .1em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  color: var(--osd-amber);
+  text-shadow: 0 0 10px rgba(255,204,0,.45), 2px 2px 0 rgba(0,0,0,.85);
 }
-.hud .route-progress i {
-  position: absolute; inset: 0; transform: scaleX(0); transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--signal-cyan), var(--neon-pink), var(--osd-amber));
-  box-shadow: 0 0 8px rgba(0,242,255,.8);
-}
-.hud .playglyph::before {
-  content: ''; display: inline-block;
-  border-left: .5em solid var(--osd-amber);
-  border-top: .3em solid transparent;
-  border-bottom: .3em solid transparent;
-  margin-right: .3em;
-}
+.exits a:hover { color: #fff; text-decoration: underline; text-underline-offset: 5px; }
+
+.hud, .exits, .dash, .rail { transition: opacity .45s ease; }
+html.rm .hud, html.rm .exits, html.rm .dash, html.rm .rail { transition: none; }
+/* The light takes the instruments first (amber and cyan on white read as
+   dirt). The dash comes back with the end card, because the radio is on it. */
+html.at-end .hud, html.at-end .exits, html.at-end .rail,
+html.at-end:not(.end-in) .dash { opacity: 0; }
+html.at-end .exits a, html.at-end .rail a,
+html.at-end:not(.end-in) .dash .cluster > * { pointer-events: none; }
+/* Cruise is the film playing: after a moment of stillness the chrome lets go
+   of the frame, except a ghost of the tracklist. Moving the pointer, a key or
+   a touch brings it back (a touch also takes the wheel). */
+html.quiet .hud, html.quiet .exits, html.quiet .dash { opacity: 0; }
+html.quiet .rail { opacity: .4; }
+html.quiet .exits a, html.quiet .rail a, html.quiet .dash .cluster > *,
+html.waking .exits a, html.waking .rail a, html.waking .dash .cluster > * { pointer-events: none; } /* .waking: the tap that woke them (app script) */
+/* ...but never out from under a keyboard. Its own rule: a browser without
+   :has() drops only this exception, not the fades. */
+html.quiet .exits:has(:focus-visible), html.quiet .dash:has(:focus-visible), html.quiet .rail:has(:focus-visible),
+html.at-end .exits:has(:focus-visible), html.at-end .dash:has(:focus-visible), html.at-end .rail:has(:focus-visible) { opacity: 1; }
+
 .dash {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 860;
   display: flex; align-items: center; justify-content: space-between;
   gap: 14px;
-  padding: 8px 18px calc(6px + env(safe-area-inset-bottom));
-  background: linear-gradient(0deg, rgba(10,6,20,.88), rgba(10,6,20,.42) 80%, transparent);
+  height: calc(var(--dash-h) + var(--safe-b));
+  padding: 14px var(--edge-r) calc(8px + var(--safe-b)) var(--edge-l);
+  background: linear-gradient(0deg, rgba(10,6,20,.9), rgba(10,6,20,.52) 72%, transparent);
   pointer-events: none;
 }
-.dash .cluster { display: flex; gap: 14px; align-items: center; }
-.dash .speed { min-width: 9ch; pointer-events: auto; }
+.dash .cluster { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.dash .speed { min-width: 11ch; white-space: nowrap; pointer-events: auto; }
+.dash .speed i { font-style: normal; }
 .dash .speed b { color: #ffffff; font-weight: 400; }
 .dash .audio-btn {
   pointer-events: auto;
-  background: none; border: 1px solid rgba(255,204,0,.4);
-  padding: 1px 8px 0; cursor: pointer;
-  font-family: var(--font-osd); font-size: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--key-h); padding: 2px 12px 0;
+  background: rgba(10,6,20,.38); border: 1px solid rgba(255,204,0,.5);
+  cursor: pointer; white-space: nowrap;
+  font-family: var(--font-osd); font-size: 17px;
   letter-spacing: .08em; color: var(--osd-amber);
   text-transform: uppercase;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.dash .audio-btn:hover { border-color: var(--osd-amber); background: rgba(255,204,0,.08); }
+.dash .audio-btn:hover { border-color: var(--osd-amber); background: rgba(255,204,0,.12); }
+.dash .audio-btn:active { background: rgba(255,204,0,.24); }
 .dash .audio-btn.on {
-  color: var(--osd-amber);
-  border-color: var(--signal-cyan);
-  box-shadow: 0 0 10px rgba(0,242,255,.45);
+  border-color: var(--osd-amber);
+  background: rgba(255,204,0,.16);
+  box-shadow: 0 0 12px rgba(255,204,0,.35);
 }
+.dash #fxBtn .st { margin-left: .5em; } /* a flex item eats a leading space */
+/* FX is on unless someone turns it off, so off is the state that shows */
+.dash #fxBtn[aria-pressed="false"] { color: rgba(255,204,0,.7); border-color: rgba(255,204,0,.3); }
+/* the one key that is the film: lit solid while the deck is driving */
+.dash #cruiseBtn.on { background: var(--osd-amber); color: #1a0230; }
 .dash .audio-btn.on .livedot {
   display: inline-block; width: .45em; height: .45em;
   background: var(--signal-cyan); border-radius: 50%;
-  margin-left: .35em; vertical-align: .08em;
+  margin-left: .45em;
   animation: osdblink 1.2s steps(1) infinite;
 }
+.dash #cruiseBtn.on .livedot { background: #1a0230; }
 @keyframes osdblink { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
 html.rm .dash .audio-btn.on .livedot { animation: none; }
 .dash .audio-btn.pulse { animation: osdblink .45s steps(1) 3; }
 html.rm .dash .audio-btn.pulse { animation: none; }
-/* Armed: scrolled, but the browser hasn't granted an activation yet — the
-   chip blinks until any tap or keypress lets the music through */
-.dash .audio-btn.armed { animation: osdblink 1.2s steps(1) infinite; border-color: rgba(255,204,0,.85); }
+/* Armed: the radio was asked for, but the browser hasn't granted an
+   activation yet — the chip blinks until a tap or keypress lets it through */
+.dash .audio-btn.armed { animation: osdblink 1.2s steps(1) infinite; border-color: var(--osd-amber); }
 html.rm .dash .audio-btn.armed { animation: none; }
 .dash .np {
   display: inline-block; max-width: 30ch; overflow: hidden; white-space: nowrap;
   font-family: var(--font-osd); font-size: 16px;
-  color: rgba(255,204,0,.85); letter-spacing: .06em;
+  color: rgba(0,242,255,.85); letter-spacing: .06em;
   text-shadow: 2px 2px 0 rgba(0,0,0,.85);
   vertical-align: bottom;
 }
@@ -300,181 +352,153 @@ html.rm .dash .audio-btn.armed { animation: none; }
 html.rm .dash .np { text-overflow: ellipsis; }
 html.rm .dash .np .np-inner { animation: none; padding-left: 0; display: inline; }
 
-@media (max-width: 640px) {
-  .dash { padding-inline: 10px; gap: 8px; }
-  .dash .speed, .dash .audio-btn { white-space: nowrap; }
-  .dash .speed { min-width: 0; }
-  .dash .cluster { gap: 7px; }
-  .dash .audio-btn { font-size: 15px; letter-spacing: .02em; padding: 7px 7px 5px; }
-}
-
 /* ============================================================
-   ROUTE RAIL — the tracklist (TRK 01–06)
+   TRACKLIST — six segments of one hairline along the top of the
+   dash: where you are on the tape, and a way to any track. It used
+   to be a column of diamonds over the right of the picture.
    ============================================================ */
 .rail {
-  position: fixed; right: 14px; top: 50%; z-index: 870;
-  transform: translateY(-50%);
-  display: flex; flex-direction: column; gap: 4px;
+  position: fixed; z-index: 870;
+  left: var(--edge-l); right: var(--edge-r);
+  bottom: calc(var(--dash-h) + var(--safe-b) - 12px);
+  height: calc(var(--rail-up) + 7px);
+  display: flex; gap: 5px;
 }
-.rail a {
-  position: relative;
-  width: 28px; height: 28px;
-  display: flex; align-items: center; justify-content: center;
-  text-decoration: none;
+.rail a { position: relative; flex: 1 1 0; display: block; text-decoration: none; }
+.rail a::before, .rail a::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 2px;
 }
-.rail a::after {
-  content: '';
-  width: 9px; height: 9px;
-  border: 1px solid rgba(233,237,245,.55);
-  transform: rotate(45deg);
-  transition: background-color .18s, border-color .18s, box-shadow .18s;
+.rail a::after { background: rgba(233,237,245,.28); transition: background-color .18s, height .18s; }
+/* the played part: --p is this track's share, 0 to 1, written by choreo() */
+.rail a::before {
+  z-index: 1; transform-origin: 0 50%; transform: scaleX(var(--p, 0));
+  background: var(--signal-cyan); box-shadow: 0 0 8px rgba(0,242,255,.8);
 }
-.rail a:hover::after { border-color: var(--osd-amber); }
-.rail a.active::after {
-  background: var(--acc, var(--signal-cyan));
-  border-color: var(--acc, var(--signal-cyan));
-  box-shadow: 0 0 10px var(--acc, var(--signal-cyan));
-}
+.rail a:hover::after, .rail a:focus-visible::after { background: var(--osd-amber); height: 4px; }
 .rail a .lbl {
-  position: absolute; right: 34px; top: 50%; transform: translateY(-50%);
-  font-family: var(--font-osd); font-size: 15px;
+  position: absolute; left: 0; bottom: 14px;
+  font-family: var(--font-osd); font-size: 16px; line-height: 1.5;
   letter-spacing: .14em; color: var(--osd-amber);
   text-transform: uppercase; white-space: nowrap;
-  background: rgba(10,6,20,.8);
-  border: 1px solid rgba(255,204,0,.3);
-  padding: 2px 8px 0;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.85), 0 0 12px rgba(var(--ink),.9);
   opacity: 0; pointer-events: none;
   transition: opacity .18s;
 }
-.rail a:hover .lbl, .rail a:focus-visible .lbl, .rail a.active .lbl { opacity: 1; }
+.rail a:nth-child(n+4) .lbl { left: auto; right: 0; }
+.rail a:hover .lbl, .rail a:focus-visible .lbl { opacity: 1; }
 
 /* ============================================================
    SCENES — real sections. No-JS: a normal readable page over the
    sunset. JS: each becomes a pinned, choreographed copy card.
+   READ, THEN WATCH: a card holds the first half of its track and
+   then gets out of the way of the set piece (see SHOW in the app).
    ============================================================ */
 .scene {
   position: relative; z-index: 40;
   max-width: 640px;
   margin: 0 auto;
-  padding: 18vh 24px;
-}
-.scene::before {
-  content: attr(data-index);
-  position: absolute; z-index: 0; right: -0.12em; top: 50%;
-  transform: translateY(-54%);
-  font-family: var(--font-display); font-size: clamp(9rem, 24vw, 19rem);
-  line-height: .8; color: var(--acc); opacity: .055;
-  text-shadow: 0 0 40px var(--acc); pointer-events: none;
+  padding: 9vh 24px;
 }
 .scene > * { position: relative; z-index: 1; }
+/* liner notes: the sunset behind them runs to yellow, so they get paper */
+html:not(.js) .scene { margin: 5vh auto; padding: 30px 28px; background: rgba(18,2,48,.72); border-radius: 6px; }
+html:not(.js) .scene.center { text-align: center; }
+/* the sky lettering is sized for a whole viewport; in a column it is a headline */
+html:not(.js) .scene.center h2 { font-size: clamp(1.9rem, 5.2vw, 3.5rem); }
+
+/* Landscape: the lower-left third. The film keeps its car right of centre
+   and stages its set pieces in the upper two-thirds, so this corner is the
+   one place copy never covers the subject. */
 html.js .scene {
-  position: fixed;
-  left: clamp(24px, 7vw, 110px); right: auto;
-  top: 50%; transform: translateY(-50%) translate(var(--dx, 0px), var(--dy, 0px));
-  width: min(520px, 82vw);
+  position: fixed; z-index: 40;
+  left: max(5vw, calc(env(safe-area-inset-left, 0px) + 14px)); right: auto;
+  bottom: max(14vh, calc(var(--dash-h) + var(--safe-b) + 22px));
+  width: clamp(300px, 34vw, 520px);
   max-width: none;
   margin: 0; padding: 0;
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+  /* opacity only: visibility:hidden took five of six chapters out of the
+     accessibility tree. Unseen cards stay readable, in order. */
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  z-index: 40;
 }
 html.js .scene.on { pointer-events: auto; }
-html.js .scene.scene-right {
-  left: auto; right: clamp(190px, 18vw, 260px);
-  text-align: right;
+/* COPY OVER A LIVE PICTURE: no plates. One soft pool of ink under the card,
+   wide enough to run off the frame's edges so it never reads as a box. The
+   .gl-drive forms out-rank the older pools in fx/world3d.css. */
+html.js .scene::before, html.js.gl-drive .scene::before {
+  content: ''; position: absolute; z-index: 0; opacity: 1;
+  /* centred on the card, not under it: the read-out line at the top is the
+     thinnest type on the card and sits over the brightest picture */
+  left: -36vw; right: -200px; top: -170px; bottom: -36vh;
+  background: radial-gradient(closest-side, rgba(var(--ink),.8), rgba(var(--ink),.78) 50%, rgba(var(--ink),.52) 72%, rgba(var(--ink),.16) 90%, transparent);
+  pointer-events: none;
 }
-html.js .scene.scene-right::before { right: auto; left: -.08em; }
-html.js .scene.scene-right p { margin-left: auto; }
-html.js .scene.scene-right .tags { justify-content: flex-end; }
-/* The finale card centers: the road ahead is the subject */
-html.js .scene.center {
-  left: 50%; right: auto;
-  transform: translate(-50%, -62%) translate(var(--dx, 0px), var(--dy, 0px));
-  text-align: center;
+html.js.gl-drive .scene::after,
+html.js.gl-drive .scene.scene-right::after,
+html.js.gl-drive .scene.center::after { content: none; }
+
+/* when and where: one line of read-out over the headline */
+.scene .meta {
+  font-family: var(--font-osd); font-size: clamp(16px, 1.35vw, 20px); line-height: 1;
+  letter-spacing: .2em; text-transform: uppercase;
+  color: var(--signal-cyan);
+  text-shadow: 0 0 10px rgba(0,242,255,.45), 2px 2px 0 rgba(0,0,0,.85);
+  margin-bottom: 12px; max-width: none;
 }
-/* Finale sits on the swelling sun (#ffd91f core): the headline needs its
-   own plate — bare white is ~1.4:1 (WCAG 1.4.3). Same ink as .scene p. */
-.scene.center h2 {
-  background: rgba(18,2,48,.6);
-  padding: 8px 16px 6px;
-  border-radius: 4px;
-}
-.scene.center::before {
-  left: 50%; right: auto; transform: translate(-50%, -54%);
-  color: var(--sun-hi); opacity: .045;
-}
-.scene.center .trk-tab { background: rgba(18,2,48,.78); }
-.route-meta {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-.scene-right .route-meta { justify-content: flex-end; }
-.scene.center .route-meta { justify-content: center; }
-/* small print gets the same ink the paragraphs have: neon and sunrise both
-   pass behind it */
-html.js .route-meta { width: fit-content; padding: 4px 8px 2px; border-radius: 4px; background: rgba(18,2,48,.6); }
-html.js .scene-right .route-meta { margin-left: auto; }
-html.js .scene.center .route-meta { margin-left: auto; margin-right: auto; background: rgba(18,2,48,.78); }
-.route-meta span {
-  font-family: var(--font-osd); font-size: 14px; line-height: 1;
-  letter-spacing: .15em; color: rgba(233,237,245,.88);
-  text-transform: uppercase;
-}
-.route-meta span + span::before { content: '/'; color: var(--acc); margin-right: 8px; }
-.scene .trk-tab {
-  display: inline-block;
-  font-family: var(--font-osd);
-  font-size: 17px; letter-spacing: .2em;
-  color: var(--acc-text, var(--acc, var(--osd-amber)));
-  text-transform: uppercase;
-  text-shadow: 2px 2px 0 rgba(0,0,0,.8);
-  border: 1px solid color-mix(in srgb, var(--acc, var(--osd-amber)) 45%, transparent);
-  padding: 3px 12px 1px;
-  margin-bottom: 18px;
-  background: rgba(18,2,48,.7);
-}
-.scene h2, .scene .scene-title {
+.scene .meta span + span::before { content: '\00b7'; margin: 0 .5em; opacity: .7; }
+.scene h2 {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(1.5rem, 4vw, 2.6rem);
-  letter-spacing: .05em;
-  line-height: 1.1;
+  /* as large as the longest bound phrase ("Shorter at Speed.", 10.5 em)
+     allows inside a 34vw card: bigger means a third line */
+  font-size: clamp(1.5rem, 3.15vw, 3rem);
+  letter-spacing: .03em;
+  line-height: 1.08;
   color: #ffffff;
-  text-shadow: -2px 0 rgba(255,0,255,.75), 2px 0 rgba(0,242,255,.75), 0 0 22px rgba(255,0,255,.35);
+  /* the fringe is the brand; the dark halo is what holds 4.5:1 over neon */
+  text-shadow: -2px 0 rgba(255,0,255,.75), 2px 0 rgba(0,242,255,.75), 0 3px 16px rgba(var(--ink),.95), 0 0 36px rgba(var(--ink),.7);
   text-wrap: balance;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 .scene p {
-  color: rgba(244,246,255,.97);
-  max-width: 46ch;
-  text-shadow: 0 2px 12px rgba(18,2,48,.9);
-  background: rgba(18,2,48,.5);
-  padding: 8px 14px;
-  border-radius: 4px;
-}
-html.js .scene.center p { margin-left: auto; margin-right: auto; }
-.scene .tags { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
-html.js .scene.center .tags { justify-content: center; }
-.scene .tags span {
-  font-family: var(--font-osd); font-size: 15px;
-  letter-spacing: .14em; text-transform: uppercase;
-  color: var(--acc-text, var(--acc, var(--signal-cyan)));
-  border: 1px solid color-mix(in srgb, var(--acc, var(--signal-cyan)) 45%, transparent);
-  background: rgba(11,0,26,.6);
-  padding: 2px 9px 0;
+  color: #ffffff;
+  max-width: 44ch;
+  font-size: clamp(1rem, 1.22vw, 1.3rem); line-height: 1.5;
+  text-shadow: 0 1px 2px rgba(var(--ink),.95), 0 0 12px rgba(var(--ink),.9), 0 0 28px rgba(var(--ink),.65);
 }
 
-/* Scene 1 is the title card */
+/* TRK 04: the message itself, as it comes off the air */
+.scene .signal {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 14px; max-width: none;
+  font-family: var(--font-osd); font-size: clamp(19px, 1.6vw, 24px); line-height: 1.1;
+  letter-spacing: .16em; text-transform: uppercase;
+}
+.scene .signal strong { font-weight: 400; }
+.wave { flex: none; height: 22px; display: inline-flex; align-items: center; gap: 3px; }
+.wave i {
+  width: 3px; height: 16px; background: var(--signal-cyan);
+  box-shadow: 0 0 7px rgba(0,242,255,.7);
+  animation: wavebit .9s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+.wave i:nth-child(2), .wave i:nth-child(6) { height: 9px; animation-delay: -.2s; }
+.wave i:nth-child(3), .wave i:nth-child(5) { height: 20px; animation-delay: -.55s; }
+.wave i:nth-child(4) { height: 22px; animation-delay: -.7s; }
+@keyframes wavebit { from { transform: scaleY(.3); opacity: .5; } to { transform: scaleY(1); opacity: 1; } }
+html.rm .wave i { animation: none; }
+
+/* ---------- Scene 1 is the title card ---------- */
+html.js .scene-intro { width: clamp(300px, 38vw, 580px); }
 .scene .eyebrow {
   font-family: var(--font-osd);
-  font-size: clamp(15px, 1.6vw, 19px);
-  letter-spacing: .42em;
+  font-size: clamp(14px, 1.45vw, 19px); line-height: 1.2;
+  letter-spacing: .3em; white-space: nowrap;
   color: var(--signal-cyan);
   text-transform: uppercase;
   text-shadow: 0 0 10px rgba(43,240,230,.55), 2px 2px 0 rgba(0,0,0,.8);
-  margin-bottom: 14px;
-  background: none; padding: 0;
+  margin-bottom: 12px; max-width: none;
 }
 .scene .h1 {
   font-family: var(--font-display);
@@ -489,230 +513,217 @@ html.js .scene.center .tags { justify-content: center; }
   font-size: clamp(2rem, 5.3vw, 3.8rem);
   color: var(--neon-pink);
   transform: rotate(-4deg);
-  margin: -.28em 0 .18em;
+  margin: -.28em 0 .1em;
   text-shadow:
     0 0 2px rgba(255,0,255,.9),
     0 0 14px rgba(255,0,255,.75),
     0 0 44px rgba(255,0,255,.5),
     3px 3px 0 rgba(11,0,26,.8);
   line-height: 1.2;
-  background: none; padding: 0; max-width: none;
+  max-width: none;
 }
-.brief-card {
-  width: min(470px, 100%); margin-top: 18px; padding: 14px 18px 13px;
-  border-left: 5px solid var(--osd-amber);
-  border-top: 1px solid rgba(255,204,0,.35);
-  border-bottom: 1px solid rgba(255,204,0,.18);
-  background: linear-gradient(90deg, rgba(18,2,48,.88), rgba(18,2,48,.42));
-  box-shadow: 0 0 28px rgba(255,204,0,.1);
+/* the brief: when it came in, and all it said */
+.scene .brief {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px;
+  margin-top: 12px; max-width: none;
 }
-.brief-card span, .brief-card small, .brief-card strong { display: block; }
-.brief-card span {
-  font-family: var(--font-osd); font-size: 15px; letter-spacing: .18em;
-  color: var(--osd-amber); text-transform: uppercase;
+.brief span {
+  font-family: var(--font-osd); font-size: clamp(16px, 1.35vw, 20px);
+  letter-spacing: .2em; text-transform: uppercase; color: var(--signal-cyan);
+  text-shadow: 0 0 10px rgba(0,242,255,.45), 2px 2px 0 rgba(0,0,0,.85);
 }
-.brief-card strong {
-  margin: 3px 0 2px; font-family: var(--font-display); font-weight: 400;
-  font-size: clamp(1.05rem, 2vw, 1.35rem); letter-spacing: .06em; color: #fff;
-  text-shadow: 1px 0 rgba(255,0,255,.7), -1px 0 rgba(0,242,255,.7);
+.brief strong {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(1.05rem, 1.7vw, 1.45rem); letter-spacing: .06em; color: #fff;
+  text-shadow: 1px 0 rgba(255,0,255,.7), -1px 0 rgba(0,242,255,.7), 0 2px 12px rgba(var(--ink),.9);
 }
-.brief-card small { color: rgba(244,246,255,.78); font-size: .82rem; line-height: 1.45; }
-.scene .tagline {
-  display: inline-block;
-  font-family: var(--font-osd);
-  font-size: clamp(18px, 2.3vw, 25px);
-  letter-spacing: .28em;
-  color: var(--osd-amber);
-  text-transform: uppercase;
-  text-shadow: 0 0 12px rgba(255,204,0,.85), 2px 2px 0 rgba(0,0,0,.85);
-  padding: 6px 18px 4px;
-  border: 1px solid rgba(255,204,0,.7);
-  border-left-width: 6px;
-  border-right-width: 6px;
-  margin: 10px 0 8px;
-  background: rgba(18,2,48,.55);
-}
-/* PRESS PLAY — the deck can run the tape itself (cruise) */
+/* PRESS PLAY — the one amber key on the card: the deck runs the tape itself.
+   A lit face with a hard lower edge, like the transport keys on Side A. */
 .btn-play {
-  display: inline-flex; align-items: center; gap: 12px;
-  margin-top: 26px; padding: 13px 28px 10px;
-  cursor: pointer;
-  font-family: var(--font-osd); font-size: clamp(18px, 2.2vw, 22px);
-  letter-spacing: .18em; text-transform: uppercase;
-  color: var(--osd-amber); background: rgba(11,0,26,.55);
-  border: 1px solid rgba(255,204,0,.65);
-  transition: box-shadow .18s ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 14px;
+  margin-top: 26px; min-height: 58px; padding: 5px 36px 2px;
+  cursor: pointer; border: 0; white-space: nowrap;
+  font-family: var(--font-osd); font-size: clamp(24px, 2.1vw, 30px);
+  letter-spacing: .2em; text-transform: uppercase;
+  color: #1a0230; background: var(--osd-amber);
+  box-shadow: 0 5px 0 #8a5a00, 0 0 34px rgba(255,204,0,.4);
+  transition: box-shadow .18s ease, background-color .18s ease, transform .1s ease, opacity .4s ease;
 }
-.btn-play:hover { box-shadow: 0 0 0 2px var(--osd-amber), 0 0 26px rgba(255,204,0,.4); }
-.btn-play .tri { color: var(--neon-pink, #ff00ff); animation: osdblink 1.6s steps(1) infinite; }
-html.rm .btn-play .tri { animation: none; }
+.btn-play:hover { background: #ffe066; box-shadow: 0 5px 0 #8a5a00, 0 0 52px rgba(255,204,0,.7); }
+.btn-play:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a5a00, 0 0 34px rgba(255,204,0,.4); }
+.btn-play:focus-visible { outline-color: #fff; outline-offset: 4px; }
+.btn-play .tri { font-size: .72em; transform: translateY(-.06em); }
 .scene .cue {
-  font-family: var(--font-osd); font-size: 17px;
-  white-space: nowrap;
-  letter-spacing: .22em; color: rgba(233,237,245,.8);
+  font-family: var(--font-osd); font-size: clamp(16px, 1.3vw, 19px); line-height: 1.3;
+  letter-spacing: .14em; color: rgba(233,237,245,.92);
   text-transform: uppercase;
-  text-shadow: 2px 2px 0 rgba(0,0,0,.8);
-  margin-top: 16px;
-  background: none; padding: 0;
-  animation: osdblink 1.6s steps(1) infinite;
+  text-shadow: 2px 2px 0 rgba(0,0,0,.8), 0 0 12px rgba(var(--ink),.9);
+  margin-top: 16px; max-width: none;
+  transition: opacity .4s ease;
 }
-html.rm .scene .cue { animation: none; }
+/* pressed: the key has done its job and the card it sits on is still up for
+   a few seconds. It lets go at once (a keyboard that is still on it keeps it). */
+html.cruising .btn-play, html.cruising .scene .cue { opacity: 0; pointer-events: none; }
+html.cruising .btn-play:focus-visible { opacity: 1; }
 
-.road-sign {
-  display: inline-grid; grid-template-columns: auto 1fr; align-items: stretch;
-  margin-top: 14px; color: #fff; border: 3px solid #fff;
-  background: #174834; box-shadow: 5px 5px 0 rgba(0,0,0,.5);
-  transform: rotate(-1.5deg);
+/* ---------- Scene 6, the payoff: lettering in the sky, last line on the
+   road, and the sun and the car left alone between them ---------- */
+html.js .scene.center, html.js .scene.center.on {
+  left: 0; right: 0; top: 0; bottom: 0; width: auto;
+  pointer-events: none;
 }
-.road-sign b {
-  display: grid; place-items: center; padding: 4px 10px 2px;
-  border-right: 2px solid #fff; font-family: var(--font-osd); font-size: 24px;
-  font-weight: 400; letter-spacing: .12em;
+/* the sky darkens toward the top anyway: lean on that, not on a plate */
+html.js .scene.center::before, html.js.gl-drive .scene.center::before {
+  left: 0; right: 0; top: 0; bottom: auto; height: 46vh;
+  background: linear-gradient(180deg, rgba(18,2,48,.66), rgba(18,2,48,.4) 52%, transparent);
 }
-.road-sign span {
-  padding: 7px 12px 4px; font-family: var(--font-osd); font-size: 17px;
-  letter-spacing: .1em; white-space: nowrap;
+html.js .scene.center h2 {
+  position: absolute; left: 50%; top: max(7.5vh, 62px);
+  width: min(94vw, 1200px); margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
 }
-
-.signal-card {
-  width: min(440px, 100%); margin: 14px 0 0 auto; padding: 10px 14px 12px;
-  text-align: left; border: 1px solid rgba(0,242,255,.65);
-  background: rgba(5,0,14,.78);
-  box-shadow: inset 0 0 26px rgba(0,242,255,.06), 0 0 22px rgba(176,38,255,.22);
+.scene.center h2 {
+  /* two lines must end above the sun's upper limb */
+  font-size: clamp(2.1rem, 6vw, 5.8rem); line-height: 1; letter-spacing: .02em;
+  text-transform: uppercase; text-shadow: none;
 }
-.signal-label {
-  display: block; font-family: var(--font-osd); font-size: 14px;
-  letter-spacing: .17em; color: var(--signal-cyan); text-transform: uppercase;
+/* chrome is light on light over a sunrise: a hard dark keyline and a deep
+   halo carry the letterforms (drop-shadow, because the fill is clipped) */
+.scene.center h2 .chrome-text {
+  filter: drop-shadow(0 2px 0 #1a0230) drop-shadow(0 0 2px #1a0230)
+          drop-shadow(0 0 4px rgba(0,242,255,.55)) drop-shadow(0 10px 30px rgba(26,2,48,.85));
 }
-.signal-card strong {
-  display: block; margin-top: 5px; font-family: var(--font-osd); font-weight: 400;
-  font-size: 20px; letter-spacing: .16em; color: #fff; text-transform: uppercase;
+html.js .finale-foot {
+  position: absolute; left: 50%;
+  bottom: calc(var(--dash-h) + var(--safe-b) + clamp(8px, 2.4vh, 26px));
+  width: min(92vw, 900px);
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: var(--foot, 1); /* arrives after the lettering, once the car has left this band */
 }
-.wave { height: 24px; display: flex; align-items: center; gap: 4px; margin: 5px 0 2px; }
-.wave i {
-  width: 3px; height: 18px; background: var(--signal-cyan);
-  box-shadow: 0 0 7px rgba(0,242,255,.7);
-  animation: wavebit .9s ease-in-out infinite alternate;
-  transform-origin: center;
+html.js .finale-foot::before {
+  content: ''; position: absolute; z-index: -1; inset: -60px -12vw -80px;
+  background: radial-gradient(closest-side, rgba(var(--ink),.74), rgba(var(--ink),.6) 45%, rgba(var(--ink),.24) 78%, transparent);
 }
-.wave i:nth-child(2), .wave i:nth-child(8) { height: 9px; animation-delay: -.2s; }
-.wave i:nth-child(3), .wave i:nth-child(7) { height: 22px; animation-delay: -.55s; }
-.wave i:nth-child(4), .wave i:nth-child(6) { height: 13px; animation-delay: -.35s; }
-.wave i:nth-child(5) { height: 24px; animation-delay: -.7s; background: var(--neon-pink); }
-@keyframes wavebit { from { transform: scaleY(.3); opacity: .5; } to { transform: scaleY(1); opacity: 1; } }
-html.rm .wave i { animation: none; }
-
+.finale-foot p { margin-left: auto; margin-right: auto; max-width: none; }
 .scene .payoff {
-  margin-top: 12px; padding: 7px 14px 5px;
-  font-family: var(--font-osd); font-size: clamp(16px, 2vw, 21px);
-  letter-spacing: .16em; text-transform: uppercase; color: var(--osd-amber);
-  border-top: 1px solid rgba(255,204,0,.55); border-bottom: 1px solid rgba(255,204,0,.35);
+  margin-top: 6px;
+  font-family: var(--font-osd); font-size: clamp(19px, 1.75vw, 26px); line-height: 1.25;
+  letter-spacing: .14em; text-transform: uppercase; color: #ffffff;
 }
-
-/* CTAs on the finale */
-.scene .ctas { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 20px; }
-html.js .scene.center .ctas { justify-content: center; }
-.btn {
-  display: inline-block;
-  font-family: var(--font-osd);
-  font-size: 19px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  text-decoration: none;
-  padding: 11px 26px 8px;
-  cursor: pointer;
-  transition: box-shadow .18s ease, background-color .18s ease, color .18s ease;
-}
-.btn-primary {
-  color: var(--void);
-  background: var(--neon-pink);
-  border: 1px solid var(--neon-pink);
-  box-shadow: 0 0 22px rgba(255,0,255,.55);
-  text-shadow: none;
-}
-.btn-primary:hover { box-shadow: 0 0 38px rgba(255,0,255,.85); background: #ff5fff; }
-.btn-ghost {
-  color: var(--signal-cyan);
-  background: rgba(11,0,26,.4);
-  border: 1px solid rgba(0,242,255,.65);
-}
-.btn-ghost:hover { box-shadow: 0 0 22px rgba(0,242,255,.4); background: rgba(0,242,255,.08); }
 
 /* ============================================================
-   END CARD — after the tape runs out (normal flow, below track)
+   KEYS — amber is the action. One filled primary, quiet seconds.
+   ============================================================ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6em;
+  min-height: 50px; padding: 4px 22px 1px;
+  font-family: var(--font-osd);
+  font-size: 21px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  text-decoration: none; text-align: center;
+  cursor: pointer;
+  transition: box-shadow .18s ease, background-color .18s ease, color .18s ease, transform .1s ease;
+}
+.btn-primary {
+  color: #1a0230;
+  background: var(--osd-amber);
+  border: 0;
+  box-shadow: 0 5px 0 #8a5a00, 0 0 30px rgba(255,204,0,.35);
+}
+.btn-primary:hover { background: #ffe066; box-shadow: 0 5px 0 #8a5a00, 0 0 48px rgba(255,204,0,.65); }
+.btn-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 #8a5a00, 0 0 30px rgba(255,204,0,.35); }
+.btn-ghost {
+  color: var(--osd-amber);
+  background: rgba(255,204,0,.07);
+  border: 1px solid rgba(255,204,0,.7);
+}
+.btn-ghost:hover { border-color: var(--osd-amber); background: rgba(255,204,0,.14); box-shadow: 0 0 22px rgba(255,204,0,.28); }
+.btn-ghost:active { background: rgba(255,204,0,.26); }
+
+/* ============================================================
+   END CARD — after the tape runs out (normal flow, below track).
+   It stands in the settled sunrise: no void under it, no tilt, one
+   thing to press and two ways on.
    ============================================================ */
 .endcard {
   position: relative; z-index: 50;
-  min-height: 88vh;
+  min-height: 100vh; min-height: 100svh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 8px;
-  padding: 12vh 24px calc(90px + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, transparent 0%, rgba(18,2,48,.65) 18%, var(--void) 46%);
-  text-align: center;
+  padding: 76px var(--edge-r) calc(var(--dash-h) + var(--safe-b) + 26px) var(--edge-l);
 }
 .endcard .tape-card {
-  width: min(620px, 100%);
-  background: linear-gradient(180deg, #4a1a75, #35105c);
-  color: var(--chrome);
-  border-radius: 8px;
-  transform: rotate(-1.4deg);
-  box-shadow: 0 34px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,0,255,.25), 0 0 34px rgba(255,0,255,.12);
-  overflow: clip;
-  text-align: left;
+  width: min(760px, 100%);
+  color: var(--chrome); text-align: left;
+  background: linear-gradient(180deg, rgba(64,18,104,.96), rgba(34,7,72,.97));
+  border-radius: 10px;
+  box-shadow: 0 30px 80px rgba(18,2,48,.5), 0 0 0 1px rgba(255,255,255,.16), 0 0 70px rgba(255,122,31,.2);
+  overflow: hidden; overflow: clip; /* hidden for Safari 15 */
 }
 .endcard .strip {
+  display: flex; justify-content: space-between; gap: 16px;
+  padding: 9px clamp(20px, 4.4vw, 44px) 6px;
   background: linear-gradient(90deg, #ff00ff, #ff6a00 55%, #ffcc00);
   color: var(--void);
   font-family: var(--font-osd);
-  font-size: 16px; letter-spacing: .22em;
-  text-transform: uppercase;
-  padding: 8px 18px 5px;
-  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-size: 17px; letter-spacing: .2em; line-height: 1.2;
+  text-transform: uppercase; white-space: nowrap;
 }
-.endcard .inner { padding: 28px 32px 26px; }
+.endcard .strip span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.endcard .inner { padding: clamp(22px, 3.6vw, 38px) clamp(20px, 4.4vw, 44px) clamp(20px, 3vw, 30px); }
 .endcard .end-kicker {
-  font-family: var(--font-osd); font-size: 16px; letter-spacing: .24em;
-  color: var(--signal-cyan); text-transform: uppercase; margin-bottom: 3px;
+  font-family: var(--font-osd); font-size: clamp(16px, 1.4vw, 19px); letter-spacing: .26em;
+  color: var(--signal-cyan); text-transform: uppercase;
 }
 .endcard h2 {
-  font-family: var(--font-script);
+  font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(2.2rem, 5vw, 3rem);
-  color: var(--neon-pink);
-  text-shadow: 0 0 14px rgba(255,0,255,.6), 2px 2px 0 rgba(11,0,26,.8);
-  transform: rotate(-2deg);
-  margin-bottom: 6px;
-  line-height: 1.15;
+  font-size: clamp(2rem, 5.2vw, 3.7rem);
+  letter-spacing: .02em; line-height: 1.04; text-transform: uppercase;
+  text-wrap: balance;
+  margin: 8px 0 16px;
 }
-.endcard .lines {
-  background: repeating-linear-gradient(180deg, transparent 0 30px, rgba(255,204,0,.32) 30px 31px);
-  padding-bottom: 8px;
-  margin-bottom: 22px;
-}
-.endcard .lines p { color: rgba(233,237,245,.9); max-width: 52ch; margin-bottom: 10px; }
-.endcard .actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.endcard .rewind {
-  background: none; cursor: pointer;
-  border: 1px solid rgba(255,204,0,.45);
-  color: var(--osd-amber);
-  font-family: var(--font-osd); font-size: 18px;
-  letter-spacing: .25em; text-transform: uppercase;
-  padding: 9px 24px 6px;
-  transition: background-color .18s ease, box-shadow .18s ease;
-}
-.endcard .rewind:hover { background: rgba(255,204,0,.1); box-shadow: 0 0 18px rgba(255,204,0,.3); }
-.endcard .micro {
+.endcard h2 .chrome-text { filter: drop-shadow(0 0 3px rgba(0,242,255,.6)) drop-shadow(0 5px 18px rgba(255,0,255,.5)); }
+.endcard .end-copy { color: #ffffff; max-width: 56ch; font-size: clamp(1rem, 1.12vw, 1.18rem); line-height: 1.6; }
+.endcard .actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px;
   margin-top: 26px;
+}
+.endcard .actions .btn-primary { grid-column: 1 / -1; min-height: 62px; font-size: clamp(24px, 2.2vw, 30px); letter-spacing: .2em; }
+.endcard .end-mail {
+  margin-top: 16px;
+  font-family: var(--font-osd); font-size: 18px; letter-spacing: .06em; line-height: 1.3;
+  color: rgba(233,237,245,.82); overflow-wrap: anywhere;
+}
+.endcard .end-mail a { color: var(--osd-amber); text-underline-offset: 4px; }
+.endcard .end-mail a:hover { color: #fff; }
+.endcard .foot {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap;
+  padding: 12px clamp(20px, 4.4vw, 44px) 14px;
+  border-top: 1px solid rgba(255,255,255,.12);
+  background: rgba(18,2,48,.35);
+}
+.endcard .sign {
+  font-family: var(--font-script); font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.2;
+  color: var(--neon-pink); text-shadow: 0 0 12px rgba(255,0,255,.55), 2px 2px 0 rgba(11,0,26,.8);
+  transform: rotate(-2deg);
+}
+.endcard .micro {
   font-family: var(--font-osd);
-  font-size: 16px; letter-spacing: .2em;
-  color: rgba(233,237,245,.55);
+  font-size: 15px; letter-spacing: .16em; line-height: 1.35;
+  color: rgba(233,237,245,.72);
   text-transform: uppercase;
 }
-.endcard .legal { font-size: .8rem; color: rgba(244,246,255,.6); margin-top: 8px; }
+.endcard .legal { flex-basis: 100%; font-size: .78rem; color: rgba(244,246,255,.7); }
+html:not(.js) .endcard { min-height: 0; padding-top: 6vh; }
+/* one key less without JS: the two that are left share the row */
+html:not(.js) .endcard .actions .btn-ghost { grid-column: 1 / -1; }
 
 /* ============================================================
-   TURBO flash (cheat) + drift label
+   TURBO flash (cheat)
    ============================================================ */
 .fx-osdflash {
   position: fixed; top: 16vh; left: 50%; transform: translateX(-50%);
@@ -730,72 +741,152 @@ html.rm .fx-osdflash.on { animation: none; }
 /* ============================================================
    RESPONSIVE
    ============================================================ */
-@media (max-width: 700px) {
-  html.js .scene {
-    left: 50%; right: auto;
-    top: auto; bottom: calc(104px + env(safe-area-inset-bottom));
-    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
-    width: min(520px, calc(100vw - 36px));
-  }
-  html.js .scene, html.js .scene.center, html.js .scene.scene-right {
-    left: 50%; right: auto; text-align: center;
-    transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px));
-  }
-  html.js .scene .tags, html.js .scene .ctas { justify-content: center; }
-  html.js .scene.scene-right p { margin-left: auto; margin-right: auto; }
-  html.js .scene.scene-right .tags, .scene-right .route-meta, .route-meta { justify-content: center; }
-  html.js .route-meta, html.js .scene-right .route-meta { margin-left: auto; margin-right: auto; }
-  html.js .scene.center { top: auto; bottom: calc(157px + env(safe-area-inset-bottom)); transform: translateX(-50%) translate(var(--dx, 0px), var(--dy, 0px)); }
-  .scene::before, html.js .scene.scene-right::before { right: auto; left: 50%; transform: translate(-50%, -54%); }
-  .scene .h1 { font-size: clamp(2rem, 10.5vw, 3rem); }
-  .scene h2, .scene .scene-title { font-size: clamp(1.35rem, 7vw, 2rem); }
-  .scene p { font-size: .92rem; }
-  .route-meta { gap: 5px; margin-bottom: 5px; }
-  .route-meta span { font-size: 12px; }
-  .brief-card { margin: 12px auto 0; text-align: left; }
-  .signal-card { margin: 10px auto 0; }
-  .road-sign { margin-left: auto; margin-right: auto; }
-  .rail { right: 6px; gap: 2px; }
-  /* thumbs get more than the eye sees */
-  .rail a::before { content: ''; position: absolute; inset: -1px -6px -1px -10px; }
-  .dash .audio-btn { position: relative; }
-  .dash .audio-btn::before { content: ''; position: absolute; inset: -8px -3px -7px; }
-  .rail a .lbl { display: none; }
-  .hud .tl, .hud .tc { display: none; }
-  #car { width: min(290px, 60vw); bottom: 9vh; }
-  #carRear { width: min(230px, 52vw); }
-  .scene.center > p:not(.payoff) { display: none; }
-  .scene.center .payoff { margin-top: 60px; }
-  .dash { gap: 8px; padding-left: 10px; padding-right: 10px; }
+/* Fingers: every key and every track segment is at least 44 px (house law
+   7). any-pointer, so a touch laptop gets them too. */
+@media (any-pointer: coarse), (max-width: 900px) {
+  :root { --key-h: 44px; --rail-up: 37px; }
   .dash .np { display: none; }
+  .rail a .lbl { display: none; } /* no hover to show it; the top-left read-out names the track */
+}
+@media (max-width: 640px) {
+  :root {
+    --edge-l: max(12px, env(safe-area-inset-left, 0px));
+    --edge-r: max(12px, env(safe-area-inset-right, 0px));
+  }
+  .dash { gap: 8px; }
+  .dash .cluster { gap: 6px; }
   .dash .speed { min-width: 0; }
+  .dash .speed i { display: none; } /* 'D ·' gives its room to the keys */
+  .dash .audio-btn { font-size: 16px; letter-spacing: .03em; padding: 2px 9px 0; }
+  /* four keys and a speedo do not fit a phone with the radio's long label:
+     FX gives up its bracket and shows the state on the key itself */
+  .dash #fxBtn { min-width: 44px; }
+  .dash #fxBtn .st { display: none; }
+  .dash #fxBtn[aria-pressed="false"] { text-decoration: line-through; }
+  .hud .tl { max-width: calc(100vw - 172px); overflow: hidden; text-overflow: ellipsis; }
+  .exits a { padding: 2px 8px 0; letter-spacing: .06em; }
+  .endcard .strip span:last-child { display: none; }
+  .endcard .actions { gap: 12px 10px; }
+  .endcard .btn-ghost { padding-left: 10px; padding-right: 10px; letter-spacing: .1em; font-size: 19px; }
+}
+/* the narrowest phones: the keys keep their height and give up letter-room */
+@media (max-width: 380px) {
+  .dash .audio-btn { font-size: 15px; letter-spacing: 0; padding: 2px 7px 0; }
+  .dash .cluster { gap: 5px; }
+}
+@media (max-width: 340px) {
+  .dash .speed { display: none; }
+  .hud .tl { letter-spacing: 0; } /* "TRK 03 · THE DEADLINE" beside two exits */
 }
 
-/* Short windows (a laptop with a dock, half a screen): the title card is the
-   one block taller than the room between the HUD and the dash, so its parts
-   shrink with the height instead of climbing into the counter. */
-@media (min-width: 701px) and (max-height: 760px) {
-  html.js .scene-intro { top: calc(50% + 6px); }
-  .scene-intro .route-meta { margin-bottom: 4px; }
-  .scene .eyebrow { margin-bottom: 1.2vh; font-size: clamp(13px, 2.4vh, 17px); letter-spacing: .22em; white-space: nowrap; }
+/* PORTRAIT (the same test the film uses to pick its portrait camera): the
+   picture owns the top of the screen, the card stands on the dash. No scrim:
+   only a ramp of ink that starts just above the card and runs off the bottom. */
+@media (max-aspect-ratio: 82/100) {
+  html.js .scene {
+    left: max(18px, env(safe-area-inset-left, 0px)); right: max(18px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--dash-h) + var(--safe-b) + 8px);
+    width: auto; max-width: 580px;
+  }
+  html.js .scene-intro { width: auto; }
+  html.js .scene::before, html.js.gl-drive .scene::before {
+    left: -100vw; right: -100vw; top: -56px; bottom: -30vh;
+    background: linear-gradient(180deg, transparent, rgba(var(--ink),.5) 56px, rgba(var(--ink),.7) 120px, rgba(var(--ink),.8));
+  }
+  /* 7.2vw is what lets "The Network Begins." (12.1 em) hold one line */
+  .scene h2 { font-size: clamp(1.4rem, 7.2vw, 2.85rem); margin-bottom: 10px; }
+  .scene p { font-size: clamp(.94rem, 3.9vw, 1.15rem); line-height: 1.5; max-width: 40ch; }
+  .scene .meta { font-size: clamp(15px, 4vw, 20px); margin-bottom: 9px; }
+  .scene .signal { margin-top: 10px; font-size: clamp(18px, 4.8vw, 24px); letter-spacing: .12em; }
+  .scene .h1 { font-size: clamp(2rem, 10.6vw, 4.4rem); } /* NIGHT DRIVE on one line up to a tablet */
+  .scene .script { font-size: clamp(1.8rem, 8.6vw, 3.6rem); }
+  .scene .eyebrow { font-size: clamp(12px, 3.5vw, 19px); letter-spacing: .22em; margin-bottom: 8px; }
+  .scene .brief { margin-top: 6px; }
+  .brief strong { font-size: clamp(1rem, 4.4vw, 1.45rem); }
+  .btn-play { margin-top: 16px; min-height: 54px; width: 100%; max-width: 420px; font-size: clamp(22px, 6vw, 30px); }
+  .scene .cue { margin-top: 12px; font-size: clamp(14px, 3.7vw, 19px); letter-spacing: .08em; }
+
+  html.js .scene.center, html.js .scene.center.on { left: 0; right: 0; max-width: none; }
+  html.js .scene.center::before, html.js.gl-drive .scene.center::before {
+    left: 0; right: 0; top: 0; bottom: auto; height: 34vh;
+    background: linear-gradient(180deg, rgba(18,2,48,.7), rgba(18,2,48,.42) 58%, transparent);
+  }
+  .scene.center h2 { font-size: clamp(2rem, 9.8vw, 5.4rem); }
+  .endcard h2 { font-size: clamp(2rem, 10.6vw, 3.7rem); }
+  html.js .finale-foot { bottom: calc(var(--dash-h) + var(--safe-b) + 14px); width: min(92vw, 560px); }
+  html.js .finale-foot::before {
+    inset: -56px -100vw -30vh; background: linear-gradient(180deg, transparent, rgba(var(--ink),.5) 56px, rgba(var(--ink),.74));
+  }
+  .scene .payoff { font-size: clamp(17px, 4.6vw, 26px); letter-spacing: .14em; }
+
+  /* flat world: the side-on stage stands in the top 58% (stageBase() lifts
+     the road the same way), so the car rides above the card, not under it */
+  #car { left: 50%; width: min(300px, 62vw); bottom: 45.5vh; }
+  #carRear { width: min(230px, 52vw); }
+}
+/* phones: a headline and two short lines. The second thought of each card
+   waits for a wider screen. Clipped, not removed: a screen reader still gets
+   the whole card, and the no-JS notes (which have the room) keep it. */
+@media (max-aspect-ratio: 82/100) and (max-width: 600px) {
+  html.js .scene .more, html.js .finale-foot p:not(.payoff) {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+}
+/* small or squat phones (a 360 x 640, or any phone with its browser bars
+   out): the card must stay under about a third of what is left */
+@media (max-aspect-ratio: 82/100) and (max-height: 700px) {
+  .scene h2 { font-size: clamp(1.3rem, 6.6vw, 2.2rem); margin-bottom: 8px; }
+  .scene .meta { margin-bottom: 7px; }
+  .scene .brief span, .scene .eyebrow { display: none; }
+  .scene .script { font-size: clamp(1.6rem, 7.6vw, 3rem); }
+  .btn-play { margin-top: 12px; min-height: 48px; }
+  .scene .cue { margin-top: 10px; }
+  /* the end card, whole, between the top of a small phone and its dash */
+  .endcard { padding-top: 12px; padding-bottom: calc(var(--dash-h) + var(--safe-b) + 8px); }
+  .endcard .inner { padding-top: 16px; padding-bottom: 14px; }
+  .endcard h2 { margin: 6px 0 10px; }
+  .endcard .end-copy { font-size: .94rem; line-height: 1.45; }
+  .endcard .actions { margin-top: 18px; gap: 10px; }
+  .endcard .actions .btn-primary { min-height: 56px; }
+  .endcard .btn-ghost { min-height: 46px; }
+  .endcard .end-mail { margin-top: 10px; }
+  .endcard .foot { padding-top: 8px; padding-bottom: 10px; }
+  .endcard .micro { display: none; }
+}
+@media (max-aspect-ratio: 82/100) and (max-height: 580px) {
+  html.js .scene:not(.scene-intro) .meta { display: none; }
+}
+
+/* Short landscape windows (a laptop with a dock, half a screen, a phone on
+   its side): the title card is the one block taller than the room between
+   the top bar and the dash, so its parts shrink with the height. */
+@media (min-aspect-ratio: 82/100) and (max-height: 760px) {
+  .scene .eyebrow { margin-bottom: 1.2vh; font-size: clamp(13px, 2.4vh, 17px); letter-spacing: .22em; }
   .scene .h1 { font-size: clamp(1.9rem, min(8vw, 10.5vh), 5.4rem); }
   .scene .script { font-size: clamp(1.6rem, min(5.3vw, 7.4vh), 3.8rem); }
-  .brief-card { margin-top: 1.4vh; padding: 1.3vh 16px 1.1vh; }
-  .btn-play { margin-top: 2.2vh; padding: max(6px, 1.5vh) 22px max(4px, 1.1vh); font-size: 18px; }
-  .scene .cue { margin-top: 1.3vh; font-size: 15px; }
+  .scene .brief { margin-top: 1.2vh; }
+  .btn-play { margin-top: 2.6vh; min-height: clamp(44px, 8vh, 58px); font-size: clamp(20px, 3.6vh, 28px); }
+  .scene .cue { margin-top: 1.6vh; }
+  .scene h2 { font-size: clamp(1.4rem, min(3.2vw, 6vh), 3.1rem); }
+  .scene.center h2 { font-size: clamp(1.9rem, min(6.4vw, 11vh), 6.2rem); }
 }
-@media (min-width: 701px) and (max-height: 520px) {
-  html.js .scene .route-meta, .scene .cue, .brief-card small { display: none; }
-  .brief-card { margin-top: 12px; }
-  .scene .trk-tab { margin-bottom: 8px; font-size: 15px; }
-  .signal-card { margin-top: 8px; padding: 6px 14px; }
-  .wave { display: none; }
-  .scene h2, .scene .scene-title { font-size: clamp(1.3rem, 6vh, 2rem); }
-  .scene p { font-size: .9rem; }
-}
-/* right-hand copy keeps clear of the lit label on the rail */
-@media (min-width: 701px) and (max-width: 1240px) {
-  html.js .scene.scene-right { right: 232px; width: min(460px, 60vw); }
+@media (min-aspect-ratio: 82/100) and (max-height: 480px) {
+  /* a phone on its side: a third of 800 px is too narrow for the cue line */
+  html.js .scene { bottom: calc(var(--dash-h) + var(--safe-b) + 10px); width: clamp(300px, 44vw, 420px); }
+  .scene .cue { letter-spacing: .08em; }
+  .scene .signal { letter-spacing: .1em; }
+  .scene .brief span { display: none; }
+  html.js .scene .more, html.js .finale-foot p:not(.payoff) {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .scene .meta { margin-bottom: 6px; }
+  .scene h2 { margin-bottom: 8px; }
+  .scene p { font-size: .94rem; line-height: 1.45; }
+  html.js .scene.center h2 { top: 50px; }
+  html.js .finale-foot { bottom: calc(var(--dash-h) + var(--safe-b) + 6px); }
+  .endcard { padding-top: 56px; }
 }
 
 /* Reduced motion: the drive survives as a slideshow.
@@ -803,10 +894,9 @@ html.rm .fx-osdflash.on { animation: none; }
    OS setting works even before/without JS. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .btn-play .tri { animation: none; }
   .fx-flicker { animation: none; }
   .fx-drift { opacity: 0 !important; }
-  .scene .cue { animation: none; }
+  .hud, .exits, .dash, .rail { transition: none; }
   .dash .audio-btn.on .livedot { animation: none; }
   .dash .audio-btn.pulse { animation: none; }
   .dash .audio-btn.armed { animation: none; }

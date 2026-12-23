@@ -15,17 +15,17 @@
   var root = document.documentElement, M = GL.m4;
   var PI = Math.PI, TAU = PI * 2, RAD = PI / 180, FOV = 32 * RAD, TF = Math.tan(FOV / 2);
   var ROLL = 0.14;          /* a tilted axis reads as a planet; level reads as a chart */
-  var HOME = 0;             /* index of HQ in the hub list */
+  var HOME = 0;             /* index of the station the camera opens on */
   var ZONES = ['America/New_York', 'America/Manaus', 'Europe/London', 'Africa/Johannesburg', 'Asia/Dubai', 'Asia/Tokyo', 'Australia/Sydney'];
   /* Same list the flat map builds; the house copy may not exist yet */
   var HUBS = (ACI.hubs || [
-    { key: 'NEW YORK', title: 'HQ: New York', status: 'Operational', lat: 40.71, lon: -74.00 },
-    { key: 'AMAZONIA', title: 'Site: Amazonia', status: 'Surveying', lat: -3.46, lon: -62.21 },
-    { key: 'LONDON', title: 'Hub: London', status: 'Logistics Transit', lat: 51.50, lon: -0.12 },
-    { key: 'CAPE TOWN', title: 'Site: Cape Town', status: 'Extraction', lat: -33.92, lon: 18.42 },
-    { key: 'DUBAI', title: 'Hub: Dubai', status: 'Refueling', lat: 25.20, lon: 55.27 },
-    { key: 'TOKYO', title: 'Hub: Tokyo', status: 'Data Processing', lat: 35.67, lon: 139.65 },
-    { key: 'SYDNEY', title: 'Site: Sydney', status: 'Oceanic Dispatch', lat: -33.86, lon: 151.20 }
+    { key: 'NEW YORK', title: 'New York', status: 'Operational', lat: 40.71, lon: -74.00 },
+    { key: 'AMAZONIA', title: 'Amazonia', status: 'On the ground', lat: -3.46, lon: -62.21 },
+    { key: 'LONDON', title: 'London', status: 'Line open', lat: 51.50, lon: -0.12 },
+    { key: 'CAPE TOWN', title: 'Cape Town', status: 'Contact made', lat: -33.92, lon: 18.42 },
+    { key: 'DUBAI', title: 'Dubai', status: 'In transit', lat: 25.20, lon: 55.27 },
+    { key: 'TOKYO', title: 'Tokyo', status: 'Listening', lat: 35.67, lon: 139.65 },
+    { key: 'SYDNEY', title: 'Sydney', status: 'Standing by', lat: -33.86, lon: 151.20 }
   ]).map(function (h, i) {
     return { key: h.key, title: h.title, status: h.status, lat: h.lat, lon: h.lon, v: dir(h.lon, h.lat), zone: ZONES[i] };
   });
@@ -392,6 +392,14 @@
   var card = mk('div', 'gb-card', stage); card.hidden = true;
   card.setAttribute('role', 'group'); card.setAttribute('aria-label', 'Station details');
   var cT = mk('h3', '', card), cS = mk('p', 'st', card), cC = mk('p', 'clk', card), cD = mk('dl', '', card);
+  /* The one moment "Go Anywhere" is literal and personal gets a next step:
+     the place they picked, carried to the desk. Shown on landing only. */
+  var cGo = mk('a', 'gb-go', card); cGo.href = '#contact'; cGo.hidden = true;
+  cGo.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || !ACI.ask) return;
+    e.preventDefault();
+    ACI.ask({ cls: 'PROSPECT', line: 'Destination: ' + cGo.dataset.where });
+  });
   var cX = mk('button', 'x', card, '×'); cX.type = 'button'; cX.setAttribute('aria-label', 'Close details');
   cX.addEventListener('click', function () {
     /* closing a card must not drop keyboard focus on the floor */
@@ -478,7 +486,7 @@
     }
     r.mStar = GL.mesh(gl, r.star, { i0: { data: st, size: 4 } }); r.nStar = n;
     r.plane = GL.mesh(gl, r.solid, planeSoup()); r.boat = GL.mesh(gl, r.solid, boatSoup()); r.sat = GL.mesh(gl, r.solid, satSoup());
-    r.post = GL.post(gl, { depth: true });
+    r.post = GL.post(gl, { samples: 2 }); /* two samples are enough for a sphere this size, and half the memory of four */
     r.hiFor = -2;
     return r;
   }
@@ -500,18 +508,19 @@
     try {
       if (!countries) buildCountries();
       if (!open()) throw 0;
-      gov = gov || GL.governor({});
+      gov = gov || GL.governor('globe');
       R = buildGL(); ok = true;
     } catch (e) {
       if (gl && gl.isContextLost()) return false; /* onRestored will try again */
       /* No sphere: take the switch away too, or it offers a view we can't show */
       dead = true; ok = false; bar.remove(); stage.remove(); root.classList.remove('gl-globe');
-      if (GL.force && e) console.error(e);
+      if (e) GL.oops('globe', e);
+      GL.note('globe', 'retired', 'no sphere');
     }
     return ok;
   }
   function open() {
-    if (!gl) gl = GL.create(canvas, {
+    if (!gl) gl = GL.create(canvas, { name: 'globe',
         onLost: function () { ok = false; running = false; root.classList.remove('gl-globe'); bar.hidden = true; bar.style.display = 'none'; hold(); },
         onRestored: function () {
           R = null;
@@ -534,7 +543,7 @@
     if (regionEl) regionEl.textContent = REGION0;
     if (g) {
       measure();
-      try { render(); } catch (e) { dead = true; on = false; root.classList.remove('gl-globe'); bar.remove(); if (GL.force) console.error(e); return; }
+      try { render(); } catch (e) { dead = true; on = false; root.classList.remove('gl-globe'); bar.remove(); GL.oops('globe', e); GL.note('globe', 'retired', 'error'); return; }
       clocks(); wakeLoop();
     } else {
       if (coordsEl) coordsEl.textContent = 'LAT --.- | LON --.-';
@@ -547,6 +556,18 @@
   bGlobe.addEventListener('click', function () { ACI.store.set('aci_globe', '1'); show(true); });
   bFlat.addEventListener('click', function () { ACI.store.set('aci_globe', '0'); show(false); });
 
+  /* smallest picture and still a slideshow: the flat map is the better show on this machine */
+  function retire() {
+    GL.note('globe', 'retired', 'beaten');
+    dead = true; ok = false; on = false; running = enrolled = false; hold();
+    root.classList.remove('gl-globe'); bar.remove(); stage.remove();
+    var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+  }
+  /* Eight seconds off screen and the post chain goes back to the GPU; the next
+     frame drawn rebuilds it. A page scrolled once should not go on holding every
+     picture it has shown. */
+  var restT = 0;
+  function rest() { clearTimeout(restT); if (!visible) restT = setTimeout(function () { if (!visible && ok && R && R.post) R.post.dispose(); }, 8000); }
   function hold() {
     var h = !!(on && ok && visible && !document.hidden);
     if (h !== claimed) { claimed = h; ACI.claim('globe', h); }
@@ -651,7 +672,7 @@
   /* Open ocean has no time zone office: use the sun */
   function solar(lon, secs) { return new Date(Date.now() + lon * 240e3).toISOString().slice(11, secs ? 19 : 16); }
   function openCard(title, status, clock, note, rows) {
-    cT.textContent = title; cS.textContent = status; card.classList.remove('hit');
+    cT.textContent = title; cS.textContent = status; card.classList.remove('hit'); cGo.hidden = true;
     cC.textContent = ''; var tn = document.createTextNode(''); cC.appendChild(tn); mk('small', '', cC, note);
     cardFn = function () { tn.data = clock(); }; cardFn();
     cD.textContent = '';
@@ -673,10 +694,10 @@
     var h = HUBS[i], s = standoff(h.v);
     touchd(); mark(i);
     var links = 0; ROUTES.forEach(function (r) { if (r.a === i || r.b === i) links++; });
+    /* distances are geography, not a claim about where anyone's office is */
     openCard(h.title, h.status, function () { return hubTime(h, true); }, 'Local', [
-      ['Sky', skyTxt(h.v)], ['Lat', h.lat.toFixed(2), 1], ['Lon', h.lon.toFixed(2), 1],
-      ['From HQ', i === HOME ? 'You are here' : km(h.v, HUBS[HOME].v) + ' km'], ['Live routes', String(links)]
-    ]);
+      ['Sky', skyTxt(h.v)], ['Lat', h.lat.toFixed(2), 1], ['Lon', h.lon.toFixed(2), 1]
+    ].concat(i === HOME ? [] : [['From ' + HUBS[HOME].title, km(h.v, HUBS[HOME].v) + ' km']], [['Routes', String(links)]]));
     if (fromRail && rail.scrollWidth > rail.clientWidth) {
       /* scroll the strip itself; scrollIntoView would also move the page */
       rail.scrollTo({ left: h.btn.offsetLeft - (rail.clientWidth - h.btn.offsetWidth) / 2, behavior: rm() ? 'auto' : 'smooth' });
@@ -712,6 +733,10 @@
   function land() {
     var f = flight; f.done = true; f.k = 1; f.at = performance.now();
     cS.textContent = 'Contact established'; card.classList.add('hit');
+    if (f.where !== 'Open water') {
+      cGo.dataset.where = f.where; cGo.textContent = 'Send us to ' + f.where + ' for real\u00A0\u25B6'; cGo.hidden = false;
+      if (ACI.picked) ACI.picked(f.where); /* the key under the map now names the place too */
+    }
     ACI.log('CONTACT ESTABLISHED, ' + f.where.toUpperCase());
     sr.textContent = 'Contact established: ' + f.where + ', out of ' + f.hub.key + '.';
     prosLab.on = 1;
@@ -864,6 +889,7 @@
     if (!on || !ok || !visible || document.hidden || rm()) { running = enrolled = false; hold(); return false; }
     var raw = last ? tms - last : 16, dt = Math.min(raw / 1000, 0.1), now = performance.now();
     if (last) gov.tick(raw);
+    if (gov.beaten() && !GL.force) { retire(); return false; }
     last = tms; T += dt;
     if (now - sunAt > 20000) { sun = sunVec(); sunAt = now; clocks(); }
 
@@ -1071,10 +1097,10 @@
         es.forEach(function (e) {
           visible = e.isIntersecting;
           ratio = e.intersectionRatio;
-          wakeLoop();
+          wakeLoop(); rest();
         });
       }, { threshold: [0, 0.3] }).observe(frame);
-      new ResizeObserver(function () { if (!on) return; measure(); if (rm() || !running) { try { render(); } catch (e) {} } }).observe(view);
+      new ResizeObserver(function () { if (!on) return; measure(); if (rm() || !running) { try { render(); } catch (e) {} rest(); } }).observe(view);
     } catch (e) { visible = true; ratio = 1; wakeLoop(); }
     document.addEventListener('visibilitychange', wakeLoop);
     ACI.on('fx', wakeLoop);
@@ -1111,8 +1137,17 @@
   try {
     var near = new IntersectionObserver(function (es) {
       if (!es.some(function (e) { return e.isIntersecting; })) return;
-      near.disconnect(); afterCurtain(warm);
-    }, { rootMargin: '900px 0px' });
+      near.disconnect();
+      /* One screen down counts as near from the first frame, so this used to
+         start under the hero as it landed. It waits for the first scroll or
+         three quiet seconds, whichever comes first, and never runs in a page
+         that is only being prerendered. */
+      afterCurtain(function () { GL.live(function () {
+        var went = false, go = function () { if (went) return; went = true; removeEventListener('scroll', go); warm(); };
+        if (window.scrollY > 40) { go(); return; } /* already on the way down, or arrived there */
+        addEventListener('scroll', go, { passive: true }); setTimeout(go, 3000);
+      }); });
+    }, { rootMargin: GL.NEAR });
     near.observe(document.getElementById('fleet') || frame);
   } catch (e) { afterCurtain(warm); }
 })();
