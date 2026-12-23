@@ -803,7 +803,7 @@
       lastProgress = progress;
       routeFill.style.transform = 'scaleX(' + progress.toFixed(3) + ')';
     }
-    var endNow = T > 5.94;
+    var endNow = T > 5.7; /* the light takes the instruments first: amber on white reads as dirt */
     if (endNow !== atEnd) {
       atEnd = endNow;
       document.documentElement.classList.toggle('at-end', atEnd);
@@ -960,7 +960,9 @@
       st3.dt = dt; st3.turbo = turboLeft > 0;
       st3.lit = Math.max(0, st3.lit - dt * 0.75);
       st3.bass += (bassNow() - st3.bass) * Math.min(1, dt * 14);
+      st3.beats = beatsNow();
     }
+    foley(use3d === 2 && !RM ? B3D.cue : null);
 
     /* tape counter follows the scroll */
     var secs = Math.round(227 * clamp(curT / N, 0, 1));
@@ -1021,6 +1023,14 @@
     var x = (tapBins[1] + tapBins[2] + tapBins[3]) / 765;
     bassAvg += (x - bassAvg) * 0.02;
     return clamp(0.32 + (x - bassAvg) * 4, 0, 1);
+  }
+
+  /* how many beats into the record we are, as heard: the tunnel lights and
+     the nitro run on it. Undefined with the radio off (the set keeps time). */
+  function beatsNow() {
+    if (!AE.on || !radioTimer || !audioCtx || audioCtx.state !== 'running') return undefined;
+    var s16 = 15 / DRIVE.bpm;
+    return (radioStep - (radioNextT - audioCtx.currentTime) / s16) / 4;
   }
 
   var sceneIx = 0, lift = false, liftPending = false, runout = false, runoutPending = false, lastTapeOut = -9;
@@ -1655,6 +1665,48 @@
       });
     });
   };
+  /* FOLEY for the set pieces. The picture keeps the cue sheet, so a sound can
+     only ever belong to something that is actually on screen. All of it sits
+     under the record. */
+  var fly = { jet: 9, bolt: 0, whale: -9, s2: -9 }, heliG = null;
+  function sweep(type, f0, f1, dur, peak, atk, delay, q) {
+    var t = audioCtx.currentTime + (delay || 0), s = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q || 0.8;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + atk); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + dur + 0.05);
+  }
+  function foley(c) {
+    if (!c) { /* motion off, or the 3D set has gone: nothing on screen, nothing in the air */
+      if (heliG && heliG.v) { heliG.v = 0; heliG.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2); }
+      return;
+    }
+    var live = audioCtx && AE.on && audioCtx.state === 'running';
+    var jt = c.jet ? c.jt : 9, s1 = c.splash > 0.2 ? c.s1 : -9, s2 = c.splash > 0.2 ? c.s2 : -9;
+    if (live) {
+      if (jt > -0.7 && jt < 0.2 && fly.jet <= -0.7) { sweep('lowpass', 2600, 160, 5, 0.42, 0.75, 0); sweep('bandpass', 1500, 260, 3.4, 0.16, 0.7, 0, 3); }
+      if (c.bolt > 0.3 && fly.bolt <= 0.3) { sweep('lowpass', 170, 55, 3.6, 0.5, 0.25, 1.1); sweep('lowpass', 320, 60, 1.8, 0.2, 0.05, 0.9); }
+      if (s1 > 0 && s1 < 0.4 && fly.whale <= 0) { /* one long note, bent the way they bend them */
+        var t = audioCtx.currentTime; [[196, 0.10], [294, 0.045]].forEach(function (v) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine';
+          o.frequency.setValueAtTime(v[0], t); o.frequency.exponentialRampToValueAtTime(v[0] * 2.1, t + 0.9); o.frequency.exponentialRampToValueAtTime(v[0] * 0.75, t + 2.6);
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v[1], t + 0.35); g.gain.exponentialRampToValueAtTime(0.0006, t + 2.8);
+          o.connect(g); g.connect(sfxBus); if (delaySend) g.connect(delaySend); o.start(t); o.stop(t + 2.9);
+        });
+        sweep('lowpass', 1400, 300, 1.6, 0.10, 0.08, 0);
+      }
+      if (s2 > 0 && s2 < 0.4 && fly.s2 <= 0) sweep('lowpass', 2000, 180, 2.6, 0.26, 0.06, 0.15);
+      /* rotor: noise chopped eleven times a second */
+      var h = c.heli ? c.sI : 0;
+      if (h > 0.05 && !heliG) {
+        var n = audioCtx.createBufferSource(), lp = audioCtx.createBiquadFilter(), chop = audioCtx.createGain(), lfo = audioCtx.createOscillator(), dep = audioCtx.createGain();
+        n.buffer = noiseBuf; n.loop = true; lp.type = 'lowpass'; lp.frequency.value = 230; chop.gain.value = 0.5; dep.gain.value = 0.5; lfo.frequency.value = 11;
+        heliG = audioCtx.createGain(); heliG.gain.value = 0; lfo.connect(dep); dep.connect(chop.gain); n.connect(lp); lp.connect(chop); chop.connect(heliG); heliG.connect(sfxBus); n.start(); lfo.start();
+      }
+      if (heliG && Math.abs(h - (heliG.v || 0)) > 0.02) { heliG.v = h; heliG.gain.setTargetAtTime(h * 0.24, audioCtx.currentTime, 0.2); }
+    }
+    fly.jet = jt; fly.bolt = c.bolt; fly.whale = s1; fly.s2 = s2;
+  }
   AE.rev = function () {
     if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
     var t = audioCtx.currentTime;
@@ -1672,6 +1724,8 @@
     o.connect(bp); bp.connect(g); g.connect(sfxBus);
     o.start(t); o.stop(t + 1.7);
     noiseVoice(t, 0.5, 'bandpass', 900, 1.2, 0.12, sfxBus);
+    /* the bottle opens, and stays open for as long as the picture does */
+    sweep('bandpass', 380, 3800, 4.2, 0.22, 0.25, 0, 1.4); sweep('lowpass', 420, 90, 2.4, 0.5, 0.03, 0);
   };
 
   /* ---------- FX toggle ---------- */

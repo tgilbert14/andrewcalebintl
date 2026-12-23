@@ -39,3 +39,6 @@ html.gl-world .footer .legal, html.gl-world .footer .cheat, html.gl-world .foote
 }
 html.gl-world .footer .legal { color: #e4e6f2; }
 html.gl-world .footer .signoff { color: #ff8dff; }
+/* Open sky between the cabinet and the end of the tape: world.js signs off in
+   that gap (measure() finds it), and it needs room to be the finale. */
+html.gl-world .footer { margin-top: 46vh; }

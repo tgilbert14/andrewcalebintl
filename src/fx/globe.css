@@ -118,6 +118,11 @@ html.gl-globe .gb-stage {
 .gb-card h3 { font-family: var(--font-display); font-weight: 400; font-size: 18px; line-height: 1.2; letter-spacing: .01em; color: #fff; padding-right: 34px; text-shadow: 0 0 14px rgba(255, 0, 255, .8); overflow-wrap: anywhere; }
 .gb-card .st { color: var(--signal-cyan); margin: 5px 0 8px; }
 .gb-card .st::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--signal-cyan); box-shadow: 0 0 10px var(--signal-cyan); }
+/* the wheels are down: the line turns into a stamp */
+.gb-card.hit .st { color: #0b001a; background: var(--osd-amber); padding: 4px 10px 2px; margin-inline: -10px; box-shadow: 0 0 22px rgba(255, 204, 0, .5); animation: gb-stamp .4s cubic-bezier(.2, .9, .3, 1); }
+.gb-card.hit .st::before { background: #0b001a; box-shadow: none; }
+@keyframes gb-stamp { from { opacity: 0; scale: 1.35; } }
+html.rm .gb-card.hit .st { animation: none; }
 .gb-card .clk { font-size: 46px; line-height: .95; letter-spacing: .02em; color: var(--osd-amber); text-shadow: 0 0 18px rgba(255, 204, 0, .45); font-variant-numeric: tabular-nums; }
 .gb-card .clk small { font-size: 17px; letter-spacing: .06em; margin-left: 8px; }
 .gb-card dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 14px; margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(255, 0, 255, .4); }

@@ -800,6 +800,12 @@
     if (now) swap(); else morph(ui.stage, f.glass, swap);
   }
 
+  /* for src/fx/show.js: tune() waits for the tube by itself, so callers ask first */
+  ACI.feeds = {
+    ready: function () { return ready && !dead; }, open: function () { return viewer.open; },
+    tune: function (i) { tune(feeds[i]); }, flip: flip, shut: function () { viewer.want = null; shut(); }
+  };
+
   /* ---------- wiring ---------- */
   var ro, rz = 0;
   function resized() {

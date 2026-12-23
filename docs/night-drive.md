@@ -101,3 +101,7 @@ trap), and pressing Play also starts the radio (real activation; a
 prior explicit FM-off wins). Any real input — wheel, touch, scroll
 keys, Escape, grabbing the scrollbar — disengages instantly; dash
 chips and the Play keys themselves don't count. Tab-hide disengages.
+
+## Set pieces
+
+`src/drive/fx/acts.js` holds the cast (jet, The Caller, rival, helicopter, whale, folding valley, constellation) and registers with `world3d.js`; the road is written to run without it. Everything is a function of T, distance and time. `ACI.B3D.cue`, `.clock` and `.nitro` are its inputs. The low quality tier drops set-piece reflections, sun rays, petals, flare and spray first. The top readouts clear at T 5.7 so the whiteout stays clean.

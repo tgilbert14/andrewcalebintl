@@ -53,7 +53,7 @@
   function sync() {
     var on = R.on(), i = R.index(), n = performance.now() / 1000, t = TR[i];
     if (on !== S.on) { S.on = on; if (on) { T0 = S.since = n; } }
-    if (i !== S.rec) { S.rec = i; S.swap = 1; S.since = n; S.fresh = true; }
+    if (i !== S.rec) { S.rec = i; S.swap = 1; T0 = S.since = n; S.fresh = true; }
     /* the station changes records on its own clock, not from when you tuned */
     S.until = T0 + (Math.floor((n - T0) / 75) + 1) * 75 + 4;
     if (!S.hold) { S.dialTo = t.bpm; elTune.value = t.bpm; }

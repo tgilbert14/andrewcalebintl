@@ -469,7 +469,8 @@
     if (!k) {
       /* A page woken from prerender swaps its private copy of the storage for
          the real one a moment after it is told to wake. Ask again, briefly. */
-      if (late > 0) setTimeout(function () { arrive(late - 1); }, 25); else strike();
+      if (late > 0) setTimeout(function () { arrive(late - 1); }, 25);
+      else { strike(); if (document.readyState === 'complete') encore(); else addEventListener('load', encore); }
       return;
     }
     if (HERE === 'A') ss.set('aci_boot', '1'); /* they have seen this tape go in already */
@@ -491,9 +492,22 @@
       var end;
       if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
       else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
-      end.onfinish = function () { strike(); tell('in', HERE, k.snd); };
+      end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); };
       fl.style.pointerEvents = 'none'; /* the wheel is theirs again as soon as they can see */
     }
+  }
+  /* Showtime (src/fx/show.js) flipped the tape: Side B presses its own Play once
+     the picture has stood a moment. One shot, and only while it is fresh. */
+  function encore() {
+    var at = +ss.get('aci_play'); ss.del('aci_play');
+    if (HERE !== 'B' || !at || Date.now() - at > 30000 || still()) return;
+    var touched = false, evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'], hand = function (e) { if (e.isTrusted) touched = true; };
+    evs.forEach(function (n) { addEventListener(n, hand, { capture: true, passive: true }); });
+    setTimeout(function () {
+      evs.forEach(function (n) { removeEventListener(n, hand, true); });
+      var b = document.getElementById('playCue') || document.getElementById('cruiseBtn');
+      if (b && !touched && !document.hidden && b.getAttribute('aria-pressed') !== 'true') b.click();
+    }, 1600);
   }
   function unfold() {
     var off = function (a, b) { return function (t) { return { opacity: (1 - ss5(sg(t, REST + a, REST + b))).toFixed(4) }; }; }, E = REST + SWELL;
@@ -768,6 +782,11 @@ html.rm .car-underglow { animation: none; opacity: .5; }
 .hud, .rail { transition: opacity .35s ease, visibility .35s ease; }
 html.at-end .hud, html.at-end .rail { opacity: 0; visibility: hidden; }
 .hud > div { position: fixed; }
+/* the same shade the dash stands in: the readouts cross neon, bulbs and a sun */
+.hud::before {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 92px;
+  background: linear-gradient(180deg, rgba(10,6,20,.78), rgba(10,6,20,.5) 55%, transparent);
+}
 .hud .tl { top: 14px; left: 18px; }
 .hud .tr { top: 14px; right: 18px; text-align: right; line-height: 1.15; }
 .hud .tc {
@@ -776,7 +795,7 @@ html.at-end .hud, html.at-end .rail { opacity: 0; visibility: hidden; }
 }
 .hud .route-name {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: .78em; letter-spacing: .16em; color: rgba(255,204,0,.78);
+  font-size: .78em; letter-spacing: .16em; color: var(--osd-amber);
 }
 .hud .route-progress {
   position: relative; display: block; height: 2px; margin-top: 4px;
@@ -1317,6 +1336,33 @@ html.rm .fx-osdflash.on { animation: none; }
   .dash { gap: 8px; padding-left: 10px; padding-right: 10px; }
   .dash .np { display: none; }
   .dash .speed { min-width: 0; }
+}
+
+/* Short windows (a laptop with a dock, half a screen): the title card is the
+   one block taller than the room between the HUD and the dash, so its parts
+   shrink with the height instead of climbing into the counter. */
+@media (min-width: 701px) and (max-height: 760px) {
+  html.js .scene-intro { top: calc(50% + 6px); }
+  .scene-intro .route-meta { margin-bottom: 4px; }
+  .scene .eyebrow { margin-bottom: 1.2vh; font-size: clamp(13px, 2.4vh, 17px); letter-spacing: .22em; white-space: nowrap; }
+  .scene .h1 { font-size: clamp(1.9rem, min(8vw, 10.5vh), 5.4rem); }
+  .scene .script { font-size: clamp(1.6rem, min(5.3vw, 7.4vh), 3.8rem); }
+  .brief-card { margin-top: 1.4vh; padding: 1.3vh 16px 1.1vh; }
+  .btn-play { margin-top: 2.2vh; padding: max(6px, 1.5vh) 22px max(4px, 1.1vh); font-size: 18px; }
+  .scene .cue { margin-top: 1.3vh; font-size: 15px; }
+}
+@media (min-width: 701px) and (max-height: 520px) {
+  html.js .scene .route-meta, .scene .cue, .brief-card small { display: none; }
+  .brief-card { margin-top: 12px; }
+  .scene .trk-tab { margin-bottom: 8px; font-size: 15px; }
+  .signal-card { margin-top: 8px; padding: 6px 14px; }
+  .wave { display: none; }
+  .scene h2, .scene .scene-title { font-size: clamp(1.3rem, 6vh, 2rem); }
+  .scene p { font-size: .9rem; }
+}
+/* right-hand copy keeps clear of the lit label on the rail */
+@media (min-width: 701px) and (max-width: 1240px) {
+  html.js .scene.scene-right { right: 232px; width: min(460px, 60vw); }
 }
 
 /* Reduced motion: the drive survives as a slideshow.
@@ -2095,6 +2141,506 @@ html.gl-drive .scene::before { opacity: .04; }
 </script>
 <script>
 /* ============================================================
+   ACI.B3D ACTS — the set pieces of Side B. One unforgettable thing per
+   track, staged on the free side of the copy, inside the shot world3d.js
+   is already making:
+
+     01  a fighter comes over your shoulder and burns for the sunset;
+         the lit bridge that lets you into town
+     02  the Caller, forty metres of hologram, strides down the avenue;
+         a rival pulls alongside; weather in the hills
+     03  a helicopter puts its light on you, right up to the tunnel
+     04  a whale made of plankton leaves the sea; the lighthouse finds you
+     05  the valley rolls itself up, the car forgets its paint, and the
+         stars shake hands
+     06  birds, rays and petals of light, and the sun takes it from there
+
+   Same law as the world: nothing is remembered. A piece is a function of
+   (journey time, clock), so a deep link lands in the middle of the act and
+   ACI.B3D.clock pins it for stills. With motion reduced every act holds
+   the pose it would be photographed in.
+
+   world3d.js owns the frame and hands over its tools (the kit); this file
+   only knows how to build, light and place its own cast.
+   ============================================================ */
+(function () {
+  'use strict';
+  var ACI = window.ACI = window.ACI || {};
+  if (!ACI.GL) return;
+  ACI.B3D_ACTS = function (K) {
+    var GL = ACI.GL, M = GL.m4, S = {}, E = {}, P = null, gl = null;
+    var clamp = K.clamp, smooth = K.smooth, mix = K.mix, env = K.env, rnd = K.rnd, line = K.line, box = K.box;
+    var TAU = 6.283185307;
+
+    /* ============================================================
+       SHADERS
+       ============================================================ */
+    /* everything with a body: bones for limbs and rotors, one bend for a spine */
+    S.mdlV = `in vec3 aP,aN;in vec4 aM;uniform mat4 uVP,uMo,uB[10];uniform float uBend,uTear,uTime;out vec3 w,n,l;out vec4 m;
+void main(){mat4 b=uB[int(aM.y+.5)];vec4 p=b*vec4(aP,1.);vec3 q=mat3(b)*aN;
+ if(abs(uBend)>.0001){float a=p.z*uBend,c=cos(a),s=sin(a),y=p.y;p.z=s/uBend-y*s;p.y=(1.-c)/uBend+y*c;q=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s);}
+ l=aP;vec4 a=uMo*p;
+ /* a hologram drops a line now and then */
+ if(uTear>0.){float k=floor(a.y*.9)+floor(uTime*7.)*13.;a.x+=step(.93,fract(sin(k*12.9898)*43758.5453))*uTear*sin(k*7.);}
+ w=a.xyz;n=mat3(uMo)*q;m=aM;gl_Position=uVP*a;}`;
+    S.mdlF = K.FNOISE + K.FSKY + `in vec3 w,n,l;in vec4 m;out vec4 o;uniform vec3 uCol,uEm,uKey,uKeyC;uniform float uKind;
+void main(){vec3 N=normalize(n),v=normalize(w-uCam);if(dot(N,v)>0.)N=-N;float nv=max(dot(-v,N),0.),fr=pow(1.-nv,3.);vec3 r=reflect(v,N);
+ vec3 sk=skyB(vec3(r.x,abs(r.y),r.z)),amb=mix(skyG(.02)*.55,skyG(.5)*.9,N.y*.5+.5),c;float mt=floor(m.x+.5);
+ float kd=max(dot(N,uKey),0.);
+ if(uKind<.5){
+  if(mt<.5)c=uCol*(amb*1.5+uKeyC*kd)+sk*(.10+.7*fr)+uKeyC*pow(max(dot(r,uKey),0.),40.)*.5;
+  else if(mt<1.5)c=vec3(.01,.006,.02)+sk*(.25+.75*fr);
+  else if(mt<2.5)c=uEm;
+  else c=uCol*.25*(amb+.1)+sk*fr*.3;
+  c=fogM(c,w);
+ }else{
+  /* plankton: the animal is a dark shape, what you see is the light that
+     clings to it: a rim, the throat grooves, and a drift of sparks */
+  vec3 q=l*vec3(9.,9.,26.);float sp=0.;vec2 g=vec2(atan(l.x,l.y)*7.,l.z*42.);
+  vec2 i=floor(g),f=fract(g)-.5;float h=hash2(i);sp=smoothstep(.34,.04,length(f-(vec2(hash2(i+3.),hash2(i+9.))-.5)*.5))*step(.52,h)*(.6+.4*sin(uTime*2.+h*40.));
+  float flow=vnoise(vec2(l.z*9.-uTime*.7,atan(l.x,l.y)*1.6));float belly=smoothstep(.0,-.05,l.y)*step(l.z,.02)*step(mt,.5);
+  float gv=smoothstep(.25,.05,abs(fract(l.x*62.)-.5))*belly;
+  c=vec3(.012,.03,.09)*(1.+amb)+sk*fr*.35;
+  c+=vec3(.05,.55,1.)*(pow(1.-nv,1.9)*2.1+flow*flow*.62+.07)+vec3(.35,1.,.95)*sp*2.6+vec3(.1,.8,1.)*gv*.85;
+  c+=uKeyC*kd*vec3(.5,.55,.8);
+  c=mix(c,fogM(c,w),.55);}
+ o=vec4(c,1.);}`;
+    /* projected light: rim, scanlines, a slow bar rolling through it. Drawn
+       premultiplied so the windows behind it dim and the shape stays a shape */
+    S.holF = K.FNOISE + `in vec3 w,n,l;in vec4 m;out vec4 o;uniform vec3 uCam,uCol,uEm;uniform float uTime,uA,uBeat,uH;uniform vec2 uPxl;
+void main(){vec3 N=normalize(n),v=normalize(w-uCam);float nv=abs(dot(v,N)),rim=pow(1.-nv,1.7);float y=clamp(w.y/uH,0.,1.);
+ vec3 c=mix(uEm,uCol,smoothstep(.12,.85,y+.08*sin(uTime*.7)));
+ float sl=.62+.38*sin(w.y*7.-uTime*3.);float far=clamp(fwidth(w.y*7.)*.5,0.,1.);sl=mix(sl,.72,far);
+ float bar=exp(-pow((fract(y*.8-uTime*.11)-.5)*9.,2.));float grain=.85+.3*hash2(floor(gl_FragCoord.xy*.5)+floor(uTime*12.));
+ float k=(.24+rim*2.1)*sl+bar*.30;if(m.x>1.5)k=1.5;float foot=smoothstep(0.,.05,y);
+ vec3 e=c*k*grain*(1.+.25*uBeat)*foot;float a=clamp(.66+.3*rim,0.,1.)*foot;
+ o=vec4(e*uA,a*uA);}`;
+    /* one shaft of light between two points, dust turning in it */
+    S.bemV = `in vec2 aP;uniform mat4 uVP;uniform vec4 uP0,uP1;uniform vec3 uCam;out vec3 n,v,w;out float t;flat out vec3 ax;
+void main(){vec3 d=normalize(uP1.xyz-uP0.xyz),x=normalize(cross(d,abs(d.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))),y=cross(x,d);
+ ax=d;n=x*cos(aP.x)+y*sin(aP.x);t=aP.y;w=mix(uP0.xyz,uP1.xyz,t)+n*mix(uP0.w,uP1.w,t);v=normalize(uCam-w);gl_Position=uVP*vec4(w,1.);}`;
+    S.bemF = GL.NOISE + `in vec3 n,v,w;in float t;flat in vec3 ax;out vec4 o;uniform vec4 uCol;uniform float uTime,uEnd;
+/* thickness of the shaft along the view ray, whatever angle it is seen from */
+void main(){vec3 u=normalize(v);float f=min(abs(dot(normalize(n),u))/max(length(u-ax*dot(u,ax)),.12),1.);float d=.8+.4*vnoise(vec2(dot(w,vec3(.12,.5,.1))-uTime*1.4,dot(w,vec3(.2,-.1,.16))+uTime*.6));
+ o=vec4(uCol.rgb*uCol.a*f*f*d*pow(max(1.-t,0.),uEnd)*smoothstep(0.,.015,t),0.);}`;
+    /* PARTICLES: seeds are fixed, the vertex shader knows where each one is */
+    S.prtV = K.VCOM + `in vec2 aP;in vec4 iA;uniform vec2 uPx;uniform float uFl;uniform int uMode;uniform vec4 uQ0,uQ1;out vec2 q;flat out vec3 c;flat out float st;
+void main(){vec3 p;float r,a;vec3 col;q=aP;c=vec3(0.);st=0.;
+ if(uMode==0){ /* spray thrown off the rear tyres, pink where the tail bar gets it */
+  float sd=iA.x<.5?-1.:1.,f=fract(iA.y+uTime*(1.1+iA.z*.8)),sp=uQ0.z;
+  p=roadP(uQ0.x+sd*(.9+(iA.w-.5)*.3+f*(iA.w*.8-.1)),.12+(.7+1.*sp)*f*(1.35-f)*(.35+iA.w),uQ0.y-1.55-f*(2.2+6.5*sp)*(.6+.7*iA.z));
+  r=.09+.55*f;a=pow(1.-f,1.6)*min(f*7.,1.)*(.035+.055*sp);col=mix(vec3(1.,.16,.34),vec3(.55,.6,1.),smoothstep(.05,.5,f));
+ }else if(uMode==1){ /* a splash of living light */
+  float g=uQ0.w*(.8+.4*iA.w),an=iA.x*6.2832,vr=(2.+14.*iA.y),vu=(8.+22.*iA.z*(1.-.6*iA.y));
+  p=uQ0.xyz+vec3(cos(an)*vr*g,vu*g-7.*g*g,sin(an)*vr*g);r=.35+.6*iA.w;a=p.y<uQ0.y?0.:uQ1.x*(.25+.75*iA.w)*exp(-uQ0.w*.55);col=mix(vec3(.05,.55,1.),vec3(.6,1.,1.),iA.z);
+ }else{ /* petals: they leave the sun and pass you */
+  vec3 B=vec3(46.,20.,80.);vec3 o0=vec3(sin(uTime*.23+iA.w*6.)*3.,-uTime*(.35+.5*iA.w),-uTime*(3.+3.*iA.x)-mod(uD,8000.)*.5);
+  p=mod(iA.xyz*B-o0*vec3(1.,1.,1.),B)-B*.5;p=uCam+vec3(p.x,p.y+3.5,p.z-34.);
+  float d=length(p-uCam),tw=.5+.5*sin(uTime*(1.4+iA.w)+iA.x*40.);r=(.05+.07*iA.w)*(1.+.4*tw);a=uQ1.x*smoothstep(2.5,9.,d)*smoothstep(72.,40.,d)*(.35+.65*tw);
+  st=.6;col=iA.w<.45?vec3(1.,.86,.5):(iA.w<.8?vec3(1.,.55,.6):vec3(1.,.97,.9));}
+ vec4 cp=uVP*vec4(p,1.);if(cp.w<.6||a<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+ float px=r*uFl/cp.w,pm=max(px,1.);c=col*a*min(1.,px*px/(pm*pm)*1.);
+ vec2 e=aP;if(st>0.){float an=iA.y*6.28+uTime*(.6+iA.x);e=vec2(aP.x*(.35+.65*abs(sin(an*1.7))),aP.y);e=mat2(cos(an),-sin(an),sin(an),cos(an))*e;}
+ cp.xy+=e*pm*(st>0.?2.2:1.)/uPx*cp.w;gl_Position=cp;}`;
+    S.prtF = `in vec2 q;flat in vec3 c;flat in float st;out vec4 o;void main(){float d=length(q);if(d>1.)discard;float g=1.-d;o=vec4(c*mix(g*g*(1.5-.5*g)*2.,smoothstep(1.,.5,d)*.8+g*g*g,st),0.);}`;
+    /* BIRDS: two joints a wing, a silhouette is all a sunrise leaves */
+    S.brdV = `in vec3 aP;in vec4 iA;uniform mat4 uVP;uniform vec4 uC;uniform vec3 uDir;uniform float uTime,uSz;out vec3 w;
+void main(){float x=abs(aP.x),f=uTime*(4.6+iA.w)+iA.w*20.;float g=.35+.65*smoothstep(-.2,.7,sin(uTime*.5+iA.w*9.));
+ float y=(min(x,.45)*.95*sin(f)+max(x-.45,0.)*1.5*sin(f-.75))*g+x*.10;
+ vec3 F=normalize(uDir),R=normalize(cross(F,vec3(0.,1.,0.)));vec3 c=uC.xyz+R*iA.x+vec3(0.,iA.y+sin(uTime*.8+iA.w*30.)*.5,0.)-F*iA.z;
+ w=c+(R*aP.x*(1.-.12*abs(sin(f)))+vec3(0.,y,0.)-F*aP.z)*uSz;gl_Position=uVP*vec4(w,1.);}`;
+    S.brdF = K.FSKY + `in vec3 w;out vec4 o;uniform float uA;void main(){vec3 v=normalize(w-uCam);vec3 bg=skyB(v);vec4 s=sunD(v,.02);bg=mix(bg,s.rgb,s.a);o=vec4(mix(bg,vec3(.09,.008,.10),.9)*uA,uA);}`;
+    /* what glass and speed add on top of the picture */
+    S.ovlF = GL.NOISE + `in vec2 v;out vec4 o;uniform vec2 uC;uniform float uAsp,uTime;uniform vec4 uK;
+void main(){vec2 p=v*2.-1.,A=vec2(max(uAsp,.6),1.);vec3 c=vec3(0.);
+ if(uK.x>.002){vec2 q=(p-uC)*A;float r=length(q);vec2 d=q/max(r,.001);
+  float a=vnoise(d*4.+vec2(uTime*.05,3.))*vnoise(d*11.+vec2(9.,-uTime*.07));
+  c+=vec3(1.,.62,.34)*smoothstep(.16,.62,a)*exp(-r*.95)*smoothstep(.12,.5,r)*uK.x;}
+ if(uK.y>.002){vec2 L=-uC;
+  /* six ghosts on the line through the middle of the lens, and one long
+     anamorphic streak */
+  for(int i=0;i<5;i++){float f=float(i);vec2 g=uC+L*(.55+f*.42);vec2 q=(p-g)*A;float R=.05+.055*fract(f*2.63+.3);float d=length(q);
+   float k=smoothstep(R,R*.82,d)*(.35+.65*smoothstep(R*.4,R,d));c+=(i%3==0?vec3(1.,.35,.5):(i%3==1?vec3(.35,.7,1.):vec3(1.,.75,.3)))*k*.10*uK.y;}
+  vec2 q=(p-uC)*A;c+=vec3(1.,.5,.42)*exp(-abs(q.y)*46.)*exp(-abs(q.x)*1.1)*.34*uK.y;}
+ if(uK.z>.002){vec2 q=(p-uK.ww*vec2(0.,1.))*A;float r=length(q);vec2 d=q/max(r,.001);
+  /* light smeared off the edge of the frame: the middle stays the road */
+  float l=log(r+.05);float a=vnoise(d*26.+vec2(floor(uTime*0.)));float b=vnoise(d*61.+7.);
+  float k=smoothstep(.60,.92,a)*smoothstep(.25,.8,vnoise(vec2(l*2.6-uTime*5.,a*40.)))+smoothstep(.70,.95,b)*smoothstep(.35,.9,vnoise(vec2(l*3.4-uTime*7.,b*40.)));
+  c+=mix(vec3(.15,.8,1.),vec3(1.,.22,.85),smoothstep(.35,.65,vnoise(d*3.+2.)))*k*smoothstep(.42,1.25,r)*uK.z*1.25;}
+ o=vec4(c,0.);}`;
+    /* ============================================================
+       CAST: lofted, creased, a few hundred triangles each
+       ============================================================ */
+    function sculpt() {
+      var T = [], cur = [0, 0];
+      function tri(a, b, c) { [a, b, c].forEach(function (p) { T.push([p[0], p[1], p[2], cur[0], cur[1], 0, 0]); }); }
+      function quad(a, b, c, d) { tri(a, b, c); tri(a, c, d); }
+      var o = {
+        m: function (mat, bone) { cur = [mat, bone || 0]; return o; },
+        /* rings along an axis. st: [t, c1, c2, r1, r2, square?]; ax 1 = y, 2 = z */
+        loft: function (st, n, ax, sub) {
+          var i, j, R = [], q = sub > 1 ? K.spline(st, sub) : st;
+          q.forEach(function (s) {
+            var r = []; for (j = 0; j < n; j++) {
+              var a = (j + .5) / n * TAU, c = Math.cos(a), d = Math.sin(a), e = s[5] ? 1 - s[5] * .5 : 1;
+              c = Math.sign(c) * Math.pow(Math.abs(c), e); d = Math.sign(d) * Math.pow(Math.abs(d), e);
+              r.push(ax === 1 ? [s[1] + c * s[3], s[0], s[2] + d * s[4]] : [s[1] + c * s[3], s[2] + d * s[4], s[0]]);
+            } R.push(r);
+          });
+          for (i = 0; i < R.length - 1; i++) for (j = 0; j < n; j++) quad(R[i][j], R[i + 1][j], R[i + 1][(j + 1) % n], R[i][(j + 1) % n]);
+          [0, R.length - 1].forEach(function (k) { var r = R[k], c = [0, 0, 0]; r.forEach(function (p) { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; }); for (j = 0; j < n; j++) k ? tri(c, r[j], r[(j + 1) % n]) : tri(c, r[(j + 1) % n], r[j]); });
+          return o;
+        },
+        /* a plate: outline points in 3D, thickened along th */
+        plate: function (pts, th) {
+          var a = pts.map(function (p) { return [p[0] - th[0], p[1] - th[1], p[2] - th[2]]; }), b = pts.map(function (p) { return [p[0] + th[0], p[1] + th[1], p[2] + th[2]]; }), i, n = pts.length;
+          for (i = 1; i < n - 1; i++) { tri(a[0], a[i + 1], a[i]); tri(b[0], b[i], b[i + 1]); }
+          for (i = 0; i < n; i++) quad(a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]);
+          return o;
+        },
+        done: function (deg) { return K.creased(T, deg || 40); }
+      };
+      return o;
+    }
+    function mx(pts) { return pts.map(function (p) { return [-p[0], p[1], p[2]]; }); }
+
+    /* nose at -z, 18 m, swing wings swept: the silhouette everyone's bedroom
+       wall had in 1986 */
+    function jetMesh() {
+      var s = sculpt(), i;
+      s.m(0).loft([[-9.6, 0, .0, .04, .04], [-8.2, 0, .02, .34, .32], [-6.2, 0, .12, .62, .62], [-4.2, 0, .2, .85, .8], [-2.2, 0, .15, 1.05, .85], [0, 0, .1, 1.1, .72], [3, 0, .15, .95, .55], [6, 0, .15, .6, .34], [8, 0, .12, .2, .12]], 14, 2, 3);
+      s.m(1).loft([[-6.4, 0, .6, .12, .1], [-5.4, 0, .82, .42, .42], [-4.2, 0, .95, .5, .5], [-2.8, 0, .85, .42, .36], [-1.6, 0, .7, .1, .1]], 10, 2, 2);
+      [1, -1].forEach(function (k) {
+        s.m(0).loft([[-2.6, k * 1.35, -.25, .62, .62, .7], [0, k * 1.35, -.25, .72, .66, .6], [4, k * 1.3, -.2, .74, .66, .3], [7.4, k * 1.25, -.12, .62, .6], [8.5, k * 1.25, -.1, .52, .5]], 12, 2, 2);
+        s.m(3).loft([[-2.75, k * 1.35, -.25, .55, .54, .7], [-2.55, k * 1.35, -.25, .55, .54, .7]], 10, 2);
+        s.m(2).loft([[8.52, k * 1.25, -.1, .44, .42], [8.56, k * 1.25, -.1, .3, .3]], 10, 2);
+        var f = k > 0 ? function (p) { return p; } : mx;
+        s.m(0).plate(f([[1, .22, -3.6], [3, .22, -.4], [3, .22, 4.6], [1, .22, 5]]), [0, .13, 0]);
+        s.plate(f([[2.6, .24, -.5], [9.6, .1, 4.3], [9.7, .1, 5.5], [2.6, .24, 3.4]]), [0, .07, 0]);
+        s.plate(f([[1.5, .05, 5.4], [5, -.05, 8.3], [5, -.05, 9.3], [1.6, .05, 8.6]]), [0, .06, 0]);
+        s.plate(f([[1.5, .4, 4.2], [2, 3.5, 7.4], [2.05, 3.5, 8.6], [1.55, .4, 7.7]]), [.06, 0, 0]);
+        s.m(3).plate(f([[1.86, 2.6, 6.5], [2.01, 3.52, 7.42], [2.06, 3.52, 8.62], [1.9, 2.6, 8.35]]), [.075, 0, 0]);
+      });
+      return s.done(38);
+    }
+    function heliMesh() {
+      var s = sculpt(), k;
+      s.m(0).loft([[-3.3, 0, -.25, .1, .1], [-2.9, 0, -.15, .7, .6], [-1.9, 0, .1, 1.05, 1.0, .25], [-.4, 0, .25, 1.15, 1.15, .35], [1.1, 0, .3, 1.0, 1.0, .3], [2.3, 0, .55, .5, .55], [3.4, 0, .7, .26, .3], [8.2, 0, .95, .13, .15]], 14, 2, 3);
+      s.m(1).loft([[-3.18, 0, .08, .25, .2], [-2.6, 0, .28, .78, .62], [-1.7, 0, .45, 1.09, .84, .2], [-.9, 0, .5, 1.12, .84, .3], [-.8, 0, .5, .9, .7, .3]], 14, 2, 2);
+      s.m(0).loft([[-.9, 0, 1.45, .3, .2], [.2, 0, 1.55, .5, .35], [1.6, 0, 1.4, .3, .25]], 10, 2, 2);
+      s.plate([[0, .9, 7.2], [0, 2.7, 8.6], [0, 2.7, 9.2], [0, .7, 8.4]], [.05, 0, 0]); s.plate([[-1.2, 1, 7.2], [1.2, 1, 7.2], [1.2, 1, 7.8], [-1.2, 1, 7.8]], [0, .04, 0]);
+      [1, -1].forEach(function (q) {
+        s.m(3).loft([[-2.7, q * 1.15, -1.45, .07, .07], [-2.2, q * 1.15, -1.62, .07, .07], [1.6, q * 1.15, -1.62, .07, .07]], 6, 2);
+        s.plate([[q * .7, -.7, -1.2], [q * 1.15, -1.6, -1.2], [q * 1.15, -1.6, -1.05], [q * .7, -.7, -1.05]], [.03, .03, 0]); s.plate([[q * .7, -.7, .7], [q * 1.15, -1.6, .7], [q * 1.15, -1.6, .85], [q * .7, -.7, .85]], [.03, .03, 0]);
+      });
+      s.m(3).loft([[1.7, 0, 0, .1, .1], [2.3, 0, 0, .1, .1]], 6, 1);
+      s.m(2).loft([[-1.15, 0, -2.2, .26, .26], [-.85, 0, -2.2, .3, .3]], 8, 1); /* the lamp under the chin */
+      for (k = 0; k < 4; k++) { var a = k * TAU / 4, c = Math.cos(a), d = Math.sin(a); s.m(3, 1).plate([[c * .2 - d * .16, 2.25, d * .2 + c * .16], [c * 6.4 - d * .16, 2.18, d * 6.4 + c * .16], [c * 6.4 + d * .16, 2.18, d * 6.4 - c * .16], [c * .2 + d * .16, 2.25, d * .2 - c * .16]], [0, .025, 0]); }
+      for (k = 0; k < 2; k++) s.m(3, 2).plate([[.2, 0, -.07 + k * .0], [.2, k ? -1.1 : 1.1, -.09], [.2, k ? -1.1 : 1.1, .09], [.2, 0, .07]], [.02, 0, 0]);
+      return s.done(38);
+    }
+    /* THE CALLER: hat, coat, case. 1.86 m tall here, scaled to a building.
+       Bones: 0 trunk 1/2 left leg 3/4 right leg 5/6 left arm 7/8 right arm */
+    function manMesh() {
+      var s = sculpt();
+      s.m(0, 0).loft([[.60, 0, .03, .27, .25], [.62, 0, .03, .285, .26], [.85, 0, .02, .235, .20], [1.02, 0, 0, .185, .145], [1.12, 0, 0, .19, .14], [1.32, 0, .0, .245, .15], [1.46, 0, .0, .25, .13], [1.52, 0, .0, .16, .10], [1.56, 0, 0, .075, .075]], 18, 1, 3);
+      s.plate([[-.075, 1.50, -.12], [-.15, 1.62, -.01], [-.13, 1.62, .08], [0, 1.63, .10], [.13, 1.62, .08], [.15, 1.62, -.01], [.075, 1.50, -.12]], [0, .012, .012]); /* collar up */
+      s.loft([[1.54, 0, 0, .06, .065], [1.60, 0, -.01, .078, .09], [1.67, 0, -.01, .085, .105], [1.74, 0, 0, .085, .105], [1.78, 0, 0, .06, .08]], 12, 1, 3);
+      s.loft([[1.735, 0, 0, .185, .215], [1.750, 0, 0, .19, .22], [1.755, 0, 0, .12, .14]], 18, 1); /* brim */
+      s.loft([[1.75, 0, 0, .118, .138], [1.80, 0, 0, .115, .135], [1.88, 0, .01, .10, .125], [1.895, 0, .01, .055, .10]], 14, 1, 2);
+      [1, -1].forEach(function (k) {
+        var L = k > 0 ? 1 : 3, A = k > 0 ? 5 : 7, x = k * .10;
+        s.m(0, L).loft([[.90, x, 0, .105, .11], [.68, x, 0, .088, .095], [.50, x, 0, .072, .078]], 10, 1, 2);
+        s.m(0, L + 1).loft([[.52, x, 0, .073, .078], [.30, x, .01, .068, .074], [.10, x, .01, .075, .085], [.085, x, .01, .05, .05]], 10, 1, 2);
+        s.loft([[-.19, x, .035, .03, .02], [-.15, x, .045, .045, .04], [-.02, x, .06, .048, .055], [.08, x, .05, .04, .05]], 8, 2, 2);
+        s.m(0, A).loft([[1.46, k * .235, 0, .05, .055], [1.40, k * .26, 0, .068, .07], [1.18, k * .275, 0, .055, .06]], 10, 1, 2);
+        s.m(0, A + 1).loft([[1.20, k * .275, 0, .056, .06], [1.0, k * .275, 0, .05, .055], [.95, k * .275, 0, .056, .06], [.945, k * .275, 0, .03, .035], [.86, k * .275, 0, .035, .045], [.80, k * .275, 0, .025, .035]], 10, 1);
+      });
+      s.m(0, 8).plate([[-.275, .80, -.24], [-.275, .80, .24], [-.275, .48, .24], [-.275, .48, -.24]], [.055, 0, 0]);
+      return s.done(46);
+    }
+    /* head at -z, unit length, pectorals like oars: a humpback */
+    function whaleMesh() {
+      var s = sculpt();
+      s.m(0).loft([[-.50, 0, .0, .012, .010], [-.47, 0, -.004, .038, .030], [-.40, 0, -.008, .062, .054], [-.28, 0, -.012, .086, .080], [-.12, 0, -.008, .096, .092], [.04, 0, 0, .084, .084], [.20, 0, .008, .054, .058], [.34, 0, .014, .028, .036], [.44, 0, .016, .014, .020], [.48, 0, .016, .008, .009]], 22, 2, 4);
+      s.m(1).plate([[0, .082, .10], [0, .118, .165], [0, .110, .175], [0, .070, .20]], [.004, 0, 0]);
+      [1, -1].forEach(function (k) {
+        var f = k > 0 ? function (p) { return p; } : mx;
+        s.m(1).plate(f([[.07, -.04, -.24], [.15, -.085, -.215], [.24, -.125, -.14], [.285, -.142, -.07], [.275, -.140, -.055], [.21, -.118, -.10], [.14, -.085, -.155], [.07, -.045, -.17]]), [0, .006, .002]);
+        s.plate(f([[0, .016, .425], [.05, .016, .435], [.115, .018, .475], [.15, .02, .525], [.095, .018, .512], [.04, .016, .507], [0, .016, .488]]), [0, .005, 0]);
+      });
+      return s.done(50);
+    }
+    function mdl(k) { return GL.mesh(gl, P.mdl, { aP: { data: k.pos, size: 3 }, aN: { data: k.nrm, size: 3 }, aM: { data: k.mat, size: 4 } }); }
+
+    function build(gl_, P_) {
+      gl = gl_; P = P_; E = {};
+      E.jet = mdl(jetMesh()); E.heli = mdl(heliMesh()); E.man = mdl(manMesh()); E.whale = mdl(whaleMesh());
+      var i, j, p = [], N = 28; for (i = 0; i < N; i++) for (j = 0; j < 6; j++) { var a = i / N * TAU, b = (i + 1) / N * TAU, h = j / 6, g = (j + 1) / 6; p.push(a, h, b, h, b, g, a, h, b, g, a, g); }
+      E.beam = GL.mesh(gl, P.bem, { aP: { data: new Float32Array(p), size: 2 } });
+      var r = GL.mulberry(604), sd = [], qd = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
+      E.n = GL.coarse ? 150 : 340; for (i = 0; i < E.n; i++) sd.push(r(), r(), r(), r());
+      E.prt = GL.mesh(gl, P.prt, { aP: { data: qd, size: 2 }, iA: { data: new Float32Array(sd), size: 4, div: 1 } });
+      /* a wing is two joined blades; the body is the crease between them */
+      var B = []; [1, -1].forEach(function (k) { [[0, -.16], [0, .2], [.45, .03], [0, -.16], [.45, .03], [.45, -.2], [.45, -.2], [.45, .03], [1, .22]].forEach(function (q) { B.push(q[0] * k, 0, q[1]); }); [[-.05, -.3], [.05, -.3], [0, .42]].forEach(function (q) { B.push(q[0], 0, q[1]); }); });
+      sd = []; for (i = 0; i < 27; i++) { j = (i + 1) >> 1; var side = i & 1 ? 1 : -1; sd.push(side * j * 3.4 + (r() - .5) * 1.6, (r() - .5) * 1.6 - j * 1.15, j * 2.6 + (r() - .5) * 1.4, r()); }
+      E.brd = GL.mesh(gl, P.brd, { aP: { data: new Float32Array(B), size: 3 }, iA: { data: new Float32Array(sd), size: 4, div: 1 } });
+    }
+
+    /* ============================================================
+       STAGING
+       ============================================================ */
+    var bones = new Float32Array(160), ID = M.ident(), A = {}; /* A: this frame's cue sheet */
+    function setBones(list) { for (var i = 0; i < 10; i++) bones.set(list && list[i] || ID, i * 16); }
+    function pivot(y, z, a) { return M.chain(M.trans(0, y, z), M.rotX(a), M.trans(0, -y, -z)); }
+    function cyc(time, period, off) { var x = (time - off) / period; return (x - Math.floor(x)) * period; }
+    /* unit direction (azimuth right of straight ahead, elevation), metres */
+    function dir(az, el, d, out) { var a = az * .0174533, e = el * .0174533; out[0] = Math.sin(a) * Math.cos(e) * d; out[1] = Math.sin(e) * d; out[2] = -Math.cos(a) * Math.cos(e) * d; return out; }
+
+    /* THE JET. Seconds since it crossed the lens → where it is. It passes
+       over the camera's shoulder, then leans into the glow. */
+    function jetAt(t, port, eye, out) {
+      var d = t < 0 ? t * 120 : t * (36 + 24 * t), az = mix(port ? 38 : 37, port ? 30 : 17, smooth(t / 5)), a = az * .0174533;
+      var h = port ? 5.5 + d * .062 - 14 * smooth((d - 120) / 500) : 8.5 + d * .20 - 45 * smooth((d - 90) / 520);
+      out[0] = eye[0] + Math.sin(a) * d; out[1] = eye[1] + h; out[2] = eye[2] - Math.cos(a) * d; return out;
+    }
+    var j0 = [0, 0, 0], j1 = [0, 0, 0], RIV = K.bake([[0, -60], [.92, -46], [1.12, 2], [1.34, 13], [1.6, 15], [1.82, 9], [1.98, 4.6], [2.14, 2.6], [2.3, -4.6], [2.46, -7.2], [2.56, -26], [2.7, -90], [6, -90]], .03), rv = [0];
+
+    /* called by world3d's dress(): fills the cue sheet and stands the parts
+       of each act that are boxes and capsules. c: {T, D, time, rm, port,
+       eye, cu, cs, sea, beat, bt, tun, sp, tb, lux, blur, brake} */
+    function dress(c) {
+      var T = c.T, time = c.time, rm = c.rm, port = c.port, i, k, e, a, b, t, q;
+      A.jet = A.man = A.heli = A.whale = A.bird = A.riv = 0; A.keyI = 0; A.spot = 0; A.bolt = 0; A.splash = 0; A.beams = 0;
+      var kd = A.key = A.key || [0, 1, 0], kc = A.keyC = A.keyC || [0, 0, 0]; kc[0] = kc[1] = kc[2] = 0;
+
+      /* ---------- 01 ---------- */
+      e = env(T, -1, -.5, .5, .74);
+      if (e > .01) {
+        t = rm ? 1.75 : cyc(time, 18, 3.6) - .9; A.jt = t;
+        if (t < 7.5) {
+          A.jet = e; jetAt(t, port, c.eye, j0); jetAt(t + .06, port, c.eye, j1);
+          var f = M.norm([j1[0] - j0[0], j1[1] - j0[1], j1[2] - j0[2]]), fl = rm ? .9 : .86 + .14 * Math.sin(time * 41) * Math.sin(time * 27), len = 9 + 3 * fl;
+          var bank = -.62 * smooth(t / 1.6) * (1 - smooth((t - 3.6) / 2)), z = [-f[0], -f[1], -f[2]], x = M.norm(M.cross([Math.sin(bank) * -.9, 1, 0], z)), y = M.cross(z, x);
+          var s = 1.55; A.jm = new Float32Array([x[0] * s, x[1] * s, x[2] * s, 0, y[0] * s, y[1] * s, y[2] * s, 0, z[0] * s, z[1] * s, z[2] * s, 0, j0[0], j0[1], j0[2], 1]);
+          var N = function (u, v, w) { return [j0[0] + (x[0] * u + y[0] * v + z[0] * w) * s, j0[1] + (x[1] * u + y[1] * v + z[1] * w) * s, j0[2] + (x[2] * u + y[2] * v + z[2] * w) * s]; };
+          for (k = -1; k <= 1; k += 2) {
+            var n0 = N(k * 1.25, -.1, 8.5), dl = function (r, l0, l1, R, G, B, h) { var p = N(k * 1.25, -.1, 8.5 + l0), g = N(k * 1.25, -.1, 8.5 + l1); line(p[0], p[1], -p[2], r, g[0] - p[0], g[1] - p[1], -(g[2] - p[2]), 0, R * e, G * e, B * e, h); };
+            dl(2.6, 0, len * 1.25, .85, .26, .5, 0); dl(1.05, 0, len, 2.2 * fl, .95 * fl, .4 * fl, 0); dl(.34, 0, len * .4, 1.6, 1.35, 1.5, .5);
+            for (i = 0; i < 4; i++) dl(.42 - i * .06, 1.3 + i * 1.55, 1.5 + i * 1.55, 1.3 - i * .25, .95 - i * .2, 1.1 - i * .15, .2); /* shock diamonds */
+            line(n0[0], n0[1], -n0[2], 7.5, 0, 0, 0, 0, 1.0 * fl * e, .42 * fl * e, .26 * fl * e, 0);
+            q = N(k * 9.6, .1, 5); line(q[0], q[1], -q[2], .55, 0, 0, 0, 0, (k > 0 ? .1 : 1.4) * e, (k > 0 ? 1.4 : .1) * e, .2 * e, .3);
+            /* vapour off the wing tips while it is pulling */
+            var vp = clamp(1.4 - Math.abs(t - 1.6), 0, 1) * .16 * e; if (vp > .01) { b = N(k * 9.6, .1, 30); line(q[0], q[1], -q[2], .3, b[0] - q[0], b[1] - q[1], -(b[2] - q[2]), 0, vp, vp * .7, vp, 0); }
+          }
+          /* its light on us as it goes over */
+          var lk = e * Math.exp(-Math.pow((t - .55) / .62, 2)); if (lk > .01) { kd[0] = f[0] * .5; kd[1] = .86; kd[2] = f[2] * .5; kc[0] = 1.5 * lk; kc[1] = .55 * lk; kc[2] = .34 * lk; }
+        }
+      }
+      /* the bridge: two gates of steel and one long smile of bulbs, standing
+         in the journey at the city line */
+      var bs = (.60 - T) * K.KM;
+      if (bs > -330 && bs < 470 && T < 1.2) {
+        var v = 1 - smooth((bs - 300) / 150), SP = 170;
+        for (k = 0; k < 2; k++) {
+          var ts = bs + (k ? 0 : -SP); if (v < .02) break;
+          for (i = -1; i <= 1; i += 2) {
+            box(i * 12.6, -8, ts, 0, 2.2, 62, 3, 0, .16, .05, .2, 0, 0, 1, 0, v);
+            line(i * 11.4, 0, ts - 1.6, .22, 0, 53, 0, 1, .95 * v, .16 * v, .5 * v, .55); line(i * 12.6, 55.5, ts, 2.6, 0, 0, 0, 1, 1.1 * v, .12 * v, .12 * v, .1);
+          }
+          [13.5, 30, 47].forEach(function (y, n) { box(0, y, ts, 0, 25, n ? 1.6 : 2.6, 2, 0, .16, .05, .2, 0, 0, 1, 0, v); line(-11, y + .1, ts - 1.2, .16, 22, 0, 0, 1, (n ? .9 : .1) * v, (n ? .2 : .95) * v, (n ? .6 : 1) * v, .6); });
+        }
+        /* cables: side span up, main span down and up, side span down */
+        for (i = -1; i <= 1; i += 2) for (k = 0; k < 40; k++) {
+          var c0 = -SP - 90 + k * 8.75, cy = function (s) { return s < -SP ? 12 + 42 * Math.pow((s + SP + 90) / 90, 1.5) : (s > 0 ? 12 + 42 * Math.pow(1 - s / 90, 1.5) : 14 + 40 * Math.pow((s + SP / 2) / (SP / 2), 2)); };
+          var h0 = cy(c0), h1 = cy(c0 + 8.75); if (Math.abs(bs + c0) > 460) continue;
+          line(i * 12.6, h0, bs + c0, .12, 0, h1 - h0, 8.75, 1, .34 * v, .1 * v, .3 * v, .5); line(i * 12.6, h0, bs + c0, .62, 0, 0, 0, 1, 1.05 * v, .78 * v, .42 * v, .25);
+          if (k % 2 && !port) line(i * 12.6, 1, bs + c0, .05, 0, h0 - 1, 0, 1, .3 * v, .1 * v, .3 * v, .4);
+        }
+      }
+
+      /* ---------- 02 ---------- */
+      e = port ? env(T, .84, .98, 1.27, 1.40) : env(T, .98, 1.2, 1.84, 1.94); /* a phone only looks down the avenue early on */
+      if (e > .01) {
+        /* he keeps ahead of the car until the tape catches him up, so letting
+           go of the scroll leaves you driving between his heels */
+        A.man = e; var ms = 40 + 72 * smooth((1.9 - T) / .7) - 84 * smooth((T - 1.68) / .26) - (port ? 34 : 0), g = rm ? 1.05 : time * 1.75, sc = port ? 11.5 : 18, hd, st, lift = Math.abs(Math.cos(g)) * .035;
+        hd = K.heading(ms); a = K.roadP(port ? -10.4 : -9.4, 0, ms);
+        A.mm = M.chain(M.trans(a[0], a[1] + (lift - .02) * sc, a[2]), M.rotY(hd + (port ? -.10 : -.18)), M.scale(sc, sc, sc));
+        var L = Math.sin(g) * .46, kn = function (p) { return -.12 - .85 * Math.pow(Math.max(0, Math.cos(p)), 2) * (Math.cos(p) > 0 ? 1 : 0); };
+        /* forward is -z: a positive turn about x swings the foot forward */
+        var lL = pivot(.9, 0, L), lR = pivot(.9, 0, -L), aL = pivot(1.42, 0, -L * .7), aR = pivot(1.42, 0, L * .34);
+        st = pivot(.0, 0, -.03 + .012 * Math.sin(g * 2));
+        A.mb = [st, lL, M.mul(lL, pivot(.51, 0, kn(g))), lR, M.mul(lR, pivot(.51, 0, kn(g + 3.1416))), aL, M.mul(aL, pivot(1.19, 0, .28 + .18 * Math.max(0, -Math.sin(g)))), aR, M.mul(aR, pivot(1.19, 0, .1))];
+        line(port ? -10.4 : -9.4, .4, ms, 13, 0, 0, 0, 1, .02 * e, .13 * e, .2 * e, 0); /* the projector's spill */
+      }
+      /* the rival. White, louder than us, and out of its depth past midnight */
+      if (T > .93 && T < 2.66 && !rm || rm && T < 2) {
+        RIV(T, rv); var js = rm ? 0 : Math.sin(time * .7) * 1.1 + Math.sin(time * .31) * .9;
+        A.riv = 1; A.rs = rv[0] + js * smooth((T - 1) * 5); A.ru = -1.9 + (rm ? 0 : Math.sin(time * .43) * .22);
+        A.rh = smooth((T - .95) / .08) * (1 - smooth((T - 2.54) / .08));
+      }
+      /* weather over the hills: one stroke at a time, minutes from here */
+      e = env(T, .86, 1.05, 2.2, 2.4);
+      if (e > .01 && !rm) {
+        var P0 = 6.4, sl = Math.floor(time / P0), tt = time - sl * P0 - 1; k = tt < 0 ? 0 : Math.min(1, tt / .07) * Math.exp(-Math.max(0, tt - .07) * 3.4) * (.86 + .14 * Math.cos(tt * 21));
+        a = T < 2 ? (rnd(sl, 301) - .5) * .26 : c.look + (rnd(sl, 301) - .5) * (port ? .3 : .6); /* down the avenue, or wherever the hills are showing */
+        A.bolt = e * k; A.bx = Math.sin(a); A.bz = -Math.cos(a);
+        if (k > .02) {
+          /* it has to burn through the same air as everything else out there */
+          var LD = 720, px = Math.sin(a) * LD, pz = Math.cos(a) * LD, y0 = 285, ox = 0, bb = Math.min(1, k * 1.5) * e * Math.min(7, Math.exp(Math.pow(LD * c.fog * .62, 1.5)));
+          for (i = 0; i < 11; i++) { var nx = ox + (rnd(sl * 40 + i, 302) - .5) * 36, ny = y0 - 26; line(px + ox * Math.cos(a), y0, pz - ox * Math.sin(a), 2.2 - i * .1, (nx - ox) * Math.cos(a), ny - y0, -(nx - ox) * Math.sin(a), 0, 1.5 * bb, 1.4 * bb, 2 * bb, .55);
+            if (i === 4 || i === 6) { var ux = ox, uy = y0; for (k = 0; k < 4; k++) { var wx = ux + (i === 4 ? 17 : -20) * (.6 + rnd(sl * 9 + k, 303)), wy = uy - 17; line(px + ux * Math.cos(a), uy, pz - ux * Math.sin(a), 1.2, (wx - ux) * Math.cos(a), wy - uy, -(wx - ux) * Math.sin(a), 0, .7 * bb, .65 * bb, bb, .5); ux = wx; uy = wy; } }
+            ox = nx; y0 = ny; }
+        }
+      }
+
+      /* ---------- 03 ---------- */
+      e = env(T, 2.1, 2.34, 2.585, 2.69);
+      if (e > .01) {
+        A.heli = 1; var out = 1 - e, sw = rm ? 4.6 : time;
+        var hu = (port ? 23 : -15) + Math.sin(sw * .5) * 3.2, hs = (port ? 41 : -44) + Math.sin(sw * .37 + 1) * (port ? 2 : 5), hh = (port ? 9 : 16.5) + Math.sin(sw * .9) * .8 + out * out * 60;
+        if (port) { q = ((c.D + hs - 620) % 320 + 480) % 320 - 160; hh += 6.5 * Math.exp(-q * q / 900); } /* down in the portrait frame he has to hop the overpasses */
+        a = K.roadP(hu, hh, hs); b = K.roadP(c.cu + Math.sin(sw * .8) * .8, .4, c.cs + Math.sin(sw * .6 + 2) * 1.1);
+        A.hp = a; A.hb = b;
+        var face = Math.atan2(b[0] - a[0], b[2] - a[2]) + Math.PI, toward = K.heading(hs);
+        A.hm = M.chain(M.trans(a[0], a[1], a[2]), M.rotY(mix(face, port ? face : toward, .35) + Math.sin(sw * .5) * .1), M.rotX(-.14), M.rotZ(-Math.cos(sw * .5) * .12), M.scale(port ? 1.7 : 1.25, port ? 1.7 : 1.25, port ? 1.7 : 1.25));
+        A.hr = rm ? .5 : time * 23;
+        q = M.pt(A.hm, [0, -1.2, -2.2]); A.hl = q; A.sI = e * (1 - (c.tun.a || 0));
+        line(q[0], q[1], -q[2], 2.4, 0, 0, 0, 0, .8 * A.sI, .85 * A.sI, 1.05 * A.sI, .1);
+        q = M.pt(A.hm, [0, 2.75, 9]); line(q[0], q[1], -q[2], .8, 0, 0, 0, 0, 1.2 * e * (rm ? .6 : .5 + .5 * Math.sin(time * 4)), .05, .08, .1);
+        A.spot = A.sI * .62; A.su = c.cu; A.ss = c.cs;
+        f = M.norm([a[0] - b[0], a[1] - b[1], a[2] - b[2]]); kd[0] = f[0]; kd[1] = f[1]; kd[2] = f[2]; k = A.sI * 1.15; kc[0] = .82 * k; kc[1] = .9 * k; kc[2] = 1.12 * k;
+      }
+
+      /* ---------- 04 ---------- */
+      e = env(T, 3.06, 3.2, 3.74, 3.9);
+      if (e > .01) {
+        t = rm ? 2.05 : cyc(time + (T - 3.2) * 9, 13.5, 1.5); A.wt = t; var FL = 4.4, wa = port ? -70 : -68 + (T - 3.3) * 30, /* the operator pans, and the whale keeps in his shot */ wd = port ? 170 : 122, tr = clamp(t / FL, 0, 1);
+        dir(wa + (port ? 7 : 14) * tr, 0, wd, j0);
+        if (t < FL + .5) {
+          A.whale = e; var top = port ? 30 : 34, WY = c.sea - 22 + (top + 22) * 4 * tr * (1 - tr), pitch = mix(1.18, -1.0, smooth(tr * 1.02)) , W2 = port ? 48 : 50;
+          j0[1] = WY; A.wm = M.chain(M.trans(j0[0], WY, j0[2]), M.rotY((-wa - 64) * .0174533), M.rotX(pitch), M.rotZ(-.55 * smooth(tr * 1.6)), M.scale(W2, W2, W2)); A.wb = mix(-1.5, 1.7, smooth(tr * 1.1));
+          line(j0[0], WY, -j0[2], 30, 0, 0, 0, 0, .008 * e, .05 * e, .085 * e, 0);
+        }
+        /* out, and back in: the sea answers twice */
+        A.splash = e; A.s1 = t - .75; A.s2 = t - FL * .86; dir(wa, 0, wd, j0); A.p1 = [j0[0], c.sea, j0[2]]; dir(wa + (port ? 7 : 14), 0, wd, j0); A.p2 = [j0[0], c.sea, j0[2]];
+        [[A.s1, A.p1, .7], [A.s2, A.p2, 1]].forEach(function (w) { var tt = w[0]; if (tt < 0 || tt > 6) return; for (var r = 0; r < 2; r++) { var R = 6 + (tt - r * .7) * 13; if (tt < r * .7) continue; var al = e * w[2] * .9 * Math.exp(-tt * .7); for (var i = 0; i < 26; i++) { var g0 = i / 26 * TAU, g1 = (i + 1) / 26 * TAU; line(w[1][0] + Math.cos(g0) * R, c.sea + .3, -w[1][2] + Math.sin(g0) * R, .9, (Math.cos(g1) - Math.cos(g0)) * R, 0, (Math.sin(g1) - Math.sin(g0)) * R, 0, .06 * al, .7 * al, 1.1 * al, .2); } } });
+      }
+      e = env(T, 2.95, 3.14, 3.92, 4.2); A.lh = e;
+      if (e > .01) {
+        a = -1.21 + (T - 3.5) * .16; A.lp = [Math.sin(a) * 250, c.sea + 25.5, -Math.cos(a) * 250];
+        A.lth = rm ? -a * 0 + 2.2 : time * .42; A.beams = e;
+        /* th runs in (x, ahead). How squarely is a beam looking at the car? */
+        for (k = 0; k < 2; k++) { var th = A.lth + k * Math.PI, co = Math.cos(th) * -Math.sin(a) + Math.sin(th) * -Math.cos(a); if (co > .5) { b = e * Math.pow(co, 140); if (b > .01) { kd[0] = Math.sin(a) * .97; kd[1] = .24; kd[2] = -Math.cos(a) * .97; kc[0] = 1.7 * b; kc[1] = 1.45 * b; kc[2] = 1.05 * b; line(A.lp[0], A.lp[1], -A.lp[2], 14, 0, 0, 0, 0, .8 * b, .68 * b, .5 * b, 0); } } }
+      }
+
+      /* ---------- 05 ---------- */
+      A.fold = env(T, 4.22, 4.56, 4.70, 5.0);
+      e = env(T, 4.3, 4.42, 4.66, 4.80); /* paint → wire → paint, nose first both ways */
+      A.wire = e;
+      e = env(T, 4.70, 4.86, 5.02, 5.16); /* gone before the last headline needs the sky */
+      if (e > .01) shake(clamp((T - 4.70) / .22, 0, 1), e, port, time, rm);
+
+      /* ---------- 06 ---------- */
+      e = env(T, 4.98, 5.16, 5.72, 5.86);
+      if (e > .01) {
+        A.bird = e; t = rm ? .5 : cyc(time + (T - 5) * 14, 26, 2) / 26;
+        dir(mix(-30, 30, t) * (port ? .55 : 1), (port ? 14.5 : 20.5) + Math.sin(t * 3.14) * 1.5, port ? 175 : 128, j0); A.bc = [c.eye[0] + j0[0], c.eye[1] + j0[1], c.eye[2] + j0[2], 0]; A.bd = [.62, .04, -.8];
+      }
+      A.petal = smooth((T - 5.1) / .4) * c.lx;
+      A.rays = smooth((T - 4.82) / .5) * (1 - smooth((T - 5.78) / .2)); A.flare = smooth((T - 4.8) / .4) * (1 - smooth((T - 5.6) / .25));
+    }
+
+    /* TWO STRANGERS, one bright star where the hands meet: the Caller, hat and
+       case, and whoever he was calling. Drawn in the order you would draw it,
+       on a dome 700 m out. Each stroke is x, y, x, y… facing right, in figure
+       units from the hands; a star sits on every other joint. */
+    var FIG = [[
+      [-.69, 1.12, -.61, 1.11, -.61, 1.22, -.55, 1.25, -.50, 1.225, -.45, 1.235, -.42, 1.10, -.34, 1.075, -.69, 1.12],
+      [-.43, 1.09, -.42, 1.03, -.46, .98, -.48, .93],
+      [-.59, 1.09, -.58, .98, -.70, .91, -.76, .70, -.73, .50],
+      [-.83, .50, -.62, .50, -.62, .33, -.83, .33, -.83, .50],
+      [-.65, .74, -.69, .42, -.72, .20, -.34, .20, -.39, .50, -.38, .72],
+      [-.48, .93, -.41, .88, -.22, .78, 0, .72], [-.38, .72, -.21, .69, 0, .66],
+      [-.63, .20, -.64, 0, -.54, 0, -.53, .20], [-.48, .20, -.45, 0, -.35, 0, -.39, .20]
+    ], [
+      [-.62, .95, -.63, 1.09, -.56, 1.19, -.46, 1.18, -.42, 1.10, -.41, 1.04, -.45, .98, -.49, .92],
+      [-.62, .95, -.55, .96, -.56, .91, -.66, .86, -.70, .70, -.62, .55],
+      [-.61, .74, -.58, .60, -.70, .24, -.34, .24, -.43, .60, -.41, .74],
+      [-.49, .92, -.42, .87, -.22, .77, 0, .72], [-.41, .74, -.21, .69, 0, .66],
+      [-.58, .24, -.56, 0, -.48, 0, -.50, .24], [-.45, .24, -.41, 0, -.33, 0, -.38, .24]
+    ]], FA = [0, 0, 0], FB = [0, 0, 0];
+    function shake(p, e, port, time, rm) {
+      var az0 = port ? 0 : 1, el0 = port ? 8 : 8.4, sc = port ? 9.6 : 13.5, D = 700, a = FA, b = FB, i, j, k, f, q, w = port ? 1.35 : 1.5;
+      function at(x, y, out) { dir(az0 + x * sc, el0 + y * sc * .86, D, out); }
+      function star(x, y, r, g) { at(x, y, a); line(a[0], a[1], -a[2], r * 3, 0, 0, 0, 0, .20 * g * e, .17 * g * e, .22 * g * e, 0); line(a[0], a[1], -a[2], r, 0, 0, 0, 0, 1.5 * g * e, 1.45 * g * e, 1.6 * g * e, .4); }
+      for (f = 0; f < 2; f++) {
+        k = f ? -1 : 1;
+        for (i = 0; i < FIG[f].length; i++) {
+          var s = FIG[f][i], n = s.length / 2 - 1, d = clamp(p * (FIG[f].length + 2) - i, 0, 1) * n;
+          for (j = 0; j < n && d > j; j++) {
+            q = Math.min(1, d - j); at(s[j * 2] * k, s[j * 2 + 1], a); at(mix(s[j * 2], s[j * 2 + 2], q) * k, mix(s[j * 2 + 1], s[j * 2 + 3], q), b);
+            line(a[0], a[1], -a[2], w, b[0] - a[0], b[1] - a[1], -(b[2] - a[2]), 0, (f ? 1.5 : .75) * e, (f ? 1.1 : 1.45) * e, 1.55 * e, .7);
+            if (!(j & 1)) star(s[j * 2] * k, s[j * 2 + 1], 2.6, 1);
+          }
+        }
+        /* a little nebula in the coat, so it is a person and not a diagram */
+        q = smooth(p * 1.5 - .5) * e * .16; at(-.54 * k, .80, a); at(-.54 * k, .36, b); line(a[0], a[1], -a[2], port ? 26 : 36, b[0] - a[0], b[1] - a[1], -(b[2] - a[2]), 0, (f ? .9 : .2) * q, .35 * q, q, 0);
+      }
+      k = smooth((p - .8) * 5) * (rm ? 1 : .9 + .1 * Math.sin(time * 3)); if (k > 0) { star(0, .69, 7, 1.5 * k); at(0, .69, a); line(a[0] - 60, a[1], -a[2], 1.3, 120, 0, 0, 0, .8 * k * e, .6 * k * e, .9 * k * e, .1); line(a[0], a[1] - 34, -a[2], 1.3, 0, 68, 0, 0, .8 * k * e, .6 * k * e, .9 * k * e, .1); }
+    }
+
+    /* ---------- passes ---------- */
+    var FLIP = M.scale(1, -1, 1);
+    function body(c, mesh, mo, kind, col, em, bend, list, mir) {
+      c.common(P.mdl, mir); P.mdl.set({ uMo: mir < 0 ? M.chain(M.trans(0, 2 * (kind ? c.sea : 0), 0), FLIP, mo) : mo, uBend: bend || 0, uTear: 0, uKind: kind, uCol: col, uEm: em, uKey: A.key, uKeyC: A.keyC });
+      setBones(list); gl.uniformMatrix4fv(P.mdl.u('uB'), false, bones); mesh.draw();
+    }
+    var JC = [.13, .10, .19], JE = [3.4, 2.2, 1.7], HC = [.10, .07, .16], HE = [2.2, 2.4, 2.8], WC = [0, 0, 0];
+    function solids(c, mir) {
+      if (A.jet > .3 && (mir > 0 || A.jt < 3)) body(c, E.jet, A.jm, 0, JC, JE, 0, null, mir);
+      if (A.heli) body(c, E.heli, A.hm, 0, HC, HE, 0, [ID, M.rotY(A.hr), M.chain(M.trans(0, 1.1, 8.3), M.rotX(A.hr * 1.7))], mir);
+      if (A.whale) body(c, E.whale, A.wm, 1, WC, WC, A.wb, null, mir);
+    }
+    function holo(c, mir) {
+      if (!A.man) return;
+      var p = P.hol, mo = mir < 0 ? M.mul(FLIP, A.mm) : A.mm;
+      p.use().set({ uVP: c.vp, uMo: mo, uCam: c.eye, uBend: 0, uTear: c.rm ? 0 : 1.1, uTime: c.time, uCol: [.1, .92, 1], uEm: [1, .12, .82], uA: A.man * (mir < 0 ? .8 : 1), uBeat: c.beat, uH: (mir < 0 ? -1 : 1) * 40 });
+      setBones(A.mb); gl.uniformMatrix4fv(p.u('uB'), false, bones);
+      /* first its depth, so you never see his far leg through his coat */
+      gl.depthMask(true); gl.colorMask(false, false, false, false); E.man.draw(); gl.colorMask(true, true, true, true); gl.depthMask(false);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); E.man.draw(); gl.blendFunc(gl.ONE, gl.ONE);
+    }
+    function beam(c, a, ra, b, rb, col, end) { P.bem.use().set({ uVP: c.vp, uCam: c.eye, uP0: [a[0], a[1], a[2], ra], uP1: [b[0], b[1], b[2], rb], uCol: col, uTime: c.time % 600, uEnd: end }); E.beam.draw(); }
+    function parts(c, mode, n, q0, q1) { c.common(P.prt, 1); P.prt.i('uMode', mode).set({ uPx: c.px, uFl: c.fl, uQ0: q0, uQ1: q1 }); E.prt.draw(undefined, n); }
+    /* additive, depth tested, depth writes off; world3d has set the state */
+    function glow(c) {
+      var i, n = E.n >> (c.lux > 0 ? 0 : 1);
+      /* a phone sees him over the barrier: the shaft crosses walls and piers
+         there, and a depth test would cut a hard bowl out of it */
+      if (A.heli && A.sI > .01) { if (c.port) gl.disable(gl.DEPTH_TEST); var h = A.hl, b = A.hb, d = [b[0] - h[0], b[1] - h[1], b[2] - h[2]]; beam(c, h, .25, [h[0] + d[0] * 1.04, h[1] + d[1] * 1.04, h[2] + d[2] * 1.04], 3.1, [.6, .72, 1.05, (c.port ? .52 : .40) * A.sI], c.port ? 1.1 : .35); if (c.port) gl.enable(gl.DEPTH_TEST); }
+      if (A.beams > .01) for (i = 0; i < 2; i++) { var th = A.lth + i * Math.PI, L = 330; beam(c, A.lp, 1.2, [A.lp[0] + Math.cos(th) * L, A.lp[1] - 5, A.lp[2] - Math.sin(th) * L], 30, [1, .86, .62, .34 * A.beams], 1.3); }
+      if (A.splash > .01) { if (A.s1 > 0 && A.s1 < 4) parts(c, 1, n, [A.p1[0], A.p1[1], A.p1[2], A.s1], [A.splash * .7, 0, 0, 0]); if (A.s2 > 0 && A.s2 < 5) parts(c, 1, n, [A.p2[0], A.p2[1], A.p2[2], A.s2], [A.splash, 0, 0, 0]); }
+      var wet = env(c.T, .72, .98, 1.86, 2.06), sp = clamp(c.sp / 70, .3, 1.5); if (wet > .02 && c.lux > 0 && !c.rm) { parts(c, 0, Math.min(n, 220), [c.cu, c.cs, sp, 0], [0, 0, 0, 0]); }
+      if (A.petal > .01) parts(c, 2, n, [0, 0, 0, 0], [A.petal, 0, 0, 0]);
+      if (A.bird > .02) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); c.common(P.brd, 1); P.brd.set({ uC: A.bc, uDir: A.bd, uSz: c.port ? 2.5 : 2.3, uA: A.bird }); E.brd.draw(undefined, c.lux > 0 ? 27 : 15); gl.blendFunc(gl.ONE, gl.ONE); }
+    }
+    /* over everything, no depth. sun: its centre in NDC */
+    function over(c, sunNdc) {
+      var rays = A.rays * .8 * c.lx, fl = A.flare * c.lx;
+      if (rays > .01 || fl > .01 || c.tb > .01) { gl.blendFunc(gl.ONE, gl.ONE); P.ovl.use().set({ uC: sunNdc, uAsp: c.asp, uTime: c.time % 600, uK: [rays, fl, c.tb, c.port ? .3 : -.12] }); GL.quad(gl); }
+    }
+
+    return {
+      cue: A, build: build, dress: dress, solids: solids, holo: holo, glow: glow, over: over, S: S,
+      PROGS: [['mdl', S.mdlV, S.mdlF], ['hol', S.mdlV, S.holF], ['bem', S.bemV, S.bemF], ['prt', S.prtV, S.prtF], ['brd', S.brdV, S.brdF], ['ovl', GL.QUAD_VS, S.ovlF]]
+    };
+  };
+})();
+</script>
+<script>
+/* ============================================================
    ACI.B3D — "THE LONG WAY WEST", shot on location.
    One continuous road, six places, one car, one camera, no cuts.
 
@@ -2145,11 +2691,16 @@ html.gl-drive .scene::before { opacity: .04; }
   }
 
   var VCOM = `
-uniform mat4 uVP;uniform vec3 uCam;uniform vec4 uPh;uniform vec2 uAmp;uniform float uT,uD,uTime,uMir;
+uniform mat4 uVP;uniform vec3 uCam;uniform vec4 uPh;uniform vec2 uAmp;uniform float uT,uD,uTime,uMir,uFold;
 vec3 rc(float s){return vec3(uAmp.x*(30.*(sin(uPh.x+.010134*s)-sin(uPh.x))+8.*(sin(uPh.y+.023271*s)-sin(uPh.y))),
  uAmp.y*(4.5*(sin(uPh.z+.01309*s)-sin(uPh.z))+1.1*(sin(uPh.w+.03307*s)-sin(uPh.w))),-s);}
 float rs(float s){return uAmp.x*(.30402*cos(uPh.x+.010134*s)+.186168*cos(uPh.y+.023271*s));}
-vec3 roadP(float u,float h,float s){vec3 c=rc(s);float k=rs(s),l=1./sqrt(1.+k*k);return vec3(c.x+u*l,c.y+h,c.z+u*k*l);}
+/* off the map the world is a sheet of paper: past the first hundred metres
+   it leaves the ground and rolls up over you. h stands on the paper. */
+vec3 fold(vec3 p,float gy,float s){float d=-p.z-110.;if(uFold<.0005||d<=0.)return p;
+ float R=235./uFold,m=min(d/R,2.6),c=cos(m),n=sin(m),i=sin(m*.5),h=p.y-gy,e=d-m*R;
+ return vec3(p.x,gy+R*2.*i*i+h*c+e*n,-110.-R*n+h*n-e*c);}
+vec3 roadP(float u,float h,float s){vec3 c=rc(s);float k=rs(s),l=1./sqrt(1.+k*k);return fold(vec3(c.x+u*l,c.y+h,c.z+u*k*l),c.y,s);}
 `;
   /* Sky is a function of direction, not a texture: fog, paint, water and
      asphalt all ask the same question, which is why the light agrees. */
@@ -2187,7 +2738,7 @@ vec3 lampC(float z,float k){vec3 c=mix(vec3(1.,.5,.42),mix(vec3(.1,.75,1.),vec3(
   var S = {};
   S.skyV = `uniform vec4 uRay;uniform vec3 uR,uU,uF;out vec3 d;
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;d=uF+uR*(p.x-uRay.z)*uRay.x+uU*(p.y-uRay.w)*uRay.y;gl_Position=vec4(p,.99999,1.);}`;
-  S.skyF = FNOISE + FSKY + `in vec3 d;out vec4 o;uniform vec2 uCloud;
+  S.skyF = FNOISE + FSKY + `in vec3 d;out vec4 o;uniform vec2 uCloud;uniform vec3 uBolt;uniform float uHaze;
 void main(){vec3 v=normalize(d);vec3 c=skyB(v);
  float e=max(v.y,0.);
  if(uCloud.x>.01&&v.y>-.02){
@@ -2200,7 +2751,11 @@ void main(){vec3 v=normalize(d);vec3 c=skyB(v);
   vec2 q=vec2(dot(v,normalize(cross(vec3(0,1,0),uMoon.xyz))),v.y-uMoon.y)/.042;
   float cr=1.-.34*smoothstep(.42,.62,vnoise(q*1.5+9.))-.12*vnoise(q*5.);
   c+=uMoon.w*(vec3(.90,.88,1.)*1.02*cr*(1.-smoothstep(.95,1.03,a))+vec3(.42,.28,.85)*.5*exp(-a*.28)+vec3(.5,.45,.9)*.35*exp(-a*1.1)*step(1.,a));}
- vec4 s=sunD(v,0.);
+ /* a storm two counties away lights its own cloud and nothing else */
+ if(uBolt.z>.004){vec2 q=vec2(dot(normalize(v.xz),uBolt.xy),v.y-.16);float k=exp(-(1.-q.x)*26.-q.y*q.y*26.);c+=vec3(.52,.42,1.)*k*uBolt.z*(.35+.9*vnoise(vec2(q.x*160.,v.y*15.)))*.62;}
+ /* hot air over cold ground: the low half of the sun will not hold still */
+ vec3 hv=v;if(uHaze>.01)hv.x+=uHaze*(vnoise(vec2(v.x*7.,v.y*70.-uTime*1.7))-.5)*.034*smoothstep(.34,.0,v.y);
+ vec4 s=sunD(hv,0.);
  if(uSun.z>.01){vec2 q=(v.xy/max(-v.z,.05)-vec2(0.,uSun.x))/uSun.y;float r=length(q);
   c+=uSun.z*step(0.,-v.z)*(vec3(1.,.16,.42)*.42*exp(-max(r-1.,0.)*1.9)+vec3(1.,.45,.16)*.3*exp(-max(r-1.,0.)*7.));}
  c=mix(c,s.rgb,s.a);
@@ -2221,8 +2776,8 @@ void main(){float col=aP.x,a=abs(col);float u=col*14.;if(a>38.)u=sign(col)*(532.
  float hg=mt*pow(ridge,1.7)*165.*(1.-.45*smoothstep(400.,900.,au))+n2*2.*smoothstep(14.,40.,au)-.35;
  float land=smoothstep(13.,64.,u);float hc=u>0.?land*(14.+ridge*52.)+smoothstep(13.,20.,u)*n2*3.-.4:0.;
  float y=cau*uSea+city*(c.y-.12)+exw*(c.y-15.)+coast*(u>0.?c.y+hc:uSea)+grid*(c.y+hg);
- w=vec3(c.x+u,y,c.z);k=vec4(u,ws,z,s);gl_Position=uVP*vec4(w,1.);}`;
-  S.gndF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform sampler2D uRef;uniform vec2 uRes;uniform float uBlur;
+ w=fold(vec3(c.x+u,y,c.z),c.y,s);k=vec4(u,ws,z,s);gl_Position=uVP*vec4(w,1.);}`;
+  S.gndF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform sampler2D uRef;uniform vec2 uRes;uniform float uBlur,uBio;
 vec3 water(vec3 v,float dist){
  float ft=1./(1.+dist*.012);vec2 p=w.xz+vec2(0.,-uD);
  vec2 a=p*vec2(.32,.5)+vec2(uTime*.35,uTime*.22),b=p*vec2(1.1,1.5)-vec2(uTime*.6,-uTime*.4);
@@ -2246,6 +2801,10 @@ void main(){float u=k.x,s=k.y,z=k.z;vec3 v=w-uCam;float dist=length(v);v/=dist;
  float au=abs(u),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),grid=zb(z,4.12,.2),coast=zb(z,2.98,.06)*(1.-grid),cau=1.-zb(z,.72,.1);
  vec3 c=vec3(0.);float wt=cau+(u<0.?coast:0.);
  if(wt>.01)c+=water(v,dist)*wt;
+ /* the plankton answers anything that moves: long sets rolling in */
+ if(uBio>.01&&u<-9.){float wob=vnoise(vec2(u*.02,s*.016))*9.+vnoise(vec2(u*.07,s*.06))*2.2;float ph=(u*.052-uTime*.26+wob*.55);float f=fract(ph),nr=vnoise(vec2(s*.05,floor(ph)*3.7)),fo=vnoise(vec2(u*.5+uTime*.4,s*.35))*vnoise(vec2(u*1.3,s*1.1-uTime*.5));
+  float cr=smoothstep(.80,.97,f)*smoothstep(1.,.985,f)+smoothstep(.45,.95,f)*fo*1.1;float fd=smoothstep(-330.,-60.,u)*exp(-dist*.0032);
+  c+=uBio*fd*vec3(.02,.62,1.)*cr*smoothstep(.22,.55,nr)*2.6;}
  if(city>.01){vec2 uv=gl_FragCoord.xy/uRes;float n=vnoise(vec2(u*.7,s*.7));
   vec4 q=texture(uRef,uv+vec2(n-.5,n*.4)*.03);c+=city*(vec3(.03,.012,.06)+q.rgb*q.a*.42);}
  if(exw>.01){vec2 q=vec2(u,s)/9.;vec2 i=floor(q),f=fract(q)-.5;float h=hash2(i);float fw=fwidth(q.x)+fwidth(q.y);
@@ -2276,7 +2835,7 @@ void main(){float u=k.x,s=k.y,z=k.z;vec3 v=w-uCam;float dist=length(v);v/=dist;
      touches it. Lamp pools are analytic (same 36 m pitch as the posts). */
   S.roadV = VCOM + `in vec3 aP;uniform float uDs0,uDs1;out vec3 w;out vec4 k;
 void main(){float t=aP.y;float s=t<0.?-uDs0*t*t:uDs1*t*t;w=roadP(aP.x,aP.z,s);k=vec4(aP.x,uD+s,uT+s/600.,s);gl_Position=uVP*vec4(w,1.);}`;
-  S.roadF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform sampler2D uRef;uniform vec2 uRes;uniform vec4 uCar;uniform float uBlur,uHead,uTunnel;
+  S.roadF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform sampler2D uRef;uniform vec2 uRes;uniform vec4 uCar;uniform float uBlur,uHead,uTunnel;uniform vec4 uSpot;uniform vec3 uSpotC;
 float ln(float x,float c,float hw,float fw){return 1.-smoothstep(hw,hw+fw,abs(x-c));}
 void main(){float u=k.x,s=k.y,z=k.z,ds=k.w;vec3 v=w-uCam;float dist=length(v);v/=dist;float au=abs(u),fu=fwidth(u)+.001,fs=fwidth(s)+.001;
  float grid=zb(z,4.12,.2),city=zb(z,.72,.1)*(1.-zb(z,2.,.08)),exw=zb(z,2.,.08)*(1.-zb(z,2.98,.06)),coast=zb(z,2.98,.06)*(1.-grid);
@@ -2301,6 +2860,8 @@ void main(){float u=k.x,s=k.y,z=k.z,ds=k.w;vec3 v=w-uCam;float dist=length(v);v/
  vec2 q=vec2(u-uCar.x,ds-uCar.y);float fw=q.y-2.2;
  float hl=uHead*smoothstep(0.,3.,fw)*exp(-fw*.045)*(exp(-pow((q.x-.62)/(.55+fw*.13),2.))+exp(-pow((q.x+.62)/(.55+fw*.13),2.)));
  c+=(min(c,.2)*4.+.05)*vec3(1.,.86,.62)*hl*.75;
+ /* whoever else is pointing something at the tarmac */
+ if(uSpot.w>.01){float sd=length(vec2(u-uSpot.x,(ds-uSpot.y)*.8))/uSpot.z;c+=(min(c,.22)*4.5+.07)*uSpotC*uSpot.w*(smoothstep(1.,.72,sd)*.8+exp(-sd*sd*.9)*.35);}
  float bk=-q.y-2.1;float rd=smoothstep(-.2,.6,bk)*exp(-max(bk,0.)*.42)*exp(-q.x*q.x*.5);c+=vec3(1.,.02,.09)*rd*(.18+.12*uCar.w);
  float ug=exp(-pow(max(abs(q.x)-.8,0.)*2.1,2.))*exp(-pow(max(abs(q.y)-1.9,0.)*1.7,2.));
  vec3 uc=mix(vec3(1.,0.,.85),vec3(0.,.8,1.),smoothstep(-2.4,2.4,q.y));
@@ -2411,15 +2972,17 @@ void main(){vec3 c;vec3 v=normalize(w-uCam);
   S.tunV = VCOM + `in vec3 aP;uniform vec2 uTun;out vec3 w;out vec4 k;
 void main(){float s=uTun.x+aP.y*uTun.y,a=-.06+aP.x*3.2616;float R=aP.z;vec2 q=vec2(cos(a)*mix(10.6,42.,R),sin(a)*mix(8.2,23.,R));
  w=roadP(-q.x,q.y*uMir,s);k=vec4(aP.x,uD+s,R,s);gl_Position=uVP*vec4(w,1.);}`;
-  S.tunF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform float uBlur;
+  S.tunF = FNOISE + FSKY + `in vec3 w;in vec4 k;out vec4 o;uniform float uBlur,uBeats;
 void main(){float s=k.y,a=k.x;vec3 c;
  if(k.z>.002){float n=vnoise(vec2(a*40.,k.z*18.));c=vec3(.07,.03,.09)*(.5+.6*n)+vec3(1.,.42,.1)*exp(-k.z*26.)*1.5+vec3(1.,.1,.6)*exp(-k.z*7.)*.12;
  }else{
   vec2 q=vec2(a*34.,s/1.5);vec2 fw=fwidth(q),g=abs(fract(q)-.5);float t=max(smoothstep(.5-.05-fw.x,.5,g.x),smoothstep(.5-.05-fw.y,.5,g.y))*clamp(1.-max(fw.x,fw.y),0.,1.);
   float id=floor(s/14.);float rs=abs(fract(s/14.)-.5)*14.,wd=mix(.16,3.4,uBlur);vec3 rc=mod(id,3.)<1.?vec3(1.,.45,.12):(mod(id,3.)<2.?vec3(1.,.06,.7):vec3(.08,.8,1.));
   float f=fwidth(s);float ring=(1.-smoothstep(wd,wd+f+.05,rs))*mix(2.4,.5,uBlur)*clamp(.6/f,.25,1.);
+  /* one bright ring every fourth, and it runs at you a ring to the half beat */
+  float cp=fract(id*.25+uBeats*.5),ch=pow(1.-cp,2.4)*smoothstep(0.,.06,cp);ring*=.5+1.75*ch;float gw=.45+1.75*ch;
   float sp=.5+.5*vnoise(vec2(a*60.,s*.5));
-  c=vec3(.06,.022,.085)*(1.-t*.6)*(.7+.5*sp);c+=rc*(ring+exp(-rs*.55)*.34*(1.-uBlur*.4));
+  c=vec3(.06,.022,.085)*(1.-t*.6)*(.7+.5*sp);c+=rc*(ring+exp(-rs*.55)*.34*gw*(1.-uBlur*.4));
   float st=min(abs(a-.12),abs(a-.88));c+=vec3(1.,.55,.2)*(smoothstep(.008,.004,st)*1.6+exp(-st*28.)*.24);}
  o=vec4(fogM(c,w),1.);}`;
 
@@ -2429,7 +2992,7 @@ void main(){float s=k.y,a=k.x;vec3 c;
 void main(){vec3 p=aP,q=aN;if(aM.w>.5)p.y-=(1.-uPop)*.125;
  if(uWh.w>.5){float c=cos(uWh.z),s=sin(uWh.z);p.yz=mat2(c,s,-s,c)*p.yz;q.yz=mat2(c,s,-s,c)*q.yz;if(uWh.x<0.){p.x=-p.x;q.x=-q.x;}p+=vec3(uWh.x,.335,uWh.y);}
  l=p;nl=q;vec4 a=uMo*vec4(p,1.);w=a.xyz;n=mat3(uMo)*q;m=aM;gl_Position=uVP*a;}`;
-  S.carF = FNOISE + FSKY + `in vec3 w,l,n,nl;in vec4 m;out vec4 o;uniform sampler2D uAtl;uniform vec4 uCar,uLampA;uniform vec3 uFwd,uRgt,uCp;uniform float uBrake,uLit,uSpin,uHead,uTunnel,uWheel;
+  S.carF = FNOISE + FSKY + `in vec3 w,l,n,nl;in vec4 m;out vec4 o;uniform sampler2D uAtl;uniform vec4 uCar,uLampA;uniform vec3 uFwd,uRgt,uCp;uniform float uBrake,uLit,uSpin,uHead,uTunnel,uWheel,uPass,uBeats;uniform vec3 uPaint,uKey,uKeyC;uniform vec4 uWire;
 vec3 envi(vec3 r){vec3 s=skyB(vec3(r.x,abs(r.y),r.z));vec3 g=vec3(.02,.008,.04);
  vec3 c=mix(g+s*.18,s*1.25,smoothstep(-.05,.06,r.y));
  float z=uT,city=zb(z,.72,.1)*(1.-zb(z,2.,.08));float az=atan(r.x,-r.z);
@@ -2441,6 +3004,10 @@ vec3 envi(vec3 r){vec3 s=skyB(vec3(r.x,abs(r.y),r.z));vec3 g=vec3(.02,.008,.04);
  if(ex>.01){float ph=(r.z/max(r.y,.12)*5.5+uD)/mix(36.,14.,uTunnel);float b=smoothstep(.13,.0,abs(fract(ph)-.5)-.02)*smoothstep(.12,.4,r.y);
   c+=ex*b*vec3(1.,.55,.2)*1.5;}
  if(uTunnel>.01&&r.y>0.)c=mix(c,c*.6,uTunnel);
+ /* every lamp on the road, mirrored in the lacquer where geometry says it
+    is: a bead of light that runs the length of the car and drops off */
+ float lk=(1.-zb(z,2.95,.05))*(1.-uTunnel);if(lk>.01&&r.y>.05){vec2 g=vec2(abs(r.x)/r.y*8.4,-r.z/r.y*8.4+uD);float lh=(g.x-7.0)/1.5,ld=abs(mod(g.y+18.,36.)-18.)/(1.6+2.5*(1.-r.y));
+  c+=lk*lampC(z,mod(floor((g.y+18.)/36.)+step(0.,r.x),2.))*exp(-lh*lh-ld*ld)*6.*smoothstep(.05,.2,r.y);}
  vec4 sn=sunD(r,.12);c=mix(c,sn.rgb*1.6,sn.a);
  if(uMoon.w>.01)c+=uMoon.w*vec3(.8,.8,1.)*(pow(max(dot(r,uMoon.xyz),0.),420.)*5.+pow(max(dot(r,uMoon.xyz),0.),18.)*.22);
  return c;}
@@ -2451,11 +3018,12 @@ void main(){float mt=floor(m.x+.5);vec3 N=normalize(n),v=normalize(w-uCam);
   if(abs(l.x)>.7&&dw<.378&&l.y<.76)discard;
   if(abs(nl.x)>.45&&dw<.402)mt=1.;}
  if(dot(N,v)>0.)N=-N;
- vec3 r=reflect(v,N);float nv=max(dot(-v,N),0.),fr=pow(1.-nv,4.);
+ vec3 r=reflect(v,N);float nv=max(dot(-v,N),0.),fr=pow(1.-nv,4.);float A=1.;
+ if(uPass<1.5){bool gls=mt>1.5&&mt<2.5&&m.y<=.9;if(gls!=(uPass>.5))discard;}
  vec3 c;vec3 up=skyG(.25)*.8+skyG(.03)*.5;float hemi=N.y*.5+.5;
  vec3 amb=mix(skyG(0.)*.35,up,hemi);
  if(mt<.5){
-  vec3 base=vec3(.92,.035,.075);float gr=0.;
+  vec3 base=uPaint;float gr=0.;
   float ax=abs(nl.x);
   if(ax>.55&&!wh){
    /* the strakes: five blades over a black intake, tapering aft-up */
@@ -2464,9 +3032,22 @@ void main(){float mt=floor(m.x+.5);vec3 N=normalize(n),v=normalize(w-uCam);
      float rib=smoothstep(.34-fw,.34+fw,f);rib=mix(rib,.62,smoothstep(.4,1.,fw));float ed=smoothstep(0.,.05,t);gr=(1.-rib)*ed;
      N=normalize(N+vec3(0.,(f-.66)*1.3*rib,0.));r=reflect(v,N);}}
    float f2=fwidth(l.z)+.002;float sm=(1.-smoothstep(.004,.004+f2,abs(l.z+.66+(l.y-.5)*.12)))*step(.3,l.y);
+   float fy=fwidth(l.y)+.002;
+   /* shut lines: door, rear quarter, the sill, and a handle to catch the light */
+   sm=max(sm,(1.-smoothstep(.004,.004+f2,abs(l.z-1.02+(l.y-.5)*.10)))*step(.74,l.y)*.8);
+   sm=max(sm,(1.-smoothstep(.004,.004+fy,abs(l.y-.355)))*step(-.66,l.z)*step(l.z,.92));
+   sm=max(sm,(1.-smoothstep(.003,.003+fy,abs(l.y-.585-.02*l.z)))*step(l.z,-.12)*step(-2.0,l.z)*.55);
+   sm=max(sm,(1.-smoothstep(.012,.014+fy,abs(l.y-.70)))*step(.10,l.z)*step(l.z,.0)*.9);
    gr=max(gr,sm*.7);gr=max(gr,1.-smoothstep(.305,.315,l.y));
   }else if(nl.y>.6){float f2=fwidth(l.z)+.002;gr=max(gr,(1.-smoothstep(.004,.004+f2,abs(l.z+.98)))*.6*step(abs(l.x),.8));
-   if(abs(l.x)<.5&&l.z<-1.05&&l.z>-1.5){float q=(l.z+1.05)*9.;gr=max(gr,smoothstep(.3,.42,abs(fract(q)-.5))*.0);} }
+   float fx=fwidth(l.x)+.002,X=abs(l.x);
+   /* bonnet shut lines, two heat vents, the engine cover seam, and the
+      dark tub under the glass */
+   gr=max(gr,(1.-smoothstep(.004,.004+fx,abs(X-.60+(l.z+1.)*.10)))*.6*step(l.z,-.98)*step(-1.95,l.z));
+   gr=max(gr,(1.-smoothstep(.004,.004+f2,abs(l.z+1.95)))*.6*step(X,.70));
+   if(X>.12&&X<.44&&l.z>-1.62&&l.z<-1.30)gr=max(gr,smoothstep(.30,.40,abs(fract((l.z+1.62)*15.6)-.5))*.95);
+   gr=max(gr,(1.-smoothstep(.004,.004+f2,abs(l.z-1.70)))*.6*step(X,.84));
+   if(X<.66&&l.z>-.92&&l.z<.62&&l.y<.93)gr=1.;}
   vec3 df=vec3(0.),sp=vec3(0.);
   /* the two nearest lamps each side, as real lights */
   if(uLampA.w>.01){for(int i=0;i<4;i++){float sd=(i&1)==0?-1.:1.;float ds=uLampA.x+(i>1?-36.:0.);
@@ -2474,11 +3055,13 @@ void main(){float mt=floor(m.x+.5);vec3 N=normalize(n),v=normalize(w-uCam);
     df+=lc*max(dot(N,P),0.)*62./(d2+30.);sp+=lc*pow(max(dot(r,P),0.),90.)*3.4;}}
   /* tiles bounce the ring light on to the paint; on the coast the sea does it */
   df+=uTunnel*vec3(1.,.52,.42)*(.16+.3*max(N.y,0.)+.12*abs(N.x))+uMoon.w*vec3(.5,.42,.8)*(.05+.10*hemi);
+  float kd=max(dot(N,uKey),0.);df+=uKeyC*kd*.85;sp+=uKeyC*(pow(max(dot(r,uKey),0.),60.)*2.2+pow(max(dot(r,uKey),0.),8.)*.10);
   c=base*(amb*(.2+.52*hemi)+df*1.1+.03);
-  vec3 e=envi(r);c+=e*(.10+.90*fr)*vec3(1.,.9,.95)+base*e*.22+sp;
+  vec3 e=envi(r);/* lacquer over candy: a hard clear reflection on top, a warm soft one in it */
+  c+=e*(.13+.87*fr)*vec3(1.,.92,.96)+base*e*.24+sp;
   c=mix(c,vec3(.012,.006,.018)+e*fr*.2,gr);
  }else if(mt<1.5){c=vec3(.016,.01,.024)+amb*.03+envi(r)*fr*.22;
- }else if(mt<2.5){vec3 e=envi(r);c=vec3(.012,.008,.03)+e*(.1+.9*fr);if(m.y>.9){c=vec3(.7,.03,.06)*(amb+.05)+e*fr;}
+ }else if(mt<2.5){vec3 e=envi(r);c=vec3(.006,.005,.016)+e*(.09+.9*fr)+uKeyC*pow(max(dot(r,uKey),0.),60.)*2.;A=uPass>1.5?1.:.40+.55*fr;if(m.y>.9){A=1.;c=vec3(.7,.03,.06)*(amb+.05)+e*fr;}
  }else if(mt<3.5){ /* louvred tail bar */
   float x=abs(l.x),q=(l.y-.60)/.235*6.;float f=fract(q),fw=fwidth(q);float lv=smoothstep(.3-fw,.3+fw,f);lv=mix(lv,.6,smoothstep(.4,1.,fw));
   float on=step(.6,l.y)*step(l.y,.835)*step(.3,x)*step(x,.925);
@@ -2486,21 +3069,33 @@ void main(){float mt=floor(m.x+.5);vec3 N=normalize(n),v=normalize(w-uCam);
   c=vec3(.014,.008,.02)+envi(r)*fr*.3;
   vec3 tl=mix(vec3(1.,.012,.035),vec3(1.,.26,.04),smoothstep(.82,.84,x))*(.95+uBrake*1.3+uBeat*.2);
   c=mix(c,tl*lv+vec3(.10,.0,.008),on*seg);
-  if(l.y<.585&&l.y>.44){c=vec3(.92,.035,.075)*(amb*1.1+.04)+envi(r)*(.06+.7*fr);}
+  if(l.y<.585&&l.y>.44){c=uPaint*(amb*1.1+.04)+envi(r)*(.06+.7*fr);}
  }else if(mt<4.5){vec2 q=m.yz-.5;float d=max(abs(q.x)*.9,abs(q.y));c=vec3(1.,.9,.68)*(mix(1.1,2.4,smoothstep(.5,.1,d))*uHead+uLit*3.)+vec3(.05);
  }else if(mt<5.5){ /* five-spoke rim, melting into a disc with speed */
   vec2 q=m.yz;float R=length(q),a=atan(q.y,q.x);float sp=smoothstep(.34,.5,abs(fract(a/6.2832*5.)-.5)+(.5-R)*.05);sp=1.-sp;
   sp=mix(sp,.55,uSpin);float rim=smoothstep(.86,.9,R),hub=1.-smoothstep(.2,.24,R);float met=max(max(sp*step(.2,R),rim),hub);
   c=mix(vec3(.012,.008,.02),vec3(.5,.47,.58)*(amb*1.0+.05)+envi(r)*.3,met);c+=vec3(0.,.75,1.)*rim*.05;
- }else if(mt<6.5){float x=abs(l.x);c=vec3(.92,.035,.075)*(amb+.05)+envi(r)*(.06+.8*fr);
+ }else if(mt<6.5){float x=abs(l.x);c=uPaint*(amb+.05)+envi(r)*(.06+.8*fr);
   if(l.y<.43&&x<.62){float g=smoothstep(.3,.45,abs(fract(l.y*34.)-.5));c=mix(vec3(.012),vec3(.05,.04,.06),g);}
   if(l.y<.43&&x>.44&&x<.6)c=vec3(1.,.82,.5)*(.5+.9*uHead);if(l.y>.4&&x>.64)c=vec3(1.,.4,.05)*(.4+.5*uHead);
  }else if(mt<7.5){float q=m.z*7.;float f=fract(q);c=mix(vec3(.006),vec3(.05,.018,.03)*(amb*3.+.2)+envi(r)*.22,smoothstep(.35,.5,f));if(abs(m.y)>.9)c=vec3(.8,.03,.06)*(amb+.06)+envi(r)*(.06+fr);
- }else if(mt<8.5){vec3 t=texture(uAtl,(vec2(2.,2.)+vec2(m.y,1.-m.z)*vec2(.98)+.01)/4.).rgb;c=t*.85;
+ }else if(mt<8.5){vec3 t=texture(uAtl,(vec2(2.,2.)+vec2(m.y,1.-m.z)*vec2(.98)+.01)/4.).rgb;c=uPaint.r>.7&&uPaint.g>.3?mix(vec3(.02,.01,.04),vec3(.1,.75,.9),step(.35,t.r))*.8:t*.85;
  }else if(mt<9.5){c=vec3(.014,.011,.02)*(1.+2.*hemi)+envi(r)*fr*.12;
- }else c=vec3(.4)*amb+envi(r)*.7;
+ }else if(mt<10.5){c=vec3(.4)*amb+envi(r)*.7;
+ }else if(mt<11.5){ /* the cabin: saddle leather, one driver, collar up */
+  c=(m.y>.5?vec3(.03,.02,.05):vec3(.34,.13,.08))*(amb*1.3+.10+uKeyC*max(dot(N,uKey),0.))+vec3(1.,.42,.12)*smoothstep(.55,-.30,l.z)*max(-N.z*.6+.4,0.)*.075;c+=skyG(.06)*pow(1.-nv,2.)*.35;
+ }else{ /* binnacle glow */
+  float t=m.y*9.;c=mix(vec3(1.,.42,.06),vec3(.1,.95,1.),step(.55,m.y))*(.35+1.1*step(.35,abs(fract(t)-.5))*step(.2,m.z)*step(m.z,.8));}
+ /* THE SHELL COMES OFF. A front runs down the car; behind it there is
+    only the drawing it was built from. */
+ if(uWire.x>.001){float fz=-2.7+5.4*uWire.x*1.02+sin(l.y*9.+uTime*2.)*.05,d=fz-l.z;
+  if(d>0.){vec3 an=abs(nl),q=l*vec3(4.,5.,3.3)+.25,fw=fwidth(q),g=abs(fract(q)-.5);vec3 L=smoothstep(vec3(.5)-fw*1.5-.02,vec3(.5)-fw*.35,g)*step(an,vec3(max(an.x,max(an.y,an.z))-.001))*step(an,vec3(.72))*clamp(.4/fw,0.,1.);
+   if(wh)L=vec3(max(smoothstep(.10,.03,abs(fract(atan(l.y-uWire.y,l.z-uWire.z)*2.864+uWire.w)-.5)),0.));
+   float k=max(L.x,max(L.y,L.z)),ed=smoothstep(.42,.0,d);vec3 wc=mix(vec3(0.,.9,1.),vec3(1.,.1,.9),smoothstep(-1.6,2.,l.z));
+   bool lamp=(mt>2.5&&mt<4.5)||mt>11.5;k=max(k,ed*.85);if(!lamp)c=vec3(.012,.002,.035)+wc*(k*(1.25+.35*uBeat)+pow(1.-nv,2.5)*.55)+vec3(1.,.8,1.)*ed*.8;A=1.;}
+  else c+=vec3(.2,.9,1.)*smoothstep(-.16,.0,d)*.9;}
  if(!wh)c+=vec3(1.,.0,.7)*uCar.z*(1.-smoothstep(.12,.42,l.y))*.05*(1.+uBeat);
- o=vec4(fogM(c,w),1.);}`;
+ o=vec4(fogM(c,w)*A,A);}`;
 
   /* LIGHT: every halo, streak, ring and network arc is one capsule. */
   S.linV = VCOM + `in vec2 aP;in vec4 iA,iB,iC;uniform vec2 uPx;uniform float uFl,uSeaY;out vec2 q;flat out vec4 c;flat out float ln,fg;uniform float uFog;
@@ -2539,9 +3134,10 @@ void main(){vec3 d=iA.xyz;vec3 f=vec3(0.,.04,-1.);vec3 r=d-f*dot(d,f);float pl=f
   S.starF = `in float e;in vec3 c;out vec4 o;uniform float uA;void main(){o=vec4(c*uA*(1.-e*e),0.);}`;
 
   /* headlight volumes: fog the beams instead of drawing cones on it */
-  S.coneV = `in vec3 aP,aN;uniform mat4 uVP,uMo;uniform vec3 uCam;out vec3 n,v;out float t;
-void main(){vec4 w=uMo*vec4(aP,1.);n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP.z-1.6)/17.;gl_Position=uVP*w;}`;
-  S.coneF = `in vec3 n,v;in float t;out vec4 o;uniform vec4 uCol;void main(){float f=abs(dot(normalize(n),v));o=vec4(uCol.rgb*uCol.a*f*f*pow(max(1.-t,0.),2.2)*smoothstep(0.,.02,t),0.);}`;
+  S.coneV = `in vec3 aP,aN;uniform mat4 uVP,uMo;uniform vec3 uCam;out vec3 n,v,wp;out float t;
+void main(){vec4 w=uMo*vec4(aP,1.);wp=w.xyz;n=mat3(uMo)*aN;v=normalize(uCam-w.xyz);t=(-aP.z-1.6)/17.;gl_Position=uVP*w;}`;
+  S.coneF = FNOISE + `in vec3 n,v,wp;in float t;out vec4 o;uniform vec4 uCol;uniform vec3 uAir;void main(){float f=abs(dot(normalize(n),v));
+ vec3 q=wp*.55+vec3(0.,uAir.x*.5,-uAir.y);float d=vnoise(q.xz+q.y*.7)*.65+vnoise(q.zy*2.3+q.x)*.5;d=mix(1.,d*d*2.6+.25,uAir.z);o=vec4(uCol.rgb*uCol.a*d*f*f*pow(max(1.-t,0.),2.2)*smoothstep(0.,.02,t),0.);}`;
 
   /* the sun taking the frame: opacity saturates outward from the disc */
   S.flrV = `out vec2 p;void main(){p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(p,0.,1.);}`;
@@ -2578,6 +3174,18 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     return { pos: new Float32Array(P), nrm: new Float32Array(N), mat: new Float32Array(Q) };
   }
 
+  /* catmull-rom through hand-placed stations keeps the wedge taut */
+  function spline(st, sub) {
+    var out = [];
+    for (var i = 0; i < st.length - 1; i++) for (var j = 0; j < sub; j++) {
+      var t = j / sub, a = st[Math.max(0, i - 1)], b = st[i], c = st[i + 1], d = st[Math.min(st.length - 1, i + 2)];
+      out.push(b.map(function (_, k) {
+        return 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+      }));
+    }
+    out.push(st[st.length - 1]);
+    return out;
+  }
   function carMesh() {
     var T = [];
     function tri(a, b, c) { T.push(a.slice(), b.slice(), c.slice()); }
@@ -2596,18 +3204,6 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), m, null, pop);
       quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), front === undefined ? m : front, null, pop);
     }
-    /* catmull-rom through hand-placed stations keeps the wedge taut */
-    function spline(st, sub) {
-      var out = [];
-      for (var i = 0; i < st.length - 1; i++) for (var j = 0; j < sub; j++) {
-        var t = j / sub, a = st[Math.max(0, i - 1)], b = st[i], c = st[i + 1], d = st[Math.min(st.length - 1, i + 2)];
-        out.push(b.map(function (_, k) {
-          return 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
-        }));
-      }
-      out.push(st[st.length - 1]);
-      return out;
-    }
     /* z, yBottom,wBottom, w,yLow, w2,yMid, wTop,yShoulder, wIn,yDeck, yCentre */
     var B = spline([
       [-2.26, .29, .58, .76, .35, .80, .43, .75, .485, .5, .50, .505],
@@ -2621,12 +3217,30 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       [1.27, .17, .80, 1.01, .29, 1.03, .64, .95, .94, .62, .915, .915],
       [1.80, .22, .78, 1.0, .34, 1.02, .66, .94, .94, .62, .925, .925],
       [2.14, .34, .74, .95, .42, .985, .66, .93, .90, .62, .905, .905]
-    ], 5);
-    function sec(s) { return [[0, s[1]], [s[2], s[1]], [s[3], s[4]], [s[5], s[6]], [s[7], s[8]], [s[9], s[10]], [0, s[11]]].map(function (q) { return [q[0], q[1], s[0]]; }); }
+    ], 7);
+    /* the seven hand-placed points of a section, rounded over: shoulders and
+       haunches roll instead of folding, the chines low down stay crisp */
+    var RS = 3;
+    function sec(s) {
+      var p = [[0, s[1]], [s[2], s[1]], [s[3], s[4]], [s[5], s[6]], [s[7], s[8]], [s[9], s[10]], [0, s[11]], [-s[9], s[10]]], o = [p[0], p[1], p[2]];
+      /* wheel arches: a lip of extra metal over each tyre */
+      var lip = .022 * Math.max(Math.exp(-Math.pow((s[0] + 1.33) / .36, 2)), Math.exp(-Math.pow((s[0] - 1.27) / .38, 2)));
+      for (var i = 2; i < 6; i++) for (var j = 0; j < RS; j++) {
+        if (i === 5 && j) break;
+        var t = j / RS, a = p[i - 1], b = p[i], c = p[i + 1], d = p[i + 2], q = [0, 1].map(function (k) {
+          var cr = .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t), ln = b[k] + (c[k] - b[k]) * t;
+          return ln + (cr - ln) * .85;
+        });
+        if (i === 2 && !j) continue; q[0] += lip * Math.max(0, 1 - Math.abs(q[1] - .62) / .2); o.push(q);
+      }
+      o.push(p[6]);
+      return o.map(function (q) { return [q[0], q[1], s[0]]; });
+    }
+    var SN = sec(B[0]).length;
     var i, j;
     for (i = 0; i < B.length - 1; i++) {
       var a = sec(B[i]), b = sec(B[i + 1]);
-      for (j = 0; j < 6; j++) {
+      for (j = 0; j < SN - 1; j++) {
         var m = j < 2 ? 1 : 0;
         quad(a[j], b[j], b[j + 1], a[j + 1], m);
         var f = function (p) { return [-p[0], p[1], p[2]]; };
@@ -2634,7 +3248,7 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       }
     }
     function cap(s, mat, flip) {
-      var p = sec(s), full = p.concat(p.slice(1, 6).reverse().map(function (q) { return [-q[0], q[1], q[2]]; }));
+      var p = sec(s), full = p.concat(p.slice(1, SN - 1).reverse().map(function (q) { return [-q[0], q[1], q[2]]; }));
       var c = [0, (s[1] + s[11]) / 2, s[0]];
       for (var i = 0; i < full.length; i++) {
         var u = full[i], v = full[(i + 1) % full.length];
@@ -2671,6 +3285,20 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       box(s * .5, .30, -1.33, .02, .75, .95, 1); box(s * .5, .35, 1.27, .02, .75, .95, 1);
       box(s * .15, .33, 2.16, .085, .085, .1, 10); box(s * .15, .33, 2.215, .06, .06, .01, 1);
     });
+    /* the cabin, all of it above the beam line because that is all you see */
+    [-.33, .33].forEach(function (x) { box(x, .86, .30, .40, .26, .10, 11); box(x, 1.0, .33, .20, .10, .07, 11); });
+    box(0, .855, -.42, 1.24, .09, .22, 11); quad([-.50, .865, -.30], [-.16, .865, -.30], [-.16, .925, -.33], [-.50, .925, -.33], 12); quad([-.10, .86, -.30], [.14, .86, -.30], [.14, .90, -.32], [-.10, .90, -.32], 12);
+    (function () { /* wheel, driver: head, collar, shoulders, one arm up */
+      function lump(cx, cy, cz, rx, ry, rz) {
+        var A = 10, C = 6; for (var i = 0; i < C; i++) for (var j = 0; j < A; j++) {
+          var p = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(function (q) { var e = (q[0] / C - .5) * 3.1416, a = q[1] / A * 6.2832; return [cx + Math.cos(e) * Math.cos(a) * rx, cy + Math.sin(e) * ry, cz + Math.cos(e) * Math.sin(a) * rz]; });
+          quad(p[0], p[1], p[2], p[3], 11, [[1, 0], [1, 0], [1, 0], [1, 0]]);
+        }
+      }
+      lump(-.33, 1.005, .12, .078, .092, .092); lump(-.33, 1.025, .145, .092, .085, .10); lump(-.33, .845, .15, .21, .085, .10);
+      lump(-.20, .87, -.06, .05, .045, .16);
+      for (var k = 0; k < 14; k++) { var a0 = k / 14 * 6.2832, a1 = (k + 1) / 14 * 6.2832, f = function (a, r) { return [-.33 + Math.cos(a) * r, .865 + Math.sin(a) * r * .92, -.20 + Math.sin(a) * r * .38]; }; quad(f(a0, .125), f(a1, .125), f(a1, .148), f(a0, .148), 11, [[1, 0], [1, 0], [1, 0], [1, 0]]); }
+    })();
     box(0, .33, 2.16, .085, .085, .1, 10); box(0, .33, 2.215, .06, .06, .01, 1);
     box(0, 1.275, 2.03, 1.86, .045, .36, 0); box(0, 1.302, 2.205, 1.86, .035, .03, 0);
     box(0, .175, -2.08, 1.56, .03, .26, 1); /* splitter */
@@ -2956,12 +3584,14 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
      THE MODULE
      ============================================================ */
   var gl = null, cv = null, P = null, R = null, gov = null, E = null, tex = null, rt = null, dead = false;
-  var MAXB = 760, MAXL = 1100, MAXS = 90, MAXP = 90;
+  var MAXB = 760, MAXL = 1500, MAXS = 90, MAXP = 90;
   var bx = [0, 1, 2, 3].map(function () { return new Float32Array(MAXB * 4); }), nb = 0;
   var li = [0, 1, 2].map(function () { return new Float32Array(MAXL * 4); }), nl = 0;
   var sg = [0, 1, 2].map(function () { return new Float32Array(MAXS * 4); }), ns = 0;
   var pm = [0, 1].map(function () { return new Float32Array(MAXP * 4); }), np = 0;
 
+  /* lux 2 everything, 1 a phone, 0 this machine has asked for mercy */
+  var act = null, lux = GL.coarse ? 1 : 2, lx = 1, nCore = 0, tbv = 0, beats = 0;
   function put(a, i, x, y, z, w) { i *= 4; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = w; }
   /* vis: 1 = standing there, 0 = still only haze. Things that come and go
      with the journey do it by thickening the air in front of them (plus a
@@ -2988,18 +3618,25 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
   }
 
   var PROGS = [['sky', 'skyV', 'skyF'], ['gnd', 'gndV', 'gndF'], ['road', 'roadV', 'roadF'], ['box', 'boxV', 'boxF'], ['sgn', 'sgnV', 'sgnF'], ['plm', 'plmV', 'plmF'], ['tun', 'tunV', 'tunF'],
-      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF'], ['flr', 'flrV', 'flrF']];
-  /* sixteen programs linked back to back is a visible freeze: hand them to
+      ['car', 'carV', 'carF'], ['lin', 'linV', 'linF'], ['rain', 'rainV', 'rainF'], ['star', 'starV', 'starF'], ['cone', 'coneV', 'coneF'], ['flr', 'flrV', 'flrF']].map(function (k) { return [k[0], S[k[1]], S[k[2]]]; });
+  nCore = PROGS.length;
+  /* the set pieces (acts.js): if that file is missing or broken the road is
+     still the road */
+  try { if (ACI.B3D_ACTS) { act = ACI.B3D_ACTS({ clamp: clamp, smooth: smooth, mix: mix, env: env, rnd: rnd, KM: KM, bake: bake, spline: spline, creased: creased, line: line, box: box, roadP: roadP, heading: function (s) { return -Math.atan(rsx(s)); }, VCOM: VCOM, FSKY: FSKY, FNOISE: FNOISE }); PROGS = PROGS.concat(act.PROGS); } } catch (e) { act = null; }
+  /* twenty programs linked back to back is a visible freeze: hand them to
      the driver first and only build once it says they are ready */
   function warm(done) {
-    GL.warm(gl, PROGS.map(function (k) { return [S[k[1]], S[k[2]]]; }).concat(GL.POST), function () {
+    GL.warm(gl, PROGS.map(function (k) { return [k[1], k[2]]; }).concat(GL.POST), function () {
       var i = 0, made = {};
       /* one program per task: where the driver can only compile in line, the
          page still gets to breathe (and scroll) between them */
       (function step() {
         if (i < PROGS.length && !gl.isContextLost()) {
           var k = PROGS[i++];
-          try { made[k[0]] = GL.prog(gl, S[k[1]], S[k[2]]); } catch (e) { done(new Error(k[0] + ' ' + e.message)); return; }
+          try { made[k[0]] = GL.prog(gl, k[1], k[2]); } catch (e) {
+            if (i <= nCore) { done(new Error(k[0] + ' ' + e.message)); return; }
+            if (window.console) console.warn('B3D acts', k[0], e.message); act = null; i = PROGS.length; /* a driver that chokes on the cast still gets the road */
+          }
           setTimeout(step, 0); return;
         }
         P = made; done();
@@ -3042,6 +3679,7 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     for (i = 0; i < m.nStar; i++) { var az = r() * 6.2832, y = Math.pow(r(), 1.25) * .97 + .015, h = Math.sqrt(1 - y * y); st.push(Math.sin(az) * h, y, Math.cos(az) * h, r()); }
     m.rain = GL.mesh(gl, P.rain, { aP: { data: qd, size: 2 }, iA: { data: new Float32Array(rn), size: 4, div: 1 } });
     m.star = GL.mesh(gl, P.star, { aP: { data: qd, size: 2 }, iA: { data: new Float32Array(st), size: 4, div: 1 } });
+    if (act) try { act.build(gl, P); } catch (e) { act = null; }
     tex = gl.createTexture(); paintAtlas();
     rt = null;
   }
@@ -3226,6 +3864,7 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     });
 
     landmarks(T, D, time, st);
+    if (act) { scn.tun = tun; act.dress(scn); }
 
     /* TRK 05 — the network: arcs over the road, node to node, each with a
        message in it. Full signal. */
@@ -3270,7 +3909,8 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     e = env(T, 2.9, 3.14, 3.92, 4.24);
     if (e > .01) {
       a = -1.21 + (T - 3.5) * .16; z = 250; x = Math.sin(a) * z; var zz = Math.cos(a) * z, y0 = seaY, H = 52;
-      box(x, y0, zz, 0, 70, 7, 46, 0, .035, .02, .07, 0, .3, 0, 0, e); box(x + 14, y0 + 5, zz + 4, 0, 34, 6, 30, 0, .035, .02, .07, 0, .8, 0, 0, e);
+      /* the rock: slabs at all angles, highest under the light */
+      for (i = 0; i < 13; i++) { var ra = i * 2.4, rr = i ? 7 + i * 2.5 : 0, rw = 21 - i * .75; box(x + Math.cos(ra) * rr, y0 - 5, zz + Math.sin(ra) * rr, 0, rw, 14.5 - i * .62 - rnd(i, 87) * 2.4, rw * .8, 0, .04, .024, .08, 0, ra + rnd(i, 88) * 2, 0, 0, e); }
       /* lighthouse body, then lattice mast */
       box(x, y0 + 7, zz, 0, 6, 17, 6, 0, .42, .36, .55, 0, .4, 0, 0, e); box(x, y0 + 12, zz, 0, 6.2, 4, 6.2, 0, .5, .05, .16, 0, .4, 0, 0, e); box(x, y0 + 24, zz, 0, 4, 3, 4, 0, 1.6, 1.3, .8, 1.2 * e, .4, 0, 0, e); box(x, y0 + 27, zz, 0, 5, 1.4, 5, 0, .3, .04, .1, 0, .4, 0, 0, e);
       for (i = 0; i < 7; i++) { var y1 = y0 + 28 + i * 3.6, ww = 2.6 * (1 - i / 9); line(x - ww, y1, zz, .5, ww * 2 * .85, 3.6, 0, 0, .8 * e, .25 * e, .5 * e, .6); line(x + ww, y1, zz, .5, -ww * 2 * .85, 3.6, 0, 0, .8 * e, .25 * e, .5 * e, .6); }
@@ -3284,14 +3924,6 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
           line(x + rx * Math.cos(g0) * rad, ty + Math.sin(g0) * rad, zz + rz * Math.cos(g0) * rad, .75, rx * (Math.cos(g1) - Math.cos(g0)) * rad, (Math.sin(g1) - Math.sin(g0)) * rad, rz * (Math.cos(g1) - Math.cos(g0)) * rad, 0, c[0] * al, c[1] * al, c[2] * al, .6);
         }
       }
-      /* the sweep: slow enough to be a lighthouse, never a flash */
-      for (k = 0; k < 2; k++) { var th = (st.rm ? .9 : time * .32) + k * 3.1416; for (i = 0; i < 5; i++) { var d0 = 4 + i * 26; line(x + Math.cos(th) * d0, y0 + 25.5, zz + Math.sin(th) * d0, 2 + i * 2.2, Math.cos(th) * 26, 0, Math.sin(th) * 26, 0, .30 * e / (1 + i * .8), .26 * e / (1 + i * .8), .2 * e / (1 + i * .8), 0); } }
-    }
-    /* TRK 06: the place we were going, standing in the light */
-    e = env(T, 4.7, 5.0, 6, 7);
-    if (e > .01) for (i = 0; i < 34; i++) {
-      k = i & 1 ? 1 : -1; x = k * (64 + (i >> 1) * 17 + rnd(i, 91) * 9); w = 11 + rnd(i, 92) * 12; h = (12 + rnd(i, 93) * 30 + (k > 0 ? 54 : 30) * Math.exp(-Math.pow((Math.abs(x) - 165) / 48, 2)) * (.5 + .5 * rnd(i, 97)));
-      box(x, -2, 760 - rnd(i, 94) * 60, 0, w, h, w, 0, .06, .008, .09, 0, 0, 0, 0, e);
     }
   }
 
@@ -3300,15 +3932,18 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
      ============================================================ */
   var W = 2, H = 2, spin = 0, lastD = null, hit = { x: -999, y: -999, s: 0 }, moon = [0, 0, 0, 0], lean = 0, sm = { sp: 0 };
   function common(p, vp, eye, T, D, time, beat, mir) {
-    p.use().set({ uVP: vp, uCam: eye, uPh: ph, uAmp: amp, uT: T, uD: D, uTime: time, uMir: mir, uFog: mood[1], uGlow: [mood[5], mood[6], mood[7], mood[8]], uSun: sun, uMoon: moon, uBeat: beat, uTunnel: tun.a, uBlur: sm.blur, uRes: res });
+    p.use().set({ uVP: vp, uCam: eye, uPh: ph, uAmp: amp, uT: T, uD: D, uTime: time, uMir: mir, uFog: mood[1], uGlow: [mood[5], mood[6], mood[7], mood[8]], uSun: sun, uMoon: moon, uBeat: beat, uTunnel: tun.a, uBlur: sm.blur, uRes: res, uFold: act ? act.cue.fold : 0, uBeats: beats });
     if (p.u('uS')) { gl.uniform3fv(p.u('uS'), skC); gl.uniform1fv(p.u('uSt'), skT); }
   }
-  var sun = [0, .1, 0, 0], res = [2, 2];
+  var sun = [0, .1, 0, 0], res = [2, 2], RED = [.92, .035, .075], PEARL = [.80, .78, .92], NOKEY = [0, 1, 0], DARK = [0, 0, 0];
+  /* what the acts get to know about this frame */
+  var scn = { common: function (p, mir) { common(p, scn.vp, scn.eye, scn.T, scn.D, scn.time, scn.beat, mir); } };
 
   function render(T, time, st) {
     if (!gl || dead || gl.isContextLost()) return false;
     st = st || {}; W = st.W || innerWidth; H = st.H || innerHeight;
     gov.fit(cv, W, H);
+    if (ACI.B3D.clock !== undefined) time = ACI.B3D.clock;
     var w = cv.width, h = cv.height, asp = w / h, port = asp < .82, dt = st.dt || 0;
     var Tc = T; if (st.place !== undefined && !st.rm) T = st.place; /* Tc: where the tape is; T: where the car is */
     var D = st.d === undefined ? T * KM : st.d, rm = !!st.rm, beat = rm ? .3 : (st.bass || 0);
@@ -3318,6 +3953,14 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     var spd = Math.abs(st.v || 0); /* metres per second, scroll included */
     var k = rm ? 1 : Math.min(1, dt * 5); sm.sp += (spd - sm.sp) * k; if (rm) sm.sp = 26;
     sm.blur = rm ? .05 : clamp((sm.sp - 30) / 150, 0, 1);
+    /* nitro: a third of a second to arrive, one to let go */
+    var tw = ACI.B3D.nitro !== undefined ? ACI.B3D.nitro : (st.turbo && !rm ? 1 : 0); tbv = ACI.B3D.nitro !== undefined ? tw : tbv + (tw - tbv) * Math.min(1, dt * (tw > tbv ? 5 : 2)); if (tbv < .003 || rm) tbv = 0;
+    sm.blur = Math.max(sm.blur, tbv * .85);
+    /* the record's own beat where there is one, the same tempo where there is not */
+    beats = rm ? .3 : (st.beats === undefined ? time * 104 / 60 : st.beats) % 4096;
+    /* extras go for good the first time this machine has to shrink the picture */
+    if (lux && gov.scale() < .74 * Math.min(1, devicePixelRatio || 1) && !(GL.force && /glq=/.test(location.search))) lux = 0;
+    lx = lux ? 1 : Math.max(0, lx - (rm ? 1 : dt * .7)); /* they leave, they do not vanish */
     res = [w, h];
 
     /* where the car is: right lane until the road runs out of lanes, then
@@ -3336,7 +3979,7 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     var eye = [tg[0] - fx * ob - fz * or, tg[1] + Math.sin(el) * dist, tg[2] - fz * ob + fx * or];
     var jx = (Math.sin(time * 31) + Math.sin(time * 47.3)) * .006 * sh, jy = (Math.sin(time * 37.7) + Math.sin(time * 53.1)) * .008 * sh;
     eye[0] += jx; eye[1] = Math.max(eye[1] + jy, tg[1] - c.ty + .42);
-    var fov = (c.fov + sm.blur * 13 + (st.turbo ? 5 : 0)) * D2R; if (port) fov = Math.min(1.22, fov * 1.22);
+    var fov = (c.fov + sm.blur * 13 + tbv * 15) * D2R; if (port) fov = Math.min(1.22 + tbv * .2, fov * 1.22);
     var tanF = Math.tan(fov / 2), sx = c.sx, sy = c.sy;
     var near = .2, pr = M.persp(fov, asp, near, 3200); pr[8] = -sx; pr[9] = -sy;
     lean += ((-rsx(30) + rsx(0)) * .25 - lean) * (rm ? 1 : Math.min(1, dt * 2));
@@ -3354,6 +3997,7 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
 
     var fwd = -fw3[2] / Math.hypot(fw3[0], fw3[2] || .001), hi = 90 + 650 * smooth((fwd + 1.05) / 1.5), lo = -(90 + 650 * smooth((1.05 - fwd) / 1.5));
     if (GL.coarse) { hi *= .85; lo *= .85; }
+    scn.T = T; scn.D = D; scn.time = time; scn.rm = rm; scn.port = port; scn.eye = eye; scn.vp = vp; scn.cu = cu; scn.cs = cs; scn.sea = seaY; scn.beat = beat; scn.sp = sm.sp; scn.tb = tbv; scn.blur = sm.blur; scn.lux = lux; scn.lx = lx; scn.fog = mood[1]; scn.look = Math.atan2(fw3[0], -fw3[2]); scn.asp = asp;
     dress(T, D, time, { rm: rm, blur: sm.blur, bass: beat }, eye, lo, hi);
 
     /* car matrix: follow the tarmac, sit on the springs */
@@ -3367,7 +4011,9 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     var pop = rm ? 1 : head, lit = st.lit || 0;
     /* >0: the headlamps look into the lens; <0: the tail bar does */
     var facing = fw3[0] * Math.sin(yaw) + fw3[2] * Math.cos(yaw);
-    if (carOn) carLights(cu, cs, head, lit, facing, beat, T, st);
+    if (carOn) carLights(cu, cs, head, lit, facing, beat, T, st, time, rm);
+    var Q = act ? act.cue : null, riv = Q && Q.riv ? rival(Q, facing, st) : null;
+    if (tbv > .01 && Q && Q.spot < tbv) { Q.spot = tbv; Q.su = cu; Q.ss = cs - 4.6; }
 
     upload(E.box, bx); upload(E.lin, li); upload(E.sgn, sg); upload(E.plm, pm);
 
@@ -3378,15 +4024,27 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       if (ns) { common(P.sgn, vp, eye, T, D, time, beat, mir); P.sgn.tex('uAtl', 0, tex); E.sgn.draw(undefined, ns); }
       if (np) { common(P.plm, vp, eye, T, D, time, beat, mir); E.plm.draw(undefined, np); }
       if (tun.on) { common(P.tun, vp, eye, T, D, time, beat, mir); P.tun.set({ uTun: [tun.s, TUN_L] }); E.tun.draw(); }
-      if (carOn) {
+      if (act && (mir > 0 || lux)) act.solids(scn, mir);
+      if (carOn) drawCar(mir, mir > 0 ? 0 : 2);
+      if (riv && (mir > 0 || lux)) drawRival(mir);
+    }
+    /* pass 0 the shell and the cabin, 1 the glass over them, 2 (the mirror)
+       both at once with the glass painted black */
+    function drawCar(mir, pass) {
         var mm = mir > 0 ? mo3 : mirM;
         common(P.car, vp, eye, T, D, time, beat, mir);
+        P.car.set({ uPass: pass, uPaint: RED, uWire: [Q ? Q.wire : 0, 0, 0, 0], uKey: Q ? Q.key : NOKEY, uKeyC: Q ? Q.keyC : DARK });
         P.car.tex('uAtl', 0, tex).set({ uMo: mm, uPop: pop, uHead: head, uBrake: brk, uLit: lit, uSpin: clamp(sm.sp / 45, 0, 1) * (rm ? .3 : 1), uCar: [cu, cs, 1 - .4 * smooth((T - 5.2) / .4), 0],
           uCp: cp, uFwd: [-Math.sin(yaw), 0, -Math.cos(yaw)], uRgt: [Math.cos(yaw), 0, -Math.sin(yaw)], uLampA: [lampD, 0, Math.round((D + lampD) / LAMP) & 1, lampK] });
         P.car.set({ uWheel: 0, uWh: [0, 0, 0, 0] }); E.car.draw();
-        P.car.set({ uWheel: 1 });
-        [[.86, -1.33], [-.86, -1.33], [.875, 1.27], [-.875, 1.27]].forEach(function (q) { P.car.set({ uWh: [q[0], q[1], spin, 1] }); E.whl.draw(); });
-      }
+        if (pass !== 1) wheels(spin, Q ? Q.wire : 0);
+    }
+    function wheels(sp, wire) { P.car.set({ uWheel: 1 }); WHEEL.forEach(function (q) { P.car.set({ uWh: [q[0], q[1], sp, 1], uWire: [wire, .335, q[1], sp * .159] }); E.whl.draw(); }); }
+    function drawRival(mir) {
+      common(P.car, vp, eye, T, D, time, beat, mir);
+      P.car.tex('uAtl', 0, tex).set({ uMo: mir > 0 ? riv.m : riv.r, uPass: 2, uPaint: PEARL, uWire: [0, 0, 0, 0], uKey: NOKEY, uKeyC: DARK, uPop: 1, uHead: Q.rh, uBrake: Q.rh - 1, uLit: 0, uSpin: clamp(sm.sp / 45, 0, 1),
+        uCar: [Q.ru, Q.rs, 0, 0], uCp: riv.p, uFwd: [-Math.sin(riv.y), 0, -Math.cos(riv.y)], uRgt: [Math.cos(riv.y), 0, -Math.sin(riv.y)], uLampA: [lampD, 0, Math.round((D + lampD) / LAMP) & 1, lampK], uWheel: 0, uWh: [0, 0, 0, 0] });
+      E.car.draw(); wheels(spin * 1.01, 0);
     }
     function lights(mir, px) {
       common(P.lin, vp, eye, T, D, time, beat, mir); P.lin.set({ uPx: px, uFl: px[1] / tanF, uSeaY: seaY }); if (nl) E.lin.draw(undefined, nl);
@@ -3398,26 +4056,32 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     solids(-1);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     lights(-1, [ref.w / 2, ref.h / 2]);
+    if (act && lux) act.holo(scn, -1);
     gl.disable(gl.BLEND); gl.depthMask(true);
 
     R.begin(w, h);
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     solids(1);
     common(P.road, vp, eye, T, D, time, beat, 1);
-    P.road.tex('uRef', 0, ref.t).set({ uDs0: -lo + 40, uDs1: hi + 40, uCar: [cu, cs, carOn ? 1 : 0, 0], uHead: carOn ? head * (1 - .5 * smooth((T - 4.6) / .4)) : 0 });
+    P.road.tex('uRef', 0, ref.t).set({ uDs0: -lo + 40, uDs1: hi + 40, uCar: [cu, cs, carOn ? 1 : 0, 0], uHead: carOn ? head * (1 - .5 * smooth((T - 4.6) / .4)) : 0,
+      uSpot: Q ? [Q.su || 0, Q.ss || 0, tbv > .01 && tbv > Q.spot - .01 ? 5.5 : 3.4, Q.spot] : [0, 0, 1, 0], uSpotC: tbv > .01 ? [.20, .17, .8] : [.62, .70, .95] });
     E.road.draw();
     common(P.gnd, vp, eye, T, D, time, beat, 1);
     /* one hundred rows of lattice, spent where the lens is looking */
     var rows = Math.round(mix(-92, -8, clamp((fwd + .75) / 1.5, 0, 1)));
-    P.gnd.tex('uRef', 0, ref.t).set({ uRow: rows, uSea: seaY }); E.gnd.draw();
+    P.gnd.tex('uRef', 0, ref.t).set({ uRow: rows, uSea: seaY, uBio: env(T, 2.95, 3.12, 3.9, 4.2) }); E.gnd.draw();
     /* sky last among opaques: most of it is already hidden */
     common(P.sky, vp, eye, T, D, time, beat, 1);
-    P.sky.set({ uRay: [tanF * asp, tanF, sx, sy], uR: rt3, uU: up3, uF: fw3, uCloud: [mood[9], mood[10]] }); GL.quad(gl);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+    P.sky.set({ uRay: [tanF * asp, tanF, sx, sy], uR: rt3, uU: up3, uF: fw3, uCloud: [mood[9], mood[10]], uBolt: Q ? [Q.bx || 0, Q.bz || 0, Q.bolt] : DARK, uHaze: rm ? .4 : smooth((T - 4.7) / .3) }); GL.quad(gl);
+    gl.enable(gl.BLEND);
+    if (carOn) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); drawCar(1, 1); }
+    gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
     var stars = env(T, .75, 1.6, 4.9, 5.5) * mix(.35, 1, smooth((T - 2.75) / .4)) * (1 - tun.a);
     if (stars > .01) { common(P.star, vp, eye, T, D, time, beat, 1); P.star.set({ uPx: [w / 2, h / 2], uWarp: rm ? env(T, 4.0, 4.5, 4.9, 5.4) * .35 : env(T, 3.95, 4.42, 4.75, 5.35) * (.35 + .65 * sm.blur), uA: stars * .95 }); E.star.draw(undefined, E.nStar); }
     lights(1, [w / 2, h / 2]);
-    if (carOn && head > .02) { P.cone.use().set({ uVP: vp, uMo: mo3, uCam: eye, uCol: [1, .84, .58, head * (.085 + mood[1] * 14) * (1 + lit) * (1 - .5 * smooth((T - 4.4) / .4))] }); E.cone.draw(); }
+    scn.px = [w / 2, h / 2]; scn.fl = h / 2 / tanF;
+    if (act) { act.glow(scn); act.holo(scn, 1); }
+    if (carOn && head > .02) { P.cone.use().set({ uAir: [time % 600, D % 5000 * .55, .85], uVP: vp, uMo: mo3, uCam: eye, uCol: [1, .84, .58, head * (.10 + mood[1] * 17) * (1 + lit) * (1 - .5 * smooth((T - 4.4) / .4))] }); E.cone.draw(); }
     var rain = env(T, .72, .98, 1.86, 2.06);
     if (rain > .01) {
       common(P.rain, vp, eye, T, D, time, beat, 1);
@@ -3435,10 +4099,11 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       P.flr.use().set({ uC: [sp[0] / sp[3], sp[1] / sp[3]], uAsp: asp, uK: [3.6 * Math.pow(gb, 2.6) * (1 - .84 * smooth(tail)), sg2, 0, 0] }); GL.quad(gl);
       gl.enable(gl.DEPTH_TEST);
     }
+    if (act) { gl.disable(gl.DEPTH_TEST); var sd = M.pt(vp, [eye[0], eye[1] + sun[0] * 900, eye[2] - 900]); act.over(scn, [sd[0] / sd[3], sd[1] / sd[3]]); gl.enable(gl.DEPTH_TEST); }
     gl.depthMask(true); gl.disable(gl.BLEND);
 
     var white = smooth((T - 5.86) / .18) * mix(.8, .06, smooth(tail));
-    R.end({ bloom: mood[2], thresh: .72, aberr: .005 + sm.blur * .016 + (st.turbo ? .006 : 0), vig: .42, grain: rm ? 0 : .022, t: time, expo: 1.06, fade: [1, .965, .79, white] });
+    R.end({ bloom: mood[2], thresh: .72, aberr: .005 + sm.blur * .012 + tbv * .013, barrel: -.10 * tbv, vig: .42 + .55 * tbv, grain: rm ? 0 : .022, t: time, expo: 1.06, fade: [1, .965, .79, white] });
 
     /* where the car ended up on screen, for the tap target */
     var q = M.pt(vp, [cp[0], cp[1] + .6, cp[2]]);
@@ -3446,7 +4111,21 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     return true;
   }
 
-  function carLights(u, s, head, lit, facing, beat, T, st) {
+  var WHEEL = [[.86, -1.33], [-.86, -1.33], [.875, 1.27], [-.875, 1.27]];
+  function rival(Q, facing, st) {
+    var p = roadP(Q.ru, 0, Q.rs), y = -Math.atan(rsx(Q.rs)), m = M.chain(M.trans(p[0], p[1], p[2]), M.rotY(y), M.rotX(Math.atan(rsy(Q.rs)))), k, h = Q.rh;
+    var back = clamp(-facing + .25, 0, 1) * h, front = clamp(facing, 0, 1) * h, b = clamp((sm.blur - .12) * 1.4, 0, 1);
+    for (k = -1; k <= 1; k += 2) {
+      line(Q.ru + k * .61 - .25, .72, Q.rs - 2.2, .55, .5, 0, 0, 1, .6 * back, .03 * h, .1 * back, 0);
+      line(Q.ru + k * .62, .72, Q.rs + 1.7, 1.0, 0, 0, 0, 1, (.14 + front) * h, (.15 + front * .95) * h, (.2 + front * 1.1) * h, 0);
+      line(Q.ru + k * .62, .5, Q.rs + 2.4, .75, k * 1.2, -.3, 15, 1, .13 * h, .15 * h, .2 * h, 0);
+      if (b > .01) line(Q.ru + k * .66, .72, Q.rs - 2.2, .14, 0, 0, -3 - 14 * b, 1, .9 * b, .05 * b, .3 * b, .35);
+      line(Q.ru + k * .95, .12, Q.rs - 1.6, .7, 0, 0, 3.2, 1, .0, .22 * h, .30 * h, 0);
+    }
+    return { m: m, r: M.chain(M.trans(0, p[1] * 2, 0), M.scale(1, -1, 1), m), p: p, y: y };
+  }
+
+  function carLights(u, s, head, lit, facing, beat, T, st, time, rm) {
     /* offsets follow the bend because the capsule itself is on the road */
     var back = clamp(-facing + .25, 0, 1), front = clamp(facing, 0, 1), q;
     var br = (1 + .6 * (st.brake || 0)) * (1 + beat * .2);
@@ -3456,12 +4135,26 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       line(u + q * .62, .72, s + 1.7, .75 + lit * .5, 0, 0, 0, 1, head * (.1 + front * .5 + lit), head * (.08 + front * .42 + lit * .9), head * (.06 + front * .3 + lit * .6), 0);
       if (front > .2) { line(u + q * .62 - 2.2, .72, s + 1.7, .1, 4.4, 0, 0, 1, .34 * front, .22 * front, .42 * front, 0); line(u + q * .62, .72, s + 1.7, 2.6, 0, 0, 0, 1, .16 * front, .11 * front, .1 * front, 0); }
     }
-    /* light trails off the tail bar once we are really moving */
-    var b = clamp((sm.blur - .12) * 1.4, 0, 1); if (b > .01) for (q = -1; q <= 1; q += 2) line(u + q * .66, .72, s - 2.2, .16, 0, 0, -3 - 16 * b, 1, 1.0 * b, .03 * b, .22 * b, .35);
+    /* braking: the bar flares sideways the way an old lens takes it */
+    var bk = (st.brake || 0) * back * (1 - smooth((T - 4.8) / .3)); if (bk > .02) { line(u - 2.6, .72, s - 2.25, .12, 5.2, 0, 0, 1, .8 * bk, .05 * bk, .12 * bk, 0); line(u - .8, .72, s - 2.25, 1.5, 1.6, 0, 0, 1, .26 * bk, .01, .03 * bk, 0); }
+    /* light trails: the tail bar written along the road it has just driven */
+    var b = clamp((sm.blur - .12) * 1.4, 0, 1), i, N = 7; if (b > .01) for (q = -1; q <= 1; q += 2) for (i = 0; i < N; i++) { var L = (3 + 19 * b) / N, f = b * Math.pow(1 - i / N, 1.4); line(u + q * (.66 + i * .015), .70 - i * .012, s - 2.25 - i * L, .15 + i * .03, 0, 0, -L, 1, 1.15 * f, .04 * f, .26 * f, .35); line(u + q * .9, .60, s - 2.2 - i * L, .05, 0, 0, -L, 1, 1.1 * f, .3 * f, .08 * f, .5); }
+    /* unburnt fuel: a pop or two in the pipes, now and then, more often when
+       you lift. Two seconds apart at the closest. */
+    if (!rm && T < 5.2) { var n0 = Math.floor(time / 2.3), t = time - n0 * 2.3, hot = rnd(n0, 411) < (st.brake > .3 ? .9 : (T > 1.95 && T < 3 ? .55 : .22)); if (hot) { t -= .5; var p = Math.exp(-Math.pow((t - .06) / .05, 2)) + .7 * Math.exp(-Math.pow((t - .27) / .045, 2)); if (p > .02) { flame(u, s, .55 * p, 1.3 * p, .62 * p, .18 * p, .5 * p); } } }
+    if (tbv > .02) { var j = .82 + .18 * Math.sin(time * 53) * Math.sin(time * 31); flame(u, s, 2.9 * tbv * j, .30 * tbv, .55 * tbv, 1.5 * tbv, tbv); line(u, .4, s - 2.4, 2.4, 0, 0, -1.6, 1, .12 * tbv, .16 * tbv, .5 * tbv, 0); }
+  }
+  /* three pipes, three tongues: colour outside, white in the throat */
+  function flame(u, s, len, r, g, b, core) {
+    for (var q = -1; q <= 1; q++) {
+      line(u + q * .15, .33, s - 2.24, .17, 0, .02 * len, -len * (q ? .86 : 1), 1, r, g, b, 0);
+      line(u + q * .15, .33, s - 2.24, .075, 0, .01 * len, -len * .55, 1, 1.4 * core, 1.35 * core, 1.6 * core, .35);
+    }
+    line(u, .36, s - 2.3, 1.1, 0, 0, 0, 1, r * .4, g * .4, b * .4, 0);
   }
 
   ACI.B3D = {
-    KM: KM, ready: false, place: 0, advance: advance, camAt: camAt, moodAt: function (T) { moodAt(T); return [].slice.call(skC).concat([].slice.call(skT), mood.slice(1)); }, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
+    KM: KM, cue: act ? act.cue : null, /* which act is on, and where in it: the app scores it */ ready: false, place: 0, advance: advance, camAt: camAt, moodAt: function (T) { moodAt(T); return [].slice.call(skC).concat([].slice.call(skT), mood.slice(1)); }, hit: hit, count: function () { return [nb, nl, ns, np]; }, /* against MAXB, MAXL, MAXS, MAXP */
     supported: function () { return GL.supported(); },
     /* init(canvas, {onReady, onFail, onLost, onRestored}) → bool. False means
        "stay 2D" at once; otherwise onReady or onFail follows when the shaders
@@ -4302,7 +4995,7 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       lastProgress = progress;
       routeFill.style.transform = 'scaleX(' + progress.toFixed(3) + ')';
     }
-    var endNow = T > 5.94;
+    var endNow = T > 5.7; /* the light takes the instruments first: amber on white reads as dirt */
     if (endNow !== atEnd) {
       atEnd = endNow;
       document.documentElement.classList.toggle('at-end', atEnd);
@@ -4459,7 +5152,9 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       st3.dt = dt; st3.turbo = turboLeft > 0;
       st3.lit = Math.max(0, st3.lit - dt * 0.75);
       st3.bass += (bassNow() - st3.bass) * Math.min(1, dt * 14);
+      st3.beats = beatsNow();
     }
+    foley(use3d === 2 && !RM ? B3D.cue : null);
 
     /* tape counter follows the scroll */
     var secs = Math.round(227 * clamp(curT / N, 0, 1));
@@ -4520,6 +5215,14 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     var x = (tapBins[1] + tapBins[2] + tapBins[3]) / 765;
     bassAvg += (x - bassAvg) * 0.02;
     return clamp(0.32 + (x - bassAvg) * 4, 0, 1);
+  }
+
+  /* how many beats into the record we are, as heard: the tunnel lights and
+     the nitro run on it. Undefined with the radio off (the set keeps time). */
+  function beatsNow() {
+    if (!AE.on || !radioTimer || !audioCtx || audioCtx.state !== 'running') return undefined;
+    var s16 = 15 / DRIVE.bpm;
+    return (radioStep - (radioNextT - audioCtx.currentTime) / s16) / 4;
   }
 
   var sceneIx = 0, lift = false, liftPending = false, runout = false, runoutPending = false, lastTapeOut = -9;
@@ -5154,6 +5857,48 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
       });
     });
   };
+  /* FOLEY for the set pieces. The picture keeps the cue sheet, so a sound can
+     only ever belong to something that is actually on screen. All of it sits
+     under the record. */
+  var fly = { jet: 9, bolt: 0, whale: -9, s2: -9 }, heliG = null;
+  function sweep(type, f0, f1, dur, peak, atk, delay, q) {
+    var t = audioCtx.currentTime + (delay || 0), s = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q || 0.8;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + atk); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + dur + 0.05);
+  }
+  function foley(c) {
+    if (!c) { /* motion off, or the 3D set has gone: nothing on screen, nothing in the air */
+      if (heliG && heliG.v) { heliG.v = 0; heliG.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2); }
+      return;
+    }
+    var live = audioCtx && AE.on && audioCtx.state === 'running';
+    var jt = c.jet ? c.jt : 9, s1 = c.splash > 0.2 ? c.s1 : -9, s2 = c.splash > 0.2 ? c.s2 : -9;
+    if (live) {
+      if (jt > -0.7 && jt < 0.2 && fly.jet <= -0.7) { sweep('lowpass', 2600, 160, 5, 0.42, 0.75, 0); sweep('bandpass', 1500, 260, 3.4, 0.16, 0.7, 0, 3); }
+      if (c.bolt > 0.3 && fly.bolt <= 0.3) { sweep('lowpass', 170, 55, 3.6, 0.5, 0.25, 1.1); sweep('lowpass', 320, 60, 1.8, 0.2, 0.05, 0.9); }
+      if (s1 > 0 && s1 < 0.4 && fly.whale <= 0) { /* one long note, bent the way they bend them */
+        var t = audioCtx.currentTime; [[196, 0.10], [294, 0.045]].forEach(function (v) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine';
+          o.frequency.setValueAtTime(v[0], t); o.frequency.exponentialRampToValueAtTime(v[0] * 2.1, t + 0.9); o.frequency.exponentialRampToValueAtTime(v[0] * 0.75, t + 2.6);
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v[1], t + 0.35); g.gain.exponentialRampToValueAtTime(0.0006, t + 2.8);
+          o.connect(g); g.connect(sfxBus); if (delaySend) g.connect(delaySend); o.start(t); o.stop(t + 2.9);
+        });
+        sweep('lowpass', 1400, 300, 1.6, 0.10, 0.08, 0);
+      }
+      if (s2 > 0 && s2 < 0.4 && fly.s2 <= 0) sweep('lowpass', 2000, 180, 2.6, 0.26, 0.06, 0.15);
+      /* rotor: noise chopped eleven times a second */
+      var h = c.heli ? c.sI : 0;
+      if (h > 0.05 && !heliG) {
+        var n = audioCtx.createBufferSource(), lp = audioCtx.createBiquadFilter(), chop = audioCtx.createGain(), lfo = audioCtx.createOscillator(), dep = audioCtx.createGain();
+        n.buffer = noiseBuf; n.loop = true; lp.type = 'lowpass'; lp.frequency.value = 230; chop.gain.value = 0.5; dep.gain.value = 0.5; lfo.frequency.value = 11;
+        heliG = audioCtx.createGain(); heliG.gain.value = 0; lfo.connect(dep); dep.connect(chop.gain); n.connect(lp); lp.connect(chop); chop.connect(heliG); heliG.connect(sfxBus); n.start(); lfo.start();
+      }
+      if (heliG && Math.abs(h - (heliG.v || 0)) > 0.02) { heliG.v = h; heliG.gain.setTargetAtTime(h * 0.24, audioCtx.currentTime, 0.2); }
+    }
+    fly.jet = jt; fly.bolt = c.bolt; fly.whale = s1; fly.s2 = s2;
+  }
   AE.rev = function () {
     if (!audioCtx || !AE.on || audioCtx.state !== 'running') return;
     var t = audioCtx.currentTime;
@@ -5171,6 +5916,8 @@ void main(){vec2 q=(p-uC)*vec2(min(uAsp,1.4),1.);float g=uK.x*exp(-dot(q,q)/(uK.
     o.connect(bp); bp.connect(g); g.connect(sfxBus);
     o.start(t); o.stop(t + 1.7);
     noiseVoice(t, 0.5, 'bandpass', 900, 1.2, 0.12, sfxBus);
+    /* the bottle opens, and stays open for as long as the picture does */
+    sweep('bandpass', 380, 3800, 4.2, 0.22, 0.25, 0, 1.4); sweep('lowpass', 420, 90, 2.4, 0.5, 0.03, 0);
   };
 
   /* ---------- FX toggle ---------- */

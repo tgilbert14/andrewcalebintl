@@ -372,7 +372,8 @@
     if (!k) {
       /* A page woken from prerender swaps its private copy of the storage for
          the real one a moment after it is told to wake. Ask again, briefly. */
-      if (late > 0) setTimeout(function () { arrive(late - 1); }, 25); else strike();
+      if (late > 0) setTimeout(function () { arrive(late - 1); }, 25);
+      else { strike(); if (document.readyState === 'complete') encore(); else addEventListener('load', encore); }
       return;
     }
     if (HERE === 'A') ss.set('aci_boot', '1'); /* they have seen this tape go in already */
@@ -394,9 +395,22 @@
       var end;
       if (ink) { end = fl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); }
       else { var n = anims.length; unfold(); end = anims[anims.length - 1]; anims.slice(n).forEach(function (a) { a.play(); }); }
-      end.onfinish = function () { strike(); tell('in', HERE, k.snd); };
+      end.onfinish = function () { strike(); tell('in', HERE, k.snd); encore(); };
       fl.style.pointerEvents = 'none'; /* the wheel is theirs again as soon as they can see */
     }
+  }
+  /* Showtime (src/fx/show.js) flipped the tape: Side B presses its own Play once
+     the picture has stood a moment. One shot, and only while it is fresh. */
+  function encore() {
+    var at = +ss.get('aci_play'); ss.del('aci_play');
+    if (HERE !== 'B' || !at || Date.now() - at > 30000 || still()) return;
+    var touched = false, evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'], hand = function (e) { if (e.isTrusted) touched = true; };
+    evs.forEach(function (n) { addEventListener(n, hand, { capture: true, passive: true }); });
+    setTimeout(function () {
+      evs.forEach(function (n) { removeEventListener(n, hand, true); });
+      var b = document.getElementById('playCue') || document.getElementById('cruiseBtn');
+      if (b && !touched && !document.hidden && b.getAttribute('aria-pressed') !== 'true') b.click();
+    }, 1600);
   }
   function unfold() {
     var off = function (a, b) { return function (t) { return { opacity: (1 - ss5(sg(t, REST + a, REST + b))).toFixed(4) }; }; }, E = REST + SWELL;

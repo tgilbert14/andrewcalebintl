@@ -125,30 +125,17 @@
     fxBtn.addEventListener('click', toggleFx);
   }
 
-  /* ---------- HUD clock + tape counter ---------- */
-  var hudClock = $('#hudClock');
-  var hudCounter = $('#hudCounter');
+  /* ---------- Clocks ---------- */
   var feedStamp = $('#feedStamp');
-  var fleetUtc = $('#fleetUtc');
-  var t0 = Date.now();
-  var spooling = false; /* rewind animation owns the counter while true */
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function fmtCounter(sec) { return Math.floor(sec / 3600) + ':' + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60); }
   function tickClock() {
     var d = new Date();
-    var h = d.getHours();
-    var ampm = h >= 12 ? 'PM' : 'AM';
-    var h12 = h % 12; if (h12 === 0) h12 = 12;
     var stamp = MONTHS[d.getMonth()] + ' ' + pad(d.getDate()) + ' ' + d.getFullYear();
-    if (hudClock) hudClock.textContent = ampm + ' ' + pad(h12) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + ' · ' + stamp;
     if (feedStamp) feedStamp.textContent = stamp;
-    var el = Math.floor((Date.now() - t0) / 1000);
-    if (hudCounter && !spooling) hudCounter.textContent = fmtCounter(el);
-    if (fleetUtc) fleetUtc.textContent = 'UTC ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
   }
   tickClock();
-  setInterval(tickClock, 1000);
+  setInterval(tickClock, 60000);
 
   /* ---------- Static burst (channel change) ---------- */
   var staticC = $('#staticfx');
@@ -176,10 +163,6 @@
     if (burstBusy) { burstEnd = Math.max(burstEnd, now0 + hold); if (done) done(); return; }
     burstBusy = true;
     burstEnd = now0 + hold;
-    /* a tracking roll caught mid-shake would fight this: let go of the page */
-    var pg = $('#page'), at = $('#autotrack');
-    if (pg) pg.classList.remove('hjitter');
-    if (at && !spooling) at.classList.remove('on');
     hush();
     staticC.style.opacity = '0';
     staticC.classList.add('on');
@@ -241,10 +224,8 @@
      distance (square root: far is longer, never slow), pulls away gently and
      spends most of its time landing. The world behind it flies on the same
      curve. Returns the duration, 0 for a plain cut. */
-  var lastWheel = -999, lastScroll = -9999;
+  var lastWheel = -999;
   window.addEventListener('wheel', function () { lastWheel = performance.now(); }, { passive: true });
-  window.addEventListener('scroll', function () { lastScroll = performance.now(); }, { passive: true });
-  function travelling() { return performance.now() - lastScroll < 900; }
   function glideTo(target, done) {
     var de = document.documentElement;
     var margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
@@ -327,6 +308,7 @@
   }
   /* Everything that says which channel is on changes here, together, once */
   function light(sec) {
+    if (sec && !sec.dataset.ch) sec = $('#arcade'); /* the end of the tape is still the last channel */
     if (!sec || sec === litEl) return;
     litEl = sec;
     var ch = sec.dataset.ch, acc = sec.dataset.accent;
@@ -382,76 +364,15 @@
        taller than the screen can never reach 35% and used to stay unlit. */
     }, { rootMargin: '-42% 0px -57% 0px', threshold: 0 });
     $$('[data-ch][id]').forEach(function (s) { io.observe(s); });
+    /* The End key lands on open sky and the footer, where no channel crosses
+       that line: the dial would keep whatever it said at take-off. */
+    new IntersectionObserver(function (es) {
+      if (es[es.length - 1].isIntersecting) { hereEl = $('#arcade'); if (!glide) light(hereEl); }
+    }, { rootMargin: '0px 0px -28% 0px' }).observe($('.footer'));
   } catch (e) {}
   placeInk(true);
   try { new ResizeObserver(function () { placeInk(true); }).observe(navEl); } catch (e) {}
   try { document.fonts.ready.then(function () { placeInk(true); }); } catch (e) {}
-
-  /* ---------- Card title scramble ---------- */
-  var GLYPHS = '#$%&@/\\<>=+*';
-  var scrambleFns = [];
-  $$('[data-scramble]').forEach(function (el) {
-    var real = el.textContent;
-    var busy = false;
-    function scramble() {
-      if (busy || RM) return;
-      busy = true;
-      var frame = 0, total = 11;
-      addTask(function () {
-        frame++;
-        var reveal = Math.floor((frame / total) * real.length);
-        var out = '';
-        for (var i = 0; i < real.length; i++) {
-          if (i < reveal || real[i] === ' ') out += real[i];
-          else out += GLYPHS[(Math.random() * GLYPHS.length) | 0];
-        }
-        el.textContent = out;
-        if (frame >= total) { el.textContent = real; busy = false; return false; }
-      });
-    }
-    scrambleFns.push(scramble);
-    var card = el.closest('.monitor') || el;
-    card.addEventListener('mouseenter', scramble);
-  });
-  /* Touch users never hover: run the scramble cascade once when the channels
-     grid first scrolls into view. */
-  try {
-    var chSec = document.getElementById('channels');
-    if (chSec && scrambleFns.length) {
-      var sio = new IntersectionObserver(function (es) {
-        es.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          sio.disconnect();
-          scrambleFns.forEach(function (fn, i) { setTimeout(fn, i * 110); });
-        });
-      }, { threshold: 0.25 });
-      sio.observe(chSec);
-    }
-  } catch (e) {}
-
-  /* ---------- Heavy tracking roll scheduler ---------- */
-  var band = $('#trackband');
-  var autotrack = $('#autotrack');
-  var page = $('#page');
-  function scheduleRoll() {
-    if (!band) return;
-    setTimeout(function () {
-      if (!RM && !document.hidden && !fxBusy() && !travelling()) {
-        band.classList.remove('hm', 'hc', 'hy');
-        band.classList.add(['hm', 'hc', 'hy'][(Math.random() * 3) | 0]);
-        band.classList.add('heavy');
-        if (page) page.classList.add('hjitter');
-        if (autotrack) autotrack.classList.add('on');
-        setTimeout(function () {
-          band.classList.remove('heavy');
-          if (page) page.classList.remove('hjitter');
-          if (autotrack) autotrack.classList.remove('on');
-        }, 1700);
-      }
-      scheduleRoll();
-    }, 17000 + Math.random() * 21000);
-  }
-  scheduleRoll();
 
   /* ---------- Pointer parallax (hero, fine pointers only) ---------- */
   var hero = $('.hero');
@@ -823,7 +744,13 @@
   function npUpdate() {
     emit('track');
     if (intercepting) return; /* the numbers station owns the ticker */
-    if (npText) npText.textContent = 'NOW PLAYING: ' + TRACK_DEFS[trackIdx].title + ' · ACI SKYWAVE 99.9';
+    if (npText) npText.textContent = 'Now Playing: ' + TRACK_DEFS[trackIdx].title;
+  }
+  /* A record gets 75 s, counted from when it went on: one picked by hand must
+     not be pulled off by a clock that was started for the one before. */
+  function rotate() {
+    clearInterval(trackTimer);
+    trackTimer = setInterval(function () { pendingTrack = (trackIdx + 1) % TRACK_DEFS.length; }, 75000);
   }
   var radioCueT = 0; /* a downbeat someone else is counting in to (ACI.radio.cue) */
   var radioFarT = 0; /* until then, book notes well ahead: see schedule() */
@@ -841,9 +768,7 @@
     musicBus.gain.setTargetAtTime(intercepting ? 0.07 : 0.5, audioCtx.currentTime, 0.12);
     radioTimer = setInterval(schedule, 25);
     npUpdate();
-    trackTimer = setInterval(function () {
-      pendingTrack = (trackIdx + 1) % TRACK_DEFS.length;
-    }, 75000);
+    rotate();
     itcArm();
   }
   /* Debug/tuning hook: skip to the next record immediately */
@@ -1105,29 +1030,12 @@
     return function (p) { if (pan) pan.pan.value = Math.max(-1, Math.min(1, p)); };
   };
 
-  /* ---------- Rewind button: spool the tape counter back to 0:00:00 ---------- */
+  /* ---------- Rewind button ---------- */
   var rew = $('#rewBtn');
   if (rew) rew.addEventListener('click', function () {
     rew.classList.remove('blink');
-    /* the counter spools for exactly as long as the tape travels */
     var spoolMs = tuneTo($('#top')) || 1100;
     burst('CH 01', 'SIGNAL', null, spoolMs * 0.86);
-    if (RM) { t0 = Date.now(); return; }
-    if (autotrack) { autotrack.textContent = '◀◀ REW'; autotrack.classList.add('on'); }
-    var el0 = Date.now() - t0;
-    var startT = null;
-    spooling = true;
-    addTask(function (t) {
-      if (startT === null) startT = t;
-      var k = Math.min((t - startT) / spoolMs, 1);
-      if (hudCounter) hudCounter.textContent = fmtCounter(Math.floor(el0 * (1 - k) / 1000));
-      if (k >= 1) {
-        t0 = Date.now();
-        spooling = false;
-        if (autotrack) { autotrack.classList.remove('on'); autotrack.textContent = 'Auto Tracking'; }
-        return false;
-      }
-    });
   });
 
   /* ---------- Cheat code: degauss + the car ---------- */
@@ -1270,7 +1178,7 @@
 
     /* Country hover: neon-blue highlight + region readout */
     var regionEl = $('#fleetRegion');
-    var REGION_DEFAULT = 'TRK CH-02 :: Fleet';
+    var REGION_DEFAULT = '';
     var litCountry = null;
     countriesG.addEventListener('pointerover', function (e) {
       var p = e.target.closest('.m-country');
@@ -1569,7 +1477,7 @@
         + (hub ? ' <span class="h">' + hub + '</span>' : '');
       /* remove BEFORE append so document height never pulses (scroll anchoring) */
       var lines = logEl.querySelectorAll('.ll');
-      if (lines.length >= 5) lines[0].remove();
+      if (lines.length >= 3) lines[0].remove();
       logEl.appendChild(line);
       lines = logEl.querySelectorAll('.ll');
       for (var i = 0; i < lines.length - 1; i++) lines[i].classList.add('old');
@@ -1803,7 +1711,8 @@
   } catch (e) {}
 
   /* ============================================================
-     THE CAR — random cadence + cheat code, transform-only
+     THE CAR — the cheat code's reward, transform-only. (It used to
+     turn up unasked and park across the controls.)
      ============================================================ */
   var carLane = $('#carLane'), car = $('#car');
   var wFs = $('#wFs'), wRs = $('#wRs');
@@ -1855,12 +1764,6 @@
       } catch (err) { parkCar(); return false; }
     });
   }
-  (function schedCar() {
-    setTimeout(function () {
-      if (!RM && !document.hidden) driveBy(false);
-      schedCar();
-    }, 45000 + Math.random() * 45000);
-  })();
 
   /* ============================================================
      BROADCAST-DAY SEED — shared by ACI TEXT P500, the traffic
@@ -2213,7 +2116,7 @@
      CH 06 — THE TRAFFIC DESK
      Structured intake over the same honest mailto: the desk
      live-composes the message into #btnRec's href and a co-equal
-     [Copy Transmission] key. It promises filing, never receipt.
+     Copy Transmission key. It promises filing, never receipt.
      ============================================================ */
   (function () {
     var form = $('#deskForm');
@@ -2337,9 +2240,9 @@
       var c = compose();
       var full = 'TO: ' + ADDR + '\nSUBJECT: ' + c.subj + '\n\n' + c.body;
       var ok = function () {
-        copyTx.textContent = '[Transmission Copied]';
+        copyTx.textContent = 'Transmission Copied';
         if (statusEl) statusEl.textContent = 'Transmission copied — paste it into any mail client.';
-        setTimeout(function () { copyTx.textContent = '[Copy Transmission]'; }, 2200);
+        setTimeout(function () { copyTx.textContent = 'Copy Transmission'; }, 2200);
       };
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2468,6 +2371,17 @@
   ACI.emit = emit;
   ACI.rm = function () { return RM; };
   ACI.addTask = addTask;
+  /* The house flight, for src/fx/show.js: carry the page to an element, middle
+     of the screen where it fits, with the dial following its channel. */
+  ACI.travel = function (el) {
+    var sec = el.closest('[data-ch]') || el, room = document.documentElement.clientHeight, was = el.style.scrollMarginTop;
+    el.style.scrollMarginTop = Math.max(sec === el ? 0 : 76, (room - el.offsetHeight) / 2) + 'px';
+    var ms = glideTo(el, function (arrived) { if (arrived) hereEl = sec; light(hereEl || sec); });
+    el.style.scrollMarginTop = was; /* read once, at take-off */
+    light(sec);
+    return ms;
+  };
+  ACI.halt = function () { if (glide) glide.stop(false); };
   ACI.burst = burst;
   ACI.log = function (m) { if (window.__aciLog) window.__aciLog(m); };
   ACI.store = store;
@@ -2484,7 +2398,14 @@
     tune: function (i) {
       i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
       if (!radioTimer) { trackIdx = i; emit('track'); return; }
-      pendingTrack = i; radioStep = 0;
+      pendingTrack = i; radioStep = 0; rotate();
+    },
+    /* ms from now to the grid line (every `steps` sixteenths) nearest `ms`:
+       whatever is timed with it cuts on the beat of the record that is on */
+    beatIn: function (ms, steps) {
+      if (!radioTimer || !audioCtx || audioCtx.state !== 'running') return ms;
+      var g = SPB * steps, at = radioNextT - (radioStep % steps) * SPB, want = audioCtx.currentTime + ms / 1000;
+      return Math.max(0, (at + Math.round((want - at) / g) * g - audioCtx.currentTime) * 1000);
     },
     intercept: function () { return window.__aciIntercept(); }
   };

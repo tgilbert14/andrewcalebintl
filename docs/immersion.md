@@ -86,6 +86,26 @@ pointers, Tab and the radio primer. `html.bt-on` holds back hero, nav and HUD,
 If `world.js` moves the hero's horizon or sun, the matching numbers are `uF` in
 `boot.js`. Loudness is `LEVEL` in the same file.
 
+## Showtime (`src/fx/show.js`)
+
+"Play the Whole Tape" (hero, Remote, `P` while the Remote is open): the site
+performs Side A in about 100 s, flips the tape, and Side B drives to its end card.
+
+- **One list** of cues, `write()`, and one timer. `d` is the hold in seconds, `when`
+  skips a cue whose module is not up, `cap` is the lower third (existing facts only).
+  Waits are rounded to half a bar with `ACI.radio.beatIn(ms, sixteenths)`.
+- **It performs, it does not reimplement.** Hooks: `ACI.travel(el)` (the house
+  glide, returns ms), `ACI.halt()`, `ACI.globe {ready fly hub close}`,
+  `ACI.feeds {ready open tune flip shut}`, `ACI.arcade {ready warm demo}`.
+- **Hands win.** Any trusted wheel, touch, press or key stops it where it stands,
+  closes the feed, ends the demo game and finishes a half-dialled page number. The
+  press that stops it opens nothing. The radio stays on. A hidden tab stops it too.
+- `ACI.emit('show', bool)` for anyone who wants to put on more of a show;
+  `html.sw-on` for the duration, `html.sw-can` when the door is offered.
+- **To Side B:** `aci_play` (a timestamp) in sessionStorage; `flip.js` consumes it
+  once and presses that page's own Play.
+- FX off / reduced motion: not offered; the hero shows Track the Fleet instead.
+
 ## The flip (`src/flip/`)
 
 Side A and Side B are two documents and one tape. Any plain click on a link to
@@ -124,6 +144,15 @@ it over and seats it; the new page swells out of the window. About 2.2 s.
 `?fl=1.2` freeze the flip at that second (0 to 1.52 leaving this side, up to 2.2
 arriving on it), then `ACI_FLIP(t)` in the console moves it ·
 
+`__aciShow(9)` start Showtime at that cue ·
+
 `?gl=1` force 3D on (software renderers, screenshots) · `?gl=0` force the fallback ·
 `?glq=0.5` pin render scale ·
 `?gl=1&bt=2.1` freeze the cold open at that second, `bt=-3` standby; `__bt = 5` moves it.
+
+## Title and finale notes
+
+- `html.gl-title` is on while the chrome hero name (`src/fx/title.js`) is drawing. The h1's first child must stay a `<span>` reading ANDREW CALEB: the letters are measured from it, and only A N D R E W C L B have outlines.
+- `world.js` listens for `ACI.on('show', fn)` and brings each place's set piece forward. Stills: `ACI.world.pin(t, sc, lean)`, `ACI.title.at(t)`, `ACI.title.look(x, y)` under `?gl=1`.
+- `html.gl-world` adds 46vh of open sky above the footer; the ACI fireworks size themselves to the gap between `#arcade .ar-cab` and `footer.footer`.
+- Desktop drops the extras tier at two GPU claims, not one.

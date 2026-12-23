@@ -359,7 +359,7 @@
     return e;
   }
   var regionEl = document.getElementById('fleetRegion'), coordsEl = document.getElementById('fleetCoords'), tip = document.getElementById('fleetTip');
-  var REGION0 = 'TRK CH-02 :: Fleet';
+  var REGION0 = '';
   var bar = mk('div', 'gb-switch'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Fleet tracker view');
   var bGlobe = mk('button', '', bar, 'Globe'), bFlat = mk('button', '', bar, 'Flat map');
   bGlobe.type = bFlat.type = 'button';
@@ -651,7 +651,7 @@
   /* Open ocean has no time zone office: use the sun */
   function solar(lon, secs) { return new Date(Date.now() + lon * 240e3).toISOString().slice(11, secs ? 19 : 16); }
   function openCard(title, status, clock, note, rows) {
-    cT.textContent = title; cS.textContent = status;
+    cT.textContent = title; cS.textContent = status; card.classList.remove('hit');
     cC.textContent = ''; var tn = document.createTextNode(''); cC.appendChild(tn); mk('small', '', cC, note);
     cardFn = function () { tn.data = clock(); }; cardFn();
     cD.textContent = '';
@@ -711,12 +711,13 @@
   }
   function land() {
     var f = flight; f.done = true; f.k = 1; f.at = performance.now();
-    cS.textContent = 'Contact established';
+    cS.textContent = 'Contact established'; card.classList.add('hit');
     ACI.log('CONTACT ESTABLISHED, ' + f.where.toUpperCase());
     sr.textContent = 'Contact established: ' + f.where + ', out of ' + f.hub.key + '.';
     prosLab.on = 1;
     pins.push(f.B); if (pins.length > 6) pins.shift();
-    ripple(f.B); idleAt = performance.now();
+    ripple(f.B); setTimeout(function () { if (flight === f && !rm()) ripple(f.B); }, 260); /* the shock, and its echo */
+    idleAt = performance.now();
     var s = standoff(f.B); flyTo(s[0], s[1], coarseLayout ? 1.2 : 1.5, 1500);
     blip(880, 1320, 0.22);
   }
@@ -731,6 +732,14 @@
       o.connect(g); g.connect(a.bus); o.start(t); o.stop(t + s + 0.15);
     } catch (e) {}
   }
+
+  /* for src/fx/show.js */
+  ACI.globe = {
+    ready: function () { return on && ok; },
+    fly: function (lon, lat) { launch(dir(lon, lat)); },
+    hub: function (key) { HUBS.forEach(function (h, i) { if (h.key === key) selectHub(i, true); }); },
+    close: function () { if (!card.hidden) closeCard(); }
+  };
 
   /* ---------- pointer + keys ---------- */
   var ptrs = {}, nPtr = 0, drag = null, pinch = 0;

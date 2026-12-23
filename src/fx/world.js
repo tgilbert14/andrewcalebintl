@@ -255,7 +255,7 @@
     'in vec3 pos,nrm;in vec4 a,b,c;uniform mat4 uVP;out vec3 P,Nn;out vec4 C;',
     'void main(){vec3 t=b.xyz-a.xyz;float L=length(t);t/=L;vec3 s=normalize(cross(abs(t.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.),t)),u=cross(t,s);',
     ' P=a.xyz+t*(pos.z+.5)*L+s*pos.x*a.w+u*pos.y*a.w;Nn=s*nrm.x+u*nrm.y+t*nrm.z;C=vec4(c.rgb,b.w);gl_Position=uVP*vec4(P,1.);}'].join('\n');
-  var STR_FS = COF + 'in vec3 P,Nn;in vec4 C;out vec4 o;void main(){vec3 c=C.rgb*(.35+.65*max(Nn.x*.7+Nn.y*.4,0.))+C.rgb*C.a*(1.+uAu.y);o=vec4(haze(c,P),1.);}';
+  var STR_FS = COF + 'in vec3 P,Nn;in vec4 C;out vec4 o;uniform vec2 uPu;void main(){vec3 c=C.rgb*(.35+.65*max(Nn.x*.7+Nn.y*.4,0.))+C.rgb*C.a*(1.+uAu.y);float pu=exp(-abs(P.y-uPu.x)*.16)+.35*exp(-max(uPu.x-P.y,0.)*.045)*step(P.y,uPu.x);c+=mix(vec3(1.,.25,.85),vec3(.7,.95,1.),exp(-abs(P.y-uPu.x)*.3))*pu*uPu.y;o=vec4(haze(c,P),1.);}';
 
   var JET_VS = COM + 'in vec3 pos,nrm;uniform mat4 uVP,uMo;out vec3 P,Nn,L;void main(){vec4 w=uMo*vec4(pos,1.);P=w.xyz;L=pos;Nn=mat3(uMo)*nrm;gl_Position=uVP*w;}';
   var JET_FS = COF + [
@@ -296,13 +296,14 @@
   /* Additive instanced quads, three shapes: 0 soft glow, 1 ring, 2 neon sign */
   var ADD_VS = COM + [
     'in vec2 q;in vec4 a,b;uniform mat4 uVP;uniform mat3 uB;uniform vec4 uW;uniform vec2 uGt;uniform float uMode,uMir;out vec2 U;flat out vec4 C;out vec3 P;',
-    'void main(){U=q;C=b;vec3 w=a.xyz;if(uMode<.5)w+=uB*vec3(q*a.w,0.);else if(uMode<1.5){float f=fract(uT*.16+b.w);w+=vec3(q.x,0.,q.y)*a.w*f;C.a=pow(1.-f,1.6)*smoothstep(0.,.08,f)*(1.+uAu.x*1.5);}',
+    'void main(){U=q;C=b;vec3 w=a.xyz;if(uMode<.5)w+=uB*vec3(q*a.w,0.);else if(uMode<1.5){float f=fract(uT*.16+b.w);w+=vec3(q.x,0.,q.y)*a.w*f;C.a=pow(1.-f,1.6)*smoothstep(0.,.08,f)*(1.+uAu.x*1.5);}else if(uMode>2.5)w+=vec3(q.x,0.,q.y)*a.w;',
     ' else{w.z+=uDr;float top=uCam.z+20.;w.z=top-mod(top-w.z,uW.x);float g=gate(w.z,uGt.x,uGt.y);w.xy+=q*a.w*g;w.y*=uMir;C.rgb*=g;}',
     ' P=w;gl_Position=uVP*vec4(w,1.);}'].join('\n');
   var ADD_FS = COF + [
     'in vec2 U;flat in vec4 C;in vec3 P;out vec4 o;uniform float uMode,uMir,uK;uniform sampler2D uAt,N;',
     'void main(){float l=length(P-uCam);if(uMode<.5){float d=length(U);float g=max(0.,1.-d);o=vec4(C.rgb*(g*g*g*.7+smoothstep(.16,.0,d)*1.6)*C.a,0.);}',
     ' else if(uMode<1.5){float d=length(U),f=fwidth(d);float r=smoothstep(.97+f,.97,d)*smoothstep(.90-f*2.,.97,d);r+=.18*smoothstep(1.,.5,d)*smoothstep(.2,1.,d);o=vec4(C.rgb*r*C.a*exp(-l*.0022),0.);}',
+    ' else if(uMode>2.5){float d=length(U),f=fwidth(d)+.012,r=0.;for(int i=0;i<3;i++){float k=.94-float(i)*.26;r+=smoothstep(f*1.6,0.,abs(d-k))*(1.-float(i)*.28)+.22*smoothstep(.12,0.,abs(d-k));}o=vec4(mix(C.rgb,vec3(1.),.25*r)*r*C.a,0.);}',
     ' else{float id=C.a;vec2 t=U*.5+.5;if(uMir<0.)t.x+=(texture(N,vec2(P.y*.12,(P.z-uDr)*.07+uT*.05)).r-.5)*.22;t=clamp(t,.01,.99);t.y=1.-t.y;vec2 k=(t+vec2(mod(id,4.),floor(id/4.)))/vec2(4.,2.);vec4 s=texture(uAt,k);',
     '  float bz=.86+.14*sin(uT*31.*fract(C.r*7.3+id*.37)+id*9.);float n=smoothstep(16.,52.,l)*exp(-l*uFogK*.9);float m=uMir<0.?.62*uK:1.25;o=vec4((C.rgb*(s.r*1.25+s.g*.8)+vec3(1.,.9,.95)*s.g*.55)*n*m*bz,0.);}}'].join('\n');
 
@@ -320,12 +321,72 @@
 
   /* Cloud puffs: billboards whose light is the density slope toward the
      sun below. Fade out right at the lens so we fly through, not into. */
-  var PUF_VS = COM + 'in vec2 q;in vec4 a,b;uniform mat4 uVP;uniform mat3 uB;out vec2 U;out vec4 C;out vec3 P;void main(){U=q;C=b;P=a.xyz+uB*vec3(q*vec2(1.,.62)*a.w,0.)+vec3(sin(uT*.05+b.x*9.)*6.,0.,0.);gl_Position=uVP*vec4(P,1.);}';
+  var PUF_VS = COM + 'in vec2 q;in vec4 a,b;uniform mat4 uVP;uniform mat3 uB;uniform float uSm;out vec2 U;out vec4 C;out vec3 P;out float Fa;void main(){U=q;C=b;Fa=1.;if(uSm>.5){float f=fract(uT*.13+b.z);Fa=smoothstep(0.,.12,f)*pow(1.-f,1.5);P=vec3(a.x+f*f*7.+sin(uT*.8+b.x*9.)*f*1.6,a.y+f*17.,a.z)+uB*vec3(q*vec2(1.,1.2)*a.w*(.28+f*1.3),0.);C.xy+=vec2(0.,-uT*.03);gl_Position=uVP*vec4(P,1.);return;}P=a.xyz+uB*vec3(q*vec2(1.,.62)*a.w,0.)+vec3(sin(uT*.05+b.x*9.)*6.,0.,0.);gl_Position=uVP*vec4(P,1.);}';
   var PUF_FS = COF + [
-    'in vec2 U;in vec4 C;in vec3 P;out vec4 o;uniform sampler2D N;uniform vec3 uLo,uHi;uniform float uAm;',
+    'in vec2 U;in vec4 C;in vec3 P;out vec4 o;uniform sampler2D N;uniform vec3 uLo,uHi;uniform float uAm,uSm;in float Fa;',
     'float den(vec2 u){float n=texture(N,u*.24+C.xy).r+.5*(texture(N,u*.71+C.yx).r-.5);return n*1.15-.18-dot(u,u)*.62;}',
     'void main(){float r=dot(U,U);if(r>1.)discard;float d=den(U);float a=smoothstep(.10,.46,d);float li=clamp((d-den(U+vec2(0.,-.17)))*2.2+.42-U.y*.25,0.,1.);',
-    ' vec3 c=mix(uHi,uLo,li*li);float l=length(P-uCam);a*=smoothstep(8.,85.,l)*uAm*.86*(1.-smoothstep(.75,1.,r));c=haze(c,P);o=vec4(c*a,a);}'].join('\n');
+    ' vec3 c=mix(uHi,uLo,li*li);float l=length(P-uCam);a*=smoothstep(8.,85.,l)*uAm*.86*(1.-smoothstep(.75,1.,r));c=haze(c,P);a*=Fa*(uSm>.5?smoothstep(2.,22.,l)*(1.-smoothstep(8.,85.,l))+smoothstep(8.,85.,l):1.);o=vec4(c*a,a);}'].join('\n');
+
+  /* ============================================================
+     SET PIECES. One big readable thing per place. Six cheap programs do all
+     of them: solids (PRP), light sculpture (HOL), wakes and vapour trails
+     (WAK), beams, bolts and streaks (SEG), and fireworks (FWK).
+     ============================================================ */
+  /* Solids. C.a up to 1 is glow; past that it names a surface:
+     2 the blimp's lamps, 3 solar cells, 4 a carriage window. */
+  var PRP_VS = COM + [
+    'in vec3 pos,nrm;in vec4 col;uniform mat4 uVP,uMo;uniform float uMir,uBn;out vec3 P,Nn,L;out vec4 C;',
+    'void main(){vec3 p=pos;p.y-=uBn*p.x*p.x;vec4 w=uMo*vec4(p,1.);L=pos;Nn=mat3(uMo)*nrm;C=col;P=w.xyz;if(uMir<0.){w.y=-w.y;w.x+=sin(w.y*1.9+uT*2.3)*.05*min(-w.y,9.);}gl_Position=uVP*w;}'].join('\n');
+  var PRP_FS = COF + [
+    'in vec3 P,Nn,L;in vec4 C;out vec4 o;uniform float uMir,uWt,uLed,uA;uniform vec3 uLd,uLc,uRm;uniform sampler2D uTx;',
+    'void main(){if(uWt>.5&&P.y<0.)discard;vec3 n=normalize(Nn),d=normalize(uCam-P);if(dot(n,d)<0.)n=-n;float fr=pow(1.-abs(dot(n,d)),2.6);vec3 c=C.rgb;float em=C.a;',
+    ' if(em>1.5&&em<2.5){vec2 q=vec2((L.x+20.)*1.78+uT*11.,(4.5-L.y)*1.78);vec2 f=fract(q)-.5;float px=fwidth(q.x);vec2 tc=(floor(q)+.5)/vec2(uLed,16.);float on=texture(uTx,tc).r;float dot1=mix(smoothstep(.46,.26,length(f)),.55,smoothstep(.35,1.1,px));',
+    '  float ed=smoothstep(20.,19.,abs(L.x));o=vec4(vec3(.012,.004,.02)+(vec3(1.,.62,.10)*on*2.3+vec3(.10,.03,.01))*dot1*ed*(1.+uAu.x*.4),1.);return;}',
+    ' if(em>2.5&&em<3.5){vec2 q=L.xz*vec2(.55,.8);float g=max(line(q.x,.05),line(q.y,.05));float sh=pow(max(dot(reflect(-d,n),uLd),0.),7.);c=vec3(.03,.05,.22)+vec3(.05,.13,.50)*(.4+.6*fract(floor(q.x)*.37+floor(q.y)*.61))*.8+g*vec3(.50,.44,.75)*.5+vec3(1.,.55,.62)*sh*1.5;o=vec4(haze(c+uRm*fr*.5,P),1.);return;}',
+    ' if(em>3.5){float u=L.x/3.1;float w=smoothstep(.10,.16,fract(u))*smoothstep(.90,.84,fract(u));float hh=hash(floor(u)*1.7+3.);vec3 k=mix(vec3(1.,.80,.46),vec3(.65,.92,1.),step(.78,hh))*(.65+.5*hh);float hd=smoothstep(.30,.20,length(vec2(fract(u)-.3-.4*fract(hh*7.),(L.y-.1)*.55)))*step(.45,fract(hh*13.));c=k*w*(1.-hd*.85)*1.5;o=vec4(haze(c,P),1.)*uA;return;}',
+    ' c=C.rgb*(vec3(.16,.10,.30)+uLc*(max(dot(n,uLd),0.)+.30*pow(max(dot(reflect(-d,n),uLd),0.),18.)))+uRm*fr*(1.-em*.7)+C.rgb*em*(1.15+uAu.x*.9);',
+    ' if(uMir<0.){c*=.55;}o=vec4(mix(haze(c,P),c,em*.6),1.)*uA;}'].join('\n');
+  /* Projected light: brightest where the surface turns away, cut into
+     scanlines, and it lets you walk through it. */
+  var HOL_VS = COM + 'in vec3 pos,nrm;in vec4 col;uniform mat4 uVP,uMo;uniform float uGl;out vec3 P,Nn,L;out vec4 C;void main(){vec4 w=uMo*vec4(pos,1.);float b=floor(w.y*.16+uT*1.7);w.x+=(hash(b)-.5)*uGl*9.*step(.72,hash(b+9.));P=w.xyz;L=pos;C=col;Nn=mat3(uMo)*nrm;gl_Position=uVP*w;}';
+  var HOL_FS = COF + 'in vec3 P,Nn,L;in vec4 C;out vec4 o;uniform float uA;void main(){vec3 d=uCam-P;float l=length(d);d/=l;float fr=pow(1.-abs(dot(normalize(Nn),d)),1.6);float px=fwidth(P.y);float sc=mix(.35+.65*smoothstep(.25,.75,abs(fract(P.y*.62-uT*1.4)*2.-1.)),.68,smoothstep(.25,.8,px*.62));float sw=exp(-pow(fract(P.y*.0075-uT*.11)-.5,2.)*260.);vec3 c=C.rgb*(fr*1.05+.09+sw*.40+C.a*.8)*sc*(.85+uAu.x*.8);o=vec4(c*uA*smoothstep(16.,95.,l)*exp(-l*uFogK*.55),0.);}';
+  /* A ribbon through 32 samples: flat on the water for a wake, turned to the
+     lens for vapour. */
+  var WAK_VS = COM + [
+    'in vec2 ij;uniform mat4 uVP;uniform vec4 uTr[32];uniform vec2 uWk;out vec2 U;out float A;out vec3 P;',
+    'void main(){int i=int(ij.x);vec3 p=uTr[i].xyz,q=uTr[min(i+1,31)].xyz,r=uTr[max(i-1,0)].xyz;vec3 t=normalize(r-q+vec3(1e-4,0.,1e-4));vec3 s=uWk.x>.5?normalize(cross(t,uCam-p)):normalize(vec3(-t.z,0.,t.x));',
+    ' float a=ij.x/31.;P=p+s*ij.y*uTr[i].w;U=vec2(ij.y,a);A=a;gl_Position=uVP*vec4(P,1.);}'].join('\n');
+  var WAK_FS = COF + [
+    'in vec2 U;in float A;in vec3 P;out vec4 o;uniform vec2 uWk;uniform vec3 uCo;uniform float uA;uniform sampler2D N;',
+    'void main(){float x=abs(U.x);float l=length(P-uCam);float f=pow(1.-A,1.4)*smoothstep(0.,.03,A+.012);vec3 c;',
+    ' if(uWk.x>.5){float g=exp(-x*x*3.6)-.027;float n=texture(N,vec2(U.x*.05,A*2.+uT*.01)).r;c=uCo*g*(.5+n)*smoothstep(4.,34.,l);}',
+    ' else{float w=fwidth(x)+.02;float e=smoothstep(.78-w,.90,x)*smoothstep(1.,.95-w,x);float n=texture(N,P.xz*vec2(.11,.05)+vec2(0.,uT*.03)).r;c=uCo*(e*2.1+exp(-x*x*14.)*(.9*(1.-A)+.2)*n*1.5)+vec3(1.,.8,.95)*exp(-x*x*50.)*pow(1.-A,7.)*1.2+uCo*.13*(1.-x);c*=smoothstep(3.,16.,l);}',
+    ' o=vec4(max(c,0.)*f*uA*exp(-l*uFogK*.7),0.);}'].join('\n');
+  /* A tapered line of light in the world, never thinner than a pixel.
+     c.w: 0 even, 1 a comet (dark tail at a, head at b), 2 a beam from a */
+  var SEG_VS = COM + [
+    'in vec2 q;in vec4 a,b,c;uniform mat4 uVP;uniform vec2 uRs;out vec2 U;flat out vec4 C;out float K;',
+    'void main(){vec4 A=uVP*vec4(a.xyz,1.),B=uVP*vec4(b.xyz,1.);float m=.6;if(A.w<m&&B.w<m){gl_Position=vec4(2.,2.,2.,1.);return;}if(A.w<m)A=mix(B,A,(B.w-m)/(B.w-A.w));if(B.w<m)B=mix(A,B,(A.w-m)/(A.w-B.w));',
+    ' vec2 d=(B.xy/B.w-A.xy/A.w)*uRs;float L=length(d);d=L>1e-3?d/L:vec2(1.,0.);vec2 n=vec2(-d.y,d.x);float t=q.y*.5+.5;vec4 p=mix(A,B,t);float w=mix(a.w/A.w,b.w/B.w,t)*uRs.y*1.9;K=min(1.,w/1.2);w=max(w,1.2);',
+    ' if(c.w<1.5&&c.w>.5)w*=.25+.75*t;p.xy+=(n*q.x*w+d*q.y*(c.w<1.5?w:0.))/uRs*p.w;U=q;C=c;gl_Position=p;}'].join('\n');
+  var SEG_FS = 'in vec2 U;flat in vec4 C;in float K;out vec4 o;void main(){float x=abs(U.x),t=U.y*.5+.5;float g;vec3 c=C.rgb;if(C.w>1.5){g=(1.-x*x);g*=g*pow(1.-t,1.5)*smoothstep(0.,.02,t);}else{g=exp(-x*x*4.)-.018;float h=exp(-x*x*30.);c=c*g+vec3(1.)*h*max(c.r,max(c.g,c.b))*.55;g=C.w>.5?t*t*t:smoothstep(1.,.9,abs(U.y));}o=vec4(max(c*g,0.)*K,0.);}';
+  /* One shell is one instanced draw: every spark is a pure function of its
+     age, so nothing is simulated and nothing is uploaded. Types: 0 peony,
+     1 willow, 2 ring, 3 4 5 the letters. */
+  var FWK_VS = COM + [
+    'in vec2 q;in vec4 a,b,c;uniform mat4 uVP;uniform vec2 uRs;uniform vec3 uO,uC1,uC2;uniform vec4 uFw;uniform float uMir,uFa;out vec2 U;flat out vec4 C;',
+    'vec3 at(float t){float y=uFw.z,R=uFw.y;vec3 d=a.xyz;if(y>2.5){vec2 g=y<3.5?b.xy:y<4.5?b.zw:c.xy;float k=1.-exp(-t*4.2);float s=max(t-2.6,0.);return vec3(g*R*k+d.xy*s*R*.10,d.z*R*.05)-vec3(0.,s*s*R*.16,0.);}',
+    ' if(y>1.5){d=vec3(d.xz/max(length(d.xz),.05),0.)*(.92+.08*a.w);d=vec3(d.x,d.y*.34+d.x*.30,d.y*.9);return d*R*1.12*(1.-exp(-t*2.8))-vec3(0.,t*t*R*.035,0.);}',
+    ' if(y>.5)return d*R*(.55+.55*a.w)*(1.-exp(-t*1.7))-vec3(0.,t*t*R*.085,0.);',
+    ' return d*R*(a.w<.30?.52:.90+.10*c.z)*(1.-exp(-t*2.7))-vec3(0.,t*t*R*.045,0.);}',
+    'void main(){float t=uFw.x,y=uFw.z,life=y>2.5?4.4:y>1.5?2.3:y>.5?4.2:2.6;life*=.72+.28*c.w;float f=t/life;if(f>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}',
+    ' float tl=y>2.5?.05:y>.5&&y<1.5?.34:.13;vec3 h=uO+at(t),g=uO+at(max(t-tl*(1.-.4*f),0.));if(uMir<0.){float wb=sin(h.y*.55+uT*2.6+a.w*6.)*(1.+h.y*.03);h.y=-h.y;g.y=-g.y*1.05-1.5;h.x+=wb;g.x+=wb;}',
+    ' vec4 A=uVP*vec4(g,1.),B=uVP*vec4(h,1.);if(A.w<1.||B.w<1.||(uMir<0.&&h.y>-.5)){gl_Position=vec4(2.,2.,2.,1.);return;}vec2 d=(B.xy/B.w-A.xy/A.w)*uRs;float L=length(d);d=L>.01?d/L:vec2(0.,1.);vec2 n=vec2(-d.y,d.x);',
+    ' float w=uRs.y*(y>2.5?.0092:.0056)*(1.-.45*f)*(uMir<0.?1.5:1.);w=max(w,1.1);vec4 p=mix(A,B,q.y*.5+.5);p.xy+=(n*q.x+d*q.y)*w/uRs*p.w;gl_Position=p;U=q;',
+    ' float tw=y>2.5?.82+.18*sin(uT*9.+a.w*60.):mix(1.,step(.35,fract(c.w*17.+t*(2.+c.z*2.)))*.8+.2,smoothstep(.45,.7,f)*step(.5,c.z));',
+    ' vec3 k=mix(uC1,uC2,y>2.5?0.:a.w<.30?1.:smoothstep(.25,.75,f));k=mix(k,vec3(1.,.95,.88),exp(-t*7.)*.8);C=vec4(k,tw*(y>2.5?smoothstep(1.,.62,f)*1.25:pow(1.-f,.8))*smoothstep(0.,.05,t)*uFa);}'].join('\n');
+  var FWK_FS = 'in vec2 U;flat in vec4 C;out vec4 o;void main(){float x=abs(U.x),t=U.y*.5+.5;float g=(1.-x*x)*mix(.10,1.,t*t)*smoothstep(1.,.86,abs(U.y));vec3 c=mix(C.rgb,vec3(1.),smoothstep(.55,.0,x)*t*.45);o=vec4(c*g*min(C.a,1.2)*2.5,g*C.a*.75);}';
 
   /* Uneven per channel on purpose: a dimmed yellow is olive, but a dimmed
      yellow that loses green first is a deeper sunset. */
@@ -431,6 +492,162 @@
     return { pos: new Float32Array(P), nrm: new Float32Array(Nn) };
   }
 
+  /* ---------- the prop shop: boats, a blimp, a station, a flamingo ---------- */
+  function Kit() { this.P = []; this.N = []; this.C = []; this.m = null; this.c = [1, 1, 1, 0]; }
+  Kit.prototype = {
+    col: function (r, g, b, e) { this.c = [r, g, b, e || 0]; return this; },
+    at: function () { this.m = arguments.length ? M.chain.apply(null, arguments) : null; return this; },
+    tri: function (a, b, c, na, nb, nc) {
+      var n = na ? null : M.norm(M.cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]])), k = this, m = k.m;
+      [[a, na || n], [b, nb || n], [c, nc || n]].forEach(function (v) {
+        var p = v[0], q = v[1]; if (m) { p = M.pt(m, p); q = M.norm([m[0] * q[0] + m[4] * q[1] + m[8] * q[2], m[1] * q[0] + m[5] * q[1] + m[9] * q[2], m[2] * q[0] + m[6] * q[1] + m[10] * q[2]]); }
+        k.P.push(p[0], p[1], p[2]); k.N.push(q[0], q[1], q[2]); k.C.push(k.c[0], k.c[1], k.c[2], k.c[3]);
+      });
+      return k;
+    },
+    quad: function (a, b, c, d) { return this.tri(a, b, c).tri(a, c, d); },
+    box: function (x, y, z, w, h, d) {
+      var X = [x - w / 2, x + w / 2], Y = [y - h / 2, y + h / 2], Z = [z - d / 2, z + d / 2], q = function (i, j, k) { return [X[i], Y[j], Z[k]]; };
+      return this.quad(q(0, 0, 1), q(1, 0, 1), q(1, 1, 1), q(0, 1, 1)).quad(q(1, 0, 0), q(0, 0, 0), q(0, 1, 0), q(1, 1, 0)).quad(q(1, 0, 1), q(1, 0, 0), q(1, 1, 0), q(1, 1, 1))
+        .quad(q(0, 0, 0), q(0, 0, 1), q(0, 1, 1), q(0, 1, 0)).quad(q(0, 1, 1), q(1, 1, 1), q(1, 1, 0), q(0, 1, 0)).quad(q(0, 0, 0), q(1, 0, 0), q(1, 0, 1), q(0, 0, 1));
+    },
+    /* a tube through points [x, y, z, radius, squash?]; tinted per ring by cf */
+    tube: function (pts, sg, cf) {
+      var R = [], k = this, u = null, i, j;
+      pts.forEach(function (p, i) {
+        var a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], t = M.norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+        if (!u) u = M.norm(M.cross(Math.abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0], t)); else { var d = u[0] * t[0] + u[1] * t[1] + u[2] * t[2]; u = M.norm([u[0] - t[0] * d, u[1] - t[1] * d, u[2] - t[2] * d]); }
+        var v = M.cross(t, u), sl = (b[3] - a[3]) / (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1), ring = [];
+        for (j = 0; j <= sg; j++) { var w = j / sg * 6.28318, c = Math.cos(w) * (p[4] || 1), s = Math.sin(w), o = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]; ring.push([[p[0] + o[0] * p[3], p[1] + o[1] * p[3], p[2] + o[2] * p[3]], M.norm([o[0] - t[0] * sl, o[1] - t[1] * sl, o[2] - t[2] * sl])]); }
+        R.push(ring);
+      });
+      for (i = 0; i < R.length - 1; i++) { if (cf) k.c = cf(i / (R.length - 1)); for (j = 0; j < sg; j++) { var A = R[i][j], B = R[i + 1][j], C = R[i + 1][j + 1], D = R[i][j + 1]; k.tri(A[0], B[0], C[0], A[1], B[1], C[1]).tri(A[0], C[0], D[0], A[1], C[1], D[1]); } }
+      return k;
+    },
+    /* a wheel: tube bent round z */
+    wheel: function (r, th, n, sg, a0, a1) { var p = [], s = a1 === undefined ? 6.28318 : a1 - a0; for (var i = 0; i <= n; i++) { var a = (a0 || 0) + i / n * s; p.push([Math.cos(a) * r, Math.sin(a) * r, 0, th]); } return this.tube(p, sg); },
+    done: function () { return { pos: new Float32Array(this.P), nrm: new Float32Array(this.N), col: new Float32Array(this.C) }; }
+  };
+  /* smooth curve through a handful of hand-placed points */
+  function spline(p, n) {
+    var o = [], L = p.length - 1;
+    for (var i = 0; i <= n; i++) {
+      var u = Math.min(L - 1e-6, i / n * L), k = Math.floor(u), t = u - k, a = p[Math.max(0, k - 1)], b = p[k], c = p[k + 1], d = p[Math.min(L, k + 2)];
+      o.push(b.map(function (_, j) { return .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t); }));
+    }
+    return o;
+  }
+  function props() {
+    var K = {}, k, i, s, a;
+    /* offshore racer, bow at -z, 9 long */
+    k = new Kit();
+    [-1, 1].forEach(function (s) {
+      k.col(.34, .10, .52).quad([0, .92, -7.6], [1.15 * s, .86, -2.0], [1.25 * s, .72, 3.4], [0, .90, 3.4]);
+      k.col(.95, .92, 1).quad([.10 * s, .95, -6.9], [.34 * s, .95, -2.0], [.40 * s, .93, 1.0], [.16 * s, .95, 1.0]);
+      k.col(.14, .05, .34).quad([0, .92, -7.6], [0, .1, -4.6], [.9 * s, .0, 0], [1.15 * s, .86, -2.0]).quad([1.15 * s, .86, -2.0], [.9 * s, 0, 0], [1.0 * s, 0, 3.4], [1.25 * s, .72, 3.4]);
+      k.col(s > 0 ? 1 : .1, s > 0 ? .1 : .9, .9, 1).quad([.02 * s, .90, -7.62], [1.20 * s, .74, -2.0], [1.30 * s, .60, 3.42], [1.30 * s, .44, 3.42]).tri([.02 * s, .90, -7.62], [1.20 * s, .54, -2.0], [1.30 * s, .44, 3.42]);
+    });
+    /* a low cockpit behind a raked screen, twin outboards, one lit bar astern */
+    k.col(.07, .03, .16).box(0, .98, 1.5, 1.35, .22, 2.6).col(.2, .7, 1, .35).quad([-.62, .94, -.9], [.62, .94, -.9], [.52, 1.42, .1], [-.52, 1.42, .1]);
+    k.col(.07, .03, .16).box(0, .40, 3.42, 2.2, .62, .1).box(-.45, .62, 3.75, .42, .75, .6).box(.45, .62, 3.75, .42, .75, .6).col(1, .22, .35, 1).box(0, .80, 3.5, 2.1, .07, .06);
+    K.boat = k.done();
+    /* dolphin, nose at +x, about 3 long */
+    k = new Kit();
+    var hide = function (u) { return [.20, .17, .36, 0]; };
+    k.tube([[1.62, -.05, 0, .02], [1.45, -.03, 0, .07], [1.22, 0, 0, .10], [1.12, .05, 0, .19], [.85, .08, 0, .28], [.35, .06, 0, .36], [-.2, .03, 0, .33], [-.8, .0, 0, .20], [-1.25, .0, 0, .10], [-1.5, .0, 0, .05]], 10, hide);
+    k.col(.17, .14, .32); [1, -1].forEach(function (s) { k.tri([.55, -.12, .25 * s], [.15, -.15, .28 * s], [.02, -.55, .72 * s]).tri([-1.35, 0, 0], [-1.72, .02, .56 * s], [-1.58, 0, 0]); });
+    k.tri([.15, .36, 0], [-.35, .30, 0], [-.42, .74, 0]);
+    K.fish = k.done();
+    /* blimp: 60 long on x, lamps on the side we see */
+    k = new Kit();
+    var hull = []; for (i = 0; i <= 18; i++) { a = i / 18; hull.push([30 - 60 * a, 0, 0, 9.4 * Math.pow(Math.sin(Math.PI * Math.pow(a, .82)), .62) + .05]); }
+    k.tube(hull, LITE ? 16 : 24, function (u) { return u > .46 && u < .52 ? [1, .1, .8, .5] : u < .1 || u > .86 ? [.30, .74, .95, .12] : [.70, .58, .98, .03]; });
+    k.col(1, .15, .75, .22); [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (d) { k.quad([-21, d[0] * 5, d[1] * 5], [-29, d[0] * 2, d[1] * 2], [-32, d[0] * 10.5, d[1] * 10.5], [-26, d[0] * 10.5, d[1] * 10.5]); });
+    k.col(.16, .08, .3).box(2, -10.6, 0, 12, 2.6, 4).col(1, .8, .45, .9).box(2, -10.3, 0, 11, .9, 4.1);
+    k.col(1, .6, .1, 2);
+    k.quad([-20, -4.5, 9.7], [20, -4.5, 9.7], [20, 4.5, 9.7], [-20, 4.5, 9.7]).col(1, .1, .8, .9).box(0, 4.8, 9.6, 41, .45, .5).box(0, -4.8, 9.6, 41, .45, .5);
+    K.blimp = k.done();
+    /* the relay: a wheel you could live in, two long wings of cells, a dish */
+    k = new Kit(); s = LITE ? 40 : 64;
+    k.col(.80, .78, .96, .05).wheel(30, 3.0, s, 8).col(.40, .36, .62).wheel(22, .7, s, 5);
+    k.col(1, .74, .42, .95).at(M.trans(0, 0, 3)).wheel(30, .75, s, 4).col(1, .1, .8, 1).at(M.trans(0, 0, -.2)).wheel(32.7, .22, s, 4).at();
+    for (i = 0; i < 6; i++) { a = i / 6 * 6.28318; k.col(.50, .47, .72).tube([[Math.cos(a) * 4, Math.sin(a) * 4, 0, 1.0], [Math.cos(a) * 28, Math.sin(a) * 28, 0, .8]], 6); }
+    K.wheel = k.done();
+    k = new Kit();
+    k.col(.70, .68, .86).tube([[0, 0, -20, .3], [0, 0, -19, 3.4], [0, 0, -8, 4.4], [0, 0, 8, 4.4], [0, 0, 16, 3.2], [0, 0, 17, 1.4], [0, 0, 30, 1.1]], 14);
+    k.col(.1, .9, 1, .9).tube([[0, 0, 9.6, 4.6], [0, 0, 10.6, 4.6]], 14).col(.55, .5, .75).box(0, 0, 24, 118, 1.1, 1.1);
+    [-1, 1].forEach(function (s) { k.col(.1, .2, .7, 3).at(M.trans(s * 38, 0, 24), M.rotX(.95)); for (var j = 0; j < 3; j++) k.quad([-19 + j * 13, 0, -13], [-7 + j * 13, 0, -13], [-7 + j * 13, 0, 13], [-19 + j * 13, 0, 13]); k.at(); });
+    k.col(.85, .82, 1).tube([[0, 0, 30, .5], [0, 0, 31, 3.2], [0, 0, 33.5, 7.4], [0, 0, 35.5, 9.4]], 18).col(1, .2, .5, 1).tube([[0, 0, 31, .2], [0, 0, 40, .5]], 5);
+    K.hub = k.done();
+    /* The compass needle, one half per mesh, two facets each: north burns,
+       south is ice. (An eight-point rose read as a leaf from down here.) Each
+       half is hinged at the rim, so the needle can fold back and let us through */
+    [['north', 1, .10, .50, 1, .62, .80], ['south', .06, .62, .95, .62, .96, 1]].forEach(function (h) {
+      k = new Kit();
+      [-1, 1].forEach(function (s) {
+        var q = s > 0 ? 1 : .30;
+        k.col(h[1] * q, h[2] * q, h[3] * q, s > 0 ? .75 : .22).tri([0, 0, 0], [15 * s, -80, 0], [0, -80, 9]).tri([0, 0, 0], [15 * s, -80, 0], [0, -80, -9]);
+        k.col(h[4], h[5], h[6], 1.1).tube([[0, 0, 0, .5], [15 * s, -80, 0, .5]], 4);
+      });
+      k.tube([[0, 0, 0, .3], [0, -80, 9, .3]], 4).tube([[-15, -80, 0, .5], [15, -80, 0, .5]], 4);
+      K[h[0]] = k.done();
+    });
+    k = new Kit(); k.col(.10, .62, .86, .55).wheel(92, 2.2, s, 6).col(1, .1, .85, .95).wheel(100, .8, s, 4).col(.3, .12, .55, .2).wheel(84, .7, s, 4);
+    for (i = 0; i < 72; i++) { a = i / 72 * 6.28318; var big = i % 18 === 0, md = i % 6 === 0, r1 = big ? 112 : md ? 108 : 104.5; k.col(big ? 1 : .2, big ? .8 : .85, big ? .2 : 1, .9).tube([[Math.cos(a) * 101, Math.sin(a) * 101, 0, .4], [Math.cos(a) * r1, Math.sin(a) * r1, 0, big ? 1.1 : .5]], 4); }
+    [['N', 0, 124], ['E', 124, 0], ['S', 0, -124], ['W', -124, 0]].forEach(function (l) {
+      var st = { N: [[-1, -1], [-1, 1], [1, -1], [1, 1]], E: [[1, 1], [-1, 1], [-1, 0], [.6, 0], [-1, 0], [-1, -1], [1, -1]], S: [[1, 1], [-1, 1], [-1, 0], [1, 0], [1, -1], [-1, -1]], W: [[-1.2, 1], [-.6, -1], [0, .5], [.6, -1], [1.2, 1]] }[l[0]];
+      k.col(1, .82, .3, 1); for (var j = 0; j < st.length - 1; j++) k.tube([[l[1] + st[j][0] * 5.5, l[2] + st[j][1] * 7.5, 0, 1.1], [l[1] + st[j + 1][0] * 5.5, l[2] + st[j + 1][1] * 7.5, 0, 1.1]], 5);
+    });
+    K.dial = k.done();
+    /* The flamingo. Of course she is wearing sunglasses. */
+    k = new Kit(); var sg = LITE ? 9 : 14;
+    k.col(1, .16, .62, .02).tube([[-31, 47, 0, .6], [-26, 49, 0, 3.4], [-18, 52, 0, 8, .8], [-8, 54, 0, 11.6, .8], [3, 54, 0, 12, .82], [12, 56, 0, 9.6, .85], [18, 60, 0, 6, .9], [22, 65, 0, 3.7]], sg);
+    k.col(1, .22, .66, .34).tube(spline([[17, 58, 0, 5.4], [25, 66, 0, 3.6], [27, 77, 0, 3.0], [19, 87, 0, 2.8], [10, 96, 0, 2.7], [9, 107, 0, 2.7], [16, 115, 0, 3.2], [23, 115, 0, 4.5], [28, 113, 0, 3.8], [31, 111, 0, 2.4]], 34), sg);
+    k.col(1, .85, .75, .35).tube(spline([[30, 111.6, 0, 2.7], [35, 109, 0, 2.4], [38, 104.5, 0, 1.9]], 6), 8).col(.35, .2, .9, .9).tube(spline([[38, 104.8, 0, 2.0], [38.6, 102, 0, 1.4], [37.4, 99.6, 0, .3]], 5), 8);
+    [1, -1].forEach(function (s) {
+      k.col(1, .30, .75, .08).tube([[14, 57, 9 * s, 1], [6, 57, 10.6 * s, 5.4, .3], [-8, 53, 10.6 * s, 6.6, .3], [-22, 47, 7 * s, 4, .3], [-34, 42, 4 * s, .4]], 9);
+      k.col(.10, .95, 1, 1).box(23.5, 116.2, 4.5 * s, 8.4, 4.6, .6);
+    });
+    k.box(26, 117.6, 0, .9, 1, 9);
+    k.col(1, .30, .60, .35).tube([[-1, 44, 2, 1.7], [-1, 25, 2, 1.0], [-1, 23.5, 2, 1.7], [-1, 22, 2, 1.0], [-1, 1, 2, 1.0]], 8).tube([[-1, .8, 2, 1.0], [8, .4, 5, .5]], 5).tube([[-1, .8, 2, 1.0], [9, .4, 1, .5]], 5);
+    k.tube([[3, 44, -2, 1.7], [15, 33, -2, 1.1], [16, 32, -2, 1.7], [13, 31, -2, 1.0], [-2, 27, -2, .9], [-6, 23, -2, .5]], 8);
+    K.bird = k.done();
+    /* three carriages and the viaduct they run on */
+    k = new Kit();
+    for (i = -1; i <= 1; i++) {
+      k.col(.42, .38, .60, .03).box(i * 38, 0, 0, 36, 7.4, 7).col(.20, .12, .35).box(i * 38, -4.3, 0, 30, 1.4, 5).col(1, .05, .75, .95).box(i * 38, -2.4, 0, 36.1, .5, 7.2).col(.05, .85, 1, .9).box(i * 38, 3.2, 0, 36.1, .28, 7.2);
+      k.col(1, .8, .5, 4); [1, -1].forEach(function (s) { k.quad([i * 38 - 17, -1.1, 3.56 * s], [i * 38 + 17, -1.1, 3.56 * s], [i * 38 + 17, 1.9, 3.56 * s], [i * 38 - 17, 1.9, 3.56 * s]); });
+    }
+    K.train = k.done();
+    k = new Kit(); k.col(.11, .05, .20).box(0, 0, 0, 170, 2.2, 10).col(1, .15, .7, .85).box(0, 1.0, 5.1, 170, .22, .2).box(0, 1.0, -5.1, 170, .22, .2);
+    [-20, 20].forEach(function (x) { k.col(.09, .04, .17).box(x, -9.6, 0, 2.4, 17.4, 5).box(x, -2, 0, 5.5, 2.6, 8); k.col(.1, .8, 1, .7).box(x, -9.6, 2.6, .25, 17, .1); });
+    K.deck = k.done();
+    return K;
+  }
+  /* sparks: directions on a sphere, and where each one stands when the
+     shell is a letter */
+  function sparks(n) {
+    var r = GL.mulberry(1987), a = [], b = [], c = [], i;
+    function on(path, u) { /* arc length along a polyline */
+      var L = 0, l = [], j; for (j = 1; j < path.length; j++) { l.push(Math.hypot(path[j][0] - path[j - 1][0], path[j][1] - path[j - 1][1])); L += l[j - 1]; }
+      u *= L; for (j = 0; j < l.length - 1 && u > l[j]; j++) u -= l[j]; u = Math.min(1, u / l[j]);
+      return [path[j][0] + (path[j + 1][0] - path[j][0]) * u, path[j][1] + (path[j + 1][1] - path[j][1]) * u];
+    }
+    var A = [[-.62, -.8], [-.62, .25], [-.50, .55], [-.2, .8], [.62, .8], [.62, -.8], [.62, -.12], [-.62, -.12]], CC = [[.62, .8], [-.25, .8], [-.52, .68], [-.62, .4], [-.62, -.4], [-.52, -.68], [-.25, -.8], [.62, -.8]], I = [[0, .8], [0, -.8]];
+    for (i = 0; i < n; i++) {
+      var z = r() * 2 - 1, t = r() * 6.28318, q = Math.sqrt(1 - z * z), u = (i + .5) / n, w = (i & 1 ? 1 : -1) * .045;
+      var pa = on(A, u), pc = on(CC, u), pi = on(I, u);
+      a.push(q * Math.cos(t), q * Math.sin(t), z, r()); b.push(pa[0] + w, pa[1] + w, pc[0] + w, pc[1] + w); c.push(pi[0] + w * 1.6, pi[1], r(), r());
+    }
+    return { a: new Float32Array(a), b: new Float32Array(b), c: new Float32Array(c), n: n };
+  }
+  /* the blimp's message, one texel per lamp */
+  function ledStrip() {
+    var t = 'GO ANYWHERE, MEET ANYONE   \u2605   ACI   \u2605   ', c = document.createElement('canvas'), g = c.getContext('2d'), f = "16px 'VT323','Courier New',monospace";
+    g.font = f; c.width = Math.ceil(g.measureText(t).width); c.height = 16; g = c.getContext('2d'); g.font = f; g.textBaseline = 'alphabetic'; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, 16); g.fillStyle = '#fff'; g.fillText(t, 0, 12);
+    return c;
+  }
+
   function assets(noise) {
     var A = {}, r = GL.mulberry(1984), i, j, s;
     A.noise = noise; A.palm = palmMesh(); A.jet = jetMesh(); A.box = GL.box();
@@ -520,6 +737,13 @@
     var tx = LITE ? 96 : 124;
     A.ter = grid(tx, LITE ? 96 : 122, function (x) { return x - tx / 2; });
     A.tun = grid(96, 126, function (x) { return x / 96; });
+    A.wake = grid(1, 31, function (x) { return x * 2 - 1; }); /* (side, sample), swapped on the way in */
+    for (i = 0; i < A.wake.p.length; i += 2) { var sw = A.wake.p[i]; A.wake.p[i] = A.wake.p[i + 1]; A.wake.p[i + 1] = sw; }
+    A.spark = sparks(LITE ? 120 : 260);
+    /* manholes: three plumes, five breaths each */
+    a = []; b = [];
+    for (i = 0; i < 15; i++) { a.push([-8, 9, -4][i % 3], .2, [-5088, -5250, -5420][i % 3], 4.4 + r() * 2); b.push(r(), r(), (i / 15 + r() * .05) % 1, 0); }
+    A.steam = { a: new Float32Array(a), b: new Float32Array(b), n: 15 };
     return A;
   }
 
@@ -588,8 +812,20 @@
     function () { var p = GL.prog(gl, TER_VS, TER_FS); R.ter = GL.mesh(gl, p, { ij: { data: A.ter.p, size: 2 } }, A.ter.i); R.pTer = p; },
     function () { R.pStr = GL.prog(gl, STR_VS, STR_FS); R.strut = GL.mesh(gl, R.pStr, { pos: { data: A.box.pos, size: 3 }, nrm: { data: A.box.nrm, size: 3 }, a: inst(A.strut.a), b: inst(A.strut.b), c: inst(A.strut.c) }, A.box.idx); },
     function () { R.pStk = GL.prog(gl, STK_VS, STK_FS); R.cars = boxes(R.pStk, A.cars, true); R.rain = boxes(R.pStk, A.rain, true); },
-    function () { R.hist = texture(null, 64, 128, 'r8'); hist.fill(0); R.pTun = GL.prog(gl, TUN_VS, TUN_FS); R.tun = GL.mesh(gl, R.pTun, { aj: { data: A.tun.p, size: 2 } }, A.tun.i); }
+    function () { R.hist = texture(null, 64, 128, 'r8'); hist.fill(0); R.pTun = GL.prog(gl, TUN_VS, TUN_FS); R.tun = GL.mesh(gl, R.pTun, { aj: { data: A.tun.p, size: 2 } }, A.tun.i); },
+    function () { A.props = A.props || props(); },
+    function () {
+      R.pPrp = GL.prog(gl, PRP_VS, PRP_FS, PNC); R.pHol = GL.prog(gl, HOL_VS, HOL_FS, PNC); R.pSeg = GL.prog(gl, SEG_VS, SEG_FS); R.pWak = GL.prog(gl, WAK_VS, WAK_FS); R.pFwk = GL.prog(gl, FWK_VS, FWK_FS);
+      R.wake = GL.mesh(gl, R.pWak, { ij: { data: A.wake.p, size: 2 } }, A.wake.i);
+      R.segs = GL.mesh(gl, R.pSeg, { q: { data: A.quad, size: 2 }, a: { data: sgA, size: 4, div: 1, dyn: true }, b: { data: sgB, size: 4, div: 1, dyn: true }, c: { data: sgC, size: 4, div: 1, dyn: true } });
+      R.fwk = GL.mesh(gl, R.pFwk, { q: { data: A.quad, size: 2 }, a: inst(A.spark.a), b: inst(A.spark.b), c: inst(A.spark.c) });
+      R.rips = quads(R.pAdd, { a: rpA, b: rpB }, true); R.steam = quads(R.pPuf, A.steam);
+      var led = ledStrip(); R.ledW = led.width; R.led = texture(led); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    },
+    function () { R.prop = {}; for (var k in A.props) R.prop[k] = GL.mesh(gl, R.pPrp, { pos: { data: A.props[k].pos, size: 3 }, nrm: { data: A.props[k].nrm, size: 3 }, col: { data: A.props[k].col, size: 4 } }); R.set = true; }
   ];
+  /* one layout for both programs that draw props */
+  var PNC = ['pos', 'nrm', 'col'];
   function inst(d) { return { data: d, size: 4, div: 1 }; }
   function boxes(p, s, bare) {
     var at = { pos: { data: A.box.pos, size: 3 }, a: inst(s.a), b: inst(s.b) };
@@ -601,7 +837,7 @@
   }
 
   /* dynamic glow list: nav lights, beacons, lens-close practicals */
-  var GMAX = 40, glA = new Float32Array(GMAX * 4), glB = new Float32Array(GMAX * 4), gn = 0;
+  var GMAX = 72, glA = new Float32Array(GMAX * 4), glB = new Float32Array(GMAX * 4), gn = 0;
   function glow(x, y, z, s, r, g, b, k) {
     if (gn >= GMAX) return;
     var i = gn++ * 4; glA[i] = x; glA[i + 1] = y; glA[i + 2] = z; glA[i + 3] = s; glB[i] = r; glB[i + 1] = g; glB[i + 2] = b; glB[i + 3] = k;
@@ -649,6 +885,12 @@
       var nx = list[i + 1]; knot(s.a, s.p.i); knot(s.d, s.p.o);
       if (nx) (s.p.via || []).forEach(function (v) { knot(s.d + (nx.a - s.d) * v[0], through(s.p.o, nx.p.i, v[0], v[1])); });
     });
+    endY = max;
+    var cab = document.querySelector('#arcade .ar-cab, #arcade .ar-wrap') || document.querySelector('#arcade > :last-child'), ft = document.querySelector('footer.footer');
+    if (cab && ft) {
+      var g0 = Math.max(60, cab.getBoundingClientRect().bottom + y0 - max), g1 = Math.min(ft.getBoundingClientRect().top + y0 - max, vh * .505);
+      if (g1 - g0 > 40) { gapY = 1 - (g0 + g1) / H; gapH = (g1 - g0) / H; } else { gapY = .16; gapH = .18; }
+    }
     var n = kx.length, i, k; if (!n) { kx = [0, 1]; kv = [PLAN[0].i, PLAN[0].i]; n = 2; }
     kx[0] = 0; kx[n - 1] = Math.max(kx[n - 1], n);
     for (i = 1; i < n; i++) kx[i] = Math.max(kx[i], kx[i - 1] + 1);
@@ -697,6 +939,293 @@
   function canyonX(zc) { return Math.sin(zc * .0052) * 30 + Math.sin(zc * .0131) * 10; }
   function bendX(w) { return Math.sin(w * .0105) * 15 + Math.sin(w * .0237) * 4; }
   function bendY(w) { return Math.sin(w * .0083 + 1) * 9; }
+
+  /* ============================================================
+     THE STAGE MANAGER. Each place keeps its own clock from the moment the
+     camera gets there, so its number always plays to somebody. Showtime just
+     brings the first cue forward.
+     ============================================================ */
+  var showOn = false, place = -1, placeT = 0, sc = 0, frozen = false, rich = true, pin = null;
+  /* seconds into a cue, or -1 while it is waiting; `pose` is the photograph */
+  function cue(first, len, every, pose) {
+    if (frozen) return pose === undefined ? -1 : pose;
+    var t = sc - (showOn ? Math.min(first, .5) : first); if (t < 0) return -1;
+    t %= every; return t < len ? t : -1;
+  }
+  function round(first, every) { return Math.max(0, Math.floor((sc - (showOn ? Math.min(first, .5) : first)) / every)); }
+  function where(cy, cz) { return cz > -330 && cy < 230 ? 0 : cz > -1400 ? 1 : cz > CAN1 ? 2 : cz > -4720 ? 3 : cz > HIL0 + 60 ? 4 : cz > TUN0 - 60 ? 5 : cz > TUN1 - 20 ? 6 : 7; }
+
+  var MO = new Float32Array(16), TR = new Float32Array(128), MW = new Float32Array(16);
+  /* translate * rotY * rotX * rotZ * scale, written in place */
+  function pose(x, y, z, ry, rx, rz, s) {
+    var a = Math.cos(ry), b = Math.sin(ry), c = Math.cos(rx), d = Math.sin(rx), e = Math.cos(rz), f = Math.sin(rz);
+    MO[0] = (a * e + b * d * f) * s; MO[1] = c * f * s; MO[2] = (-b * e + a * d * f) * s; MO[3] = 0;
+    MO[4] = (-a * f + b * d * e) * s; MO[5] = c * e * s; MO[6] = (b * f + a * d * e) * s; MO[7] = 0;
+    MO[8] = b * c * s; MO[9] = -d * s; MO[10] = a * c * s; MO[11] = 0; MO[12] = x; MO[13] = y; MO[14] = z; MO[15] = 1;
+    return MO;
+  }
+  /* beams, bolts, streaks */
+  var SMAX = 96, sgA = new Float32Array(SMAX * 4), sgB = new Float32Array(SMAX * 4), sgC = new Float32Array(SMAX * 4), sn = 0;
+  function seg(x0, y0, z0, w0, x1, y1, z1, w1, r, g, b, k) {
+    if (sn >= SMAX) return; var i = sn++ * 4;
+    sgA[i] = x0; sgA[i + 1] = y0; sgA[i + 2] = z0; sgA[i + 3] = w0; sgB[i] = x1; sgB[i + 1] = y1; sgB[i + 2] = z1; sgB[i + 3] = w1; sgC[i] = r; sgC[i + 1] = g; sgC[i + 2] = b; sgC[i + 3] = k;
+  }
+  /* rings on the water: splashes and the visitor's own hand */
+  var RMAX = 24, rpA = new Float32Array(RMAX * 4), rpB = new Float32Array(RMAX * 4), rn = 0;
+  function ring(x, z, s, r, g, b, k) { if (rn >= RMAX) return; var i = rn++ * 4; rpA[i] = x; rpA[i + 1] = .05; rpA[i + 2] = z; rpA[i + 3] = s; rpB[i] = r; rpB[i + 1] = g; rpB[i + 2] = b; rpB[i + 3] = k; }
+  var TAPS = 6, taps = new Float32Array(TAPS * 4).fill(-99), tapN = 0, eye = null; /* x, z, born, drift then */
+  function tap(e) {
+    if (!running || !eye || place !== 0 && place !== 7 || e.defaultPrevented) return;
+    if (e.target.closest && e.target.closest('a,button,input,textarea,select,label,summary,[role=button],[tabindex="0"],dialog,#remote')) return;
+    var sel = window.getSelection && getSelection(); if (sel && !sel.isCollapsed) return;
+    var sx = (e.clientX / W * 2 - 1) * eye[3], sy = (1 - e.clientY / H * 2) * eye[4], B = eye[5];
+    var ry = B[1] * sx + B[4] * sy - B[7]; if (ry > -.012) return;
+    var t = eye[1] / -ry; if (t > 460) return;
+    var i = (tapN++ % TAPS) * 4; taps[i] = eye[0] + (B[0] * sx + B[3] * sy - B[6]) * t; taps[i + 1] = eye[2] + (B[2] * sx + B[5] * sy - B[8]) * t; taps[i + 2] = T; taps[i + 3] = drift;
+  }
+
+  var LD = [-.45, .70, .55], LC = [1, .9, 1], RM = [1, .3, .7], O3 = [0, 0, 0], F4 = [0, 0, 0, 0], RS = [1, 1];
+  function v3(o, a, b, c) { o[0] = a; o[1] = b; o[2] = c; return o; }
+  var prpSet = { uMir: 1, uWt: 0, uA: 1, uBn: 0, uLed: 1, uLd: LD, uLc: LC, uRm: RM };
+  function solids(P, lc, rm) { LC[0] = lc[0]; LC[1] = lc[1]; LC[2] = lc[2]; RM[0] = rm[0]; RM[1] = rm[1]; RM[2] = rm[2]; prpSet.uWt = 0; prpSet.uMir = 1; prpSet.uA = 1; prpSet.uBn = 0; prpSet.uLed = R.ledW; P(R.pPrp).tex('uTx', 1, R.led).set(prpSet); }
+  function put(name) { gl.uniformMatrix4fv(R.pPrp.u('uMo'), false, MO); R.prop[name].draw(); }
+  function uni(n, v) { gl.uniform1f(R.pPrp.u(n), v); }
+  /* the same solid once more, upside down in the bay */
+  function twin(name, k) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); uni('uMir', -1); uni('uA', k);
+    R.prop[name].draw(); uni('uMir', 1); uni('uA', 1); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  /* --- the bay --- */
+  var BP = [0, 0, 0];
+  function boat(k, t, spread) { /* out along the sun's road, braiding */
+    var u = t * .92 + .25, s = k ? -1 : 1; if (t < 0) t = 0;
+    BP[0] = s * (3 + 9.5 * Math.min(1, t * .22)) * Math.sin(u) * Math.min(1, spread + .12); BP[2] = -12 - 21 * t - 2.6 * t * t; return BP;
+  }
+  function bayProps(P, tf, asp, cy, spread) {
+    var ls = [1, .82, .95], rs = [1, .28, .62], i, t;
+    solids(P, ls, rs);
+    /* the blimp has the sky to the right of the name, and all evening */
+    var d = 300, slow = Math.sin(T * .045 + .9), wide = tf * asp, s = Math.min(1.25, 1.0 * wide / .56);
+    var bx = d * wide * (asp > 1 ? .70 + .13 * slow : .30 + .34 * slow), by = 8 + d * Math.tan(Math.atan(.4 * tf) + Math.atan((asp > 1 ? .69 : .80) * tf)) + Math.sin(T * .4) * 1.2;
+    pose(bx, by, -d, .10 * Math.sin(T * .1) - .06, .06, Math.sin(T * .33) * .02, s); put('blimp');
+    glow(bx + 2 * s, by - 13 * s, -d + 4, 6 * s, 1, .15, .3, .35 + .65 * Math.pow(.5 + .5 * Math.sin(T * 2.4), 6));
+    t = cue(1.6, 12, 22, 3.3);
+    if (t >= 0) {
+      for (i = 0; i < 2; i++) {
+        var tt = t - i * .45; if (tt < 0) continue;
+        boat(i, tt + .12, spread); var x1 = BP[0], z1 = BP[2]; boat(i, tt, spread);
+        var hd = Math.atan2(BP[0] - x1, BP[2] - z1), bank = Math.cos(tt * .92 + .25) * (i ? 1 : -1);
+        uni('uWt', 1); pose(BP[0], .25 + .18 * Math.sin(tt * 7), BP[2], hd, .11 + .04 * Math.sin(tt * 6.1), bank * .34, 1.2); put('boat'); twin('boat', .5);
+        glow(BP[0], .9, BP[2] + 4, 4.6, i ? .1 : 1, i ? .9 : .15, .9, .75 * Math.min(1, 40 / Math.max(20, -BP[2])) + .25);
+      }
+    }
+    t = cue(13, 4, 22);
+    if (t >= 0) {
+      v3(LC, 1, .55, .70); v3(RM, 1, .46, .42); uni('uWt', 1); gl.uniform3fv(R.pPrp.u('uLc'), LC); gl.uniform3fv(R.pPrp.u('uRm'), RM);
+      var way = round(13, 22) & 1 ? -1 : 1;
+      for (i = 0; i < 3; i++) {
+        var u = (t - i * .34) / 1.75, sz = i === 1 ? 2.15 : 1.8, x0 = way * (-10 + i * 3.6) * (.4 + .6 * spread), z0 = -49 - i * 4, run = 12 * (.5 + .5 * spread), rise = 5.4 - i * .5;
+        if (u > 0 && u < 1) {
+          pose(x0 + way * run * u, -1.3 + rise * 4 * u * (1 - u), z0, way > 0 ? -.12 : Math.PI + .12, 0, Math.atan2(rise * 4 * (1 - 2 * u), run) * .92, sz);
+          uni('uBn', .11 * Math.sin(Math.PI * u) + .02); put('fish'); twin('fish', .55); uni('uBn', 0);
+        }
+        [.10, .93].forEach(function (e, j) { var a = (u - e) * 1.75; if (a > 0 && a < 1.5) { ring(x0 + way * run * e, z0, 1 + a * 4.6, j ? .2 : 1, j ? .9 : .5, j ? 1 : .8, 1.1 * Math.pow(1 - a / 1.5, 1.6)); if (a < .5) for (var q = 0; q < 5; q++) glow(x0 + way * run * e + (q - 2) * a * 2.4, 3.6 * a * (1 - a / .5) * (1.6 + (q % 3) * .7) , z0 + .4, .6, 1, .75, .95, .8 * (1 - a / .5)); } });
+      }
+    }
+  }
+  function wakes(P, spread) {
+    var t = cue(1.6, 12, 22, 3.3), i, j; if (t < 0) return;
+    P(R.pWak).tex('N', 0, R.noise).set({ uWk: [0, 0] });
+    for (i = 0; i < 2; i++) {
+      var tt = t - i * .45; if (tt <= .1) continue;
+      var span = Math.min(tt, 5.2);
+      for (j = 0; j < 32; j++) {
+        var a = j / 31 * span; boat(i, tt - a, spread);
+        TR[j * 4] = BP[0]; TR[j * 4 + 1] = .06; TR[j * 4 + 2] = BP[2] + 5 * a; TR[j * 4 + 3] = .55 + a * 1.35;
+      }
+      gl.uniform4fv(R.pWak.u('uTr'), TR); gl.uniform3f(R.pWak.u('uCo'), i ? .05 : 1, i ? .85 : .12, i ? 1 : .85); gl.uniform1f(R.pWak.u('uA'), 1.25 * (1 - ss(9.5, 12, t))); R.wake.draw();
+    }
+  }
+  function touches() {
+    for (var i = 0; i < TAPS; i++) {
+      var o = i * 4, a = T - taps[o + 2]; if (a < 0 || a > 2.6) continue;
+      var k = Math.pow(1 - a / 2.6, 1.7), z = taps[o + 1] + drift - taps[o + 3], c = i & 1;
+      ring(taps[o], z, 1 + 17 * (1 - Math.exp(-a * 1.1)), c ? .1 : 1, c ? .9 : .2, .95, 1.5 * k);
+      if (a < .9) glow(taps[o], .3, z, 2.5 + a * 6, 1, .85, 1, .9 * (1 - a / .9));
+    }
+  }
+
+  /* --- orbit: the relay goes by overhead, close enough to read the windows --- */
+  function relay(P, cx, cy, cz, tf, asp, tr, hi2, dip) {
+    solids(P, [1.35, 1.12, 1.30], [1, .34, .82]);
+    var d = 150 - 44 * tr, wide = tf * asp, s = .74 * Math.min(1, .35 + wide * .9), sx = asp > 1 ? .53 - .72 * tr : .42 - .75 * tr, sy = .50 + .12 * tr;
+    var x = cx + d * wide * sx + (1 - hi2) * 260, y = cy + d * tf * sy - d * Math.tan(dip) * .72 + (1 - hi2) * 90, z = cz - d;
+    pose(x, y, z, .62 - .5 * tr, .34, .16, s); put('hub');
+    MW.set(MO); var a = frozen ? .4 : T * .16, c = Math.cos(a), n = Math.sin(a), i; /* the wheel turns on the hub's own axis */
+    for (i = 0; i < 3; i++) { MO[i] = MW[i] * c + MW[4 + i] * n; MO[4 + i] = MW[4 + i] * c - MW[i] * n; } put('wheel');
+    var bl = frozen ? .8 : Math.pow(.5 + .5 * Math.sin(T * 1.7), 8);
+    [-57, 57].forEach(function (e) { glow(x + MW[0] / 1 * e + MW[8] * 24, y + MW[1] * e + MW[9] * 24, z + MW[2] * e + MW[10] * 24, 5 * s, e > 0 ? .1 : 1, e > 0 ? 1 : .1, .4, .25 + .75 * bl); });
+    glow(x + MW[8] * 40, y + MW[9] * 40, z + MW[10] * 40, 6 * s, 1, .3, .5, .9);
+  }
+  /* a shower, not a scatter: they all come from one corner of the sky */
+  var M0 = [0, 0, 0], M1 = [0, 0, 0];
+  function glass(o, u, v, d) { var B = eye[5], x = u * eye[3], y = v * eye[4]; for (var j = 0; j < 3; j++) o[j] = eye[j] + d * (B[j] * x + B[3 + j] * y - B[6 + j]); }
+  function meteors() {
+    var t = cue(1.2, 7, 12, 1.1); if (t < 0) return;
+    for (var i = 0; i < 14; i++) {
+      var a = (t - (i * .42 + (i * .37) % .5)) / (.95 + (i % 3) * .25); if (a <= 0 || a >= 1) continue;
+      /* laid out across the glass, not the globe: they rake the top of the frame
+         whichever way the camera happens to be leaning */
+      var h = (i * .618 + round(1.2, 12) * .23) % 1, big = i % 3 === 0, u = 1.25 - h * 1.7 - a * .8, v = 1.18 - .34 * ((i * .47) % 1) - a * .46, k = Math.sin(Math.PI * Math.pow(a, .7)) * (big ? 4 : 2.2);
+      glass(M0, u + (big ? .52 : .36), v + (big ? .29 : .20), 420); glass(M1, u, v, 420);
+      seg(M0[0], M0[1], M0[2], .1, M1[0], M1[1], M1[2], big ? 2.4 : 1.4, k * (i & 1 ? 1 : .55), k * (i & 1 ? .55 : .9), k, 1);
+      if (big) glow(M1[0], M1[1], M1[2], 9, 1, .8, 1, .7 * k / 4);
+    }
+  }
+
+  /* --- the canyon mouth: a compass as wide as the valley. It comes up out of
+         the ground as we fly at it and its needle folds back to let us through --- */
+  var CPZ = -2985;
+  function compass(P, cz) {
+    var up = ss(-1960, -2620, cz), d = cz - CPZ; if (up <= 0 || d < -40) return;
+    solids(P, [.95, .85, 1.1], [.65, .20, 1]);
+    var x = canyonX(CPZ - drift) * ss(CAN1 - 60, CAN1 + 240, CPZ), y = 47 - 205 * (1 - up) * (1 - up), op = 1 - ss(70, 380, d), i;
+    pose(x, y, CPZ, 0, 0, 0, 1); put('dial');
+    var seek = frozen ? .12 : .20 * Math.sin(T * .7) * Math.exp(-op * 2) + .07 * Math.sin(T * 2.3);
+    for (i = 0; i < 2; i++) {
+      var a = i * 3.14159 + seek + .42, r = 82, sw = op * 1.62, c = Math.cos(a), n = Math.sin(a), cs = Math.cos(sw), sn2 = Math.sin(sw);
+      /* basis: x across the point, y outward along it, tipped back on the hinge */
+      MO[0] = c; MO[1] = -n; MO[2] = 0; MO[4] = n * cs; MO[5] = c * cs; MO[6] = sn2; MO[8] = -n * sn2; MO[9] = -c * sn2; MO[10] = cs; MO[3] = MO[7] = MO[11] = 0;
+      MO[12] = x + n * r; MO[13] = y + c * r; MO[14] = CPZ; MO[15] = 1; put(i ? 'south' : 'north');
+    }
+    glow(x, y, CPZ, 26 * (1 - op) + .01, 1, .75, .95, .8 * (1 - op));
+  }
+
+  /* --- the city: she stands in the avenue, forty storeys of light --- */
+  var BIRDZ = -4470;
+  function bird(P, cz) {
+    var d = cz - BIRDZ; if (d < 8 || d > 1300) return;
+    var gl2 = frozen ? 0 : Math.pow(Math.max(0, Math.sin(T * .9) * Math.sin(T * 2.7 + 1)), 6);
+    P(R.pHol).set({ uA: .95 * ss(1300, 900, d), uGl: gl2 }); pose(-2, 2, BIRDZ, .30 * Math.sin(T * .35) + .12, 0, Math.sin(T * .5) * .02, 1.16);
+    gl.uniformMatrix4fv(R.pHol.u('uMo'), false, MO); R.prop.bird.draw();
+    /* thrown up from four lamps on the road */
+    if (rich) for (var i = 0; i < 4; i++) seg((i & 1 ? 1 : -1) * 13, .5, BIRDZ + (i & 2 ? 13 : -13), 1, 0, 74, BIRDZ, 34, .20, .02, .13, 2);
+    for (i = 0; i < 4; i++) glow((i & 1 ? 1 : -1) * 13, 1, BIRDZ + (i & 2 ? 13 : -13), 7, 1, .2, .7, .8);
+  }
+  function searchlights(cz) {
+    for (var i = 0; i < 4; i++) {
+      var s = i & 1 ? 1 : -1, z = CIT0 - 640 - i * 330, a = Math.sin(T * (.21 + i * .03) + i * 1.9) * .5 - s * .22, b = .12 * Math.sin(T * .17 + i); if (z > cz - 60) z -= 1320; if (z < CIT1 + 40) continue;
+      seg(s * (46 + i * 9), 88 + i * 12, z, 2, s * (46 + i * 9) + Math.sin(a) * 460, 88 + i * 12 + Math.cos(a) * 460, z + b * 200, 44, i & 1 ? .07 : .22, i & 1 ? .20 : .08, .24, 2);
+    }
+  }
+
+  /* --- the street: the night train --- */
+  var DECKS = [-5170, -5600];
+  function rail(P, cz) {
+    solids(P, [.75, .60, 1], [.85, .12, .75]);
+    for (var i = 0; i < 2; i++) {
+      var z = DECKS[i]; if (z > cz + 12 || cz - z > 900) continue;
+      pose(0, 19, z, 0, 0, 0, 1); put('deck');
+      var t = cue(i ? 4.2 : .9, 6.5, 11, 3.0); if (t < 0) continue;
+      var way = i ? -1 : 1, x = way * (-210 + t * 65);
+      uni('uWt', 0); pose(x, 25.2, z, 0, 0, 0, 1); put('train');
+      if (rich && cy0 < 16) twin('train', .42);
+      glow(x + way * 57, 23.8, z + 3.6, 5, 1, .9, .7, 1); glow(x - way * 57, 23.8, z + 3.6, 3, 1, .1, .2, 1);
+    }
+  }
+  var cy0 = 0;
+
+  /* --- the hills: weather a long way off, and a charge up the masts --- */
+  var PU = [0, 0];
+  function charge(beat) {
+    var au = ACI.audio(); if (frozen) { PU[0] = 96; PU[1] = .8; return PU; }
+    /* on the record it leaves on a beat; without one it keeps its own time */
+    if (au.on ? beat > .8 && T - puT > 1.5 : T - puT > 3.4) puT = T;
+    if (puT > T) puT = T; if (pin) puT = T - .8; var a = T - puT; PU[0] = 235 * Math.pow(Math.min(1, a / 1.35), 1.25); PU[1] = a < 1.35 ? 1.3 : Math.max(0, 1.3 - (a - 1.35) * 4); return PU;
+  }
+  var puT = -9;
+  function storm() {
+    var t = cue(2.2, 1.4, 9, .16); if (t < 0) return;
+    var n = round(2.2, 9), h = GL.mulberry(n * 77 + 5), x = (h() < .5 ? -1 : 1) * (170 + h() * 210), y = 330, z = -7480, i;
+    /* up in a tenth of a second, down over a whole one: a glow, never a strobe */
+    var k = ss(0, .11, t) * Math.exp(-Math.max(0, t - .11) * 3.2);
+    glow(x, 250, z - 30, 330, .42, .30, 1, .46 * k); glow(x, 330, z - 30, 210, .8, .5, 1, .40 * k);
+    var px = x, dir = (h() - .5) * 10;
+    for (i = 0; i < 15; i++) {
+      var nx = px + (h() - .5) * 38 + dir, ny = y - 17 - h() * 9; seg(px, y, z, 2.2, nx, ny, z, 2.0, 1.25 * k, 1.05 * k, 1.9 * k, 0);
+      if (h() < .34) { var bx = nx, bY = ny, bd = h() < .5 ? -1 : 1; for (var j = 0; j < 4; j++) { var ex = bx + bd * (10 + h() * 16), ey = bY - 8 - h() * 14; seg(bx, bY, z, 1.1, ex, ey, z, .8, .60 * k, .46 * k, 1.1 * k, 0); bx = ex; bY = ey; } }
+      px = nx; y = ny; if (y < 6) break;
+    }
+  }
+
+  /* --- the signal: traffic. Packets on rails, in volleys --- */
+  function packets(cz, tt, td, ta) {
+    var n = rich ? 34 : 16;
+    for (var i = 0; i < n; i++) {
+      var h = (i * .618034) % 1, vol = Math.floor(i / 6), ph = ((frozen ? .4 : T * .42) + vol * .173 + (i % 6) * .022) % 1, d = 400 - 430 * ph; if (d < 6) continue;
+      var a = vol * 2.4 + (i % 6) * .16 + h * .1, r = 12.5 + 3 * ((i * .37) % 1), z = cz - d, w = z - drift, w2 = w - 44;
+      var f = Math.min(1, (400 - d) / 120) * Math.min(1, d / 40) * 2.4, m = i % 3;
+      seg(bendX(w2) + Math.cos(a) * r, 30 + bendY(w2) + Math.sin(a) * r, z - 44, .2, bendX(w) + Math.cos(a) * r, 30 + bendY(w) + Math.sin(a) * r, z, .62,
+        f * (tt * [.1, .1, .9][m] + td * [1, 1, .5][m] + ta * [1, .1, 1][m]), f * (tt * [1, .85, .3][m] + td * [.2, .6, .1][m] + ta * [.3, .9, .7][m]), f * (tt * [.5, 1, .9][m] + td * [.8, .2, 1][m] + ta * [.6, 1, .1][m]), 1);
+    }
+  }
+
+  /* --- first light: the finale. Times in seconds from arrival, then again.
+         [at, x, y, size, type, colours]; x in half-screens, y above the horizon --- */
+  var SHOW = [
+    [1.0, -.80, .62, 1.1, 0, 0], [1.5, .82, .74, 1.2, 0, 1], [3.0, -.31, 0, 1, 3, 6], [3.5, .0, 0, 1, 4, 6], [4.0, .31, 0, 1, 5, 6],
+    [5.5, -.70, .92, 1, 2, 2], [6.0, .78, .46, 1.1, 0, 3], [6.5, -.86, .44, 1.2, 1, 4], [7.0, .70, .88, 1, 2, 5],
+    [9.0, -.84, .74, 1.25, 0, 1], [9.5, .84, .60, 1.25, 0, 0], [10.0, -.66, .46, 1, 2, 3], [10.5, .72, .88, 1.1, 2, 2], [11.0, -.80, .84, 1.5, 1, 4], [11.5, .80, .84, 1.5, 1, 4]
+  ], ROUND = 18;
+  var LX = [-1.07, .53, 1.66]; /* even gaps, and the word sits on the sun road: I is a thin letter */
+  var INKS = [[1, .10, .72, 1, .75, .3], [.08, .85, 1, .8, .25, 1], [1, .75, .15, 1, .2, .5], [.62, .25, 1, .1, .9, 1], [1, .66, .22, 1, .35, .2], [1, .93, .82, 1, .5, .8], [.72, 1, 1, .1, .8, 1]];
+  /* the letters go up where there is sky to read them in: the gap between the
+     arcade cabinet and the end of the tape, in half-screens (measure() finds it) */
+  var fireT = -1, fireW = -1, ended = false, endY = 1e9, gapY = .1, gapH = .2;
+  function finale(P, cx, cy, tf, asp, hz) {
+    /* every burst sits on the beat grid of whatever record is on; the first
+       waits for a real beat, so the grid is the one you hear */
+    var au = ACI.audio(), t0, D = 330, wide = D * tf * asp, tall = D * tf, i, bp = .5;
+    if (frozen) t0 = 4.9; else if (pin) t0 = sc; else {
+      if (au.on) { bp = 60 / ((ACI.radio.tracks[ACI.radio.index()] || 0).bpm || 120); if (bp < .5) bp *= 2; }
+      /* this sky opens behind the arcade, long before the tape runs out: arriving
+         at the very end starts the round again, so nobody lands in its last sparks */
+      if (scr < endY - 400) ended = false; else if (scr > endY - 60 && !ended) { ended = true; fireT = -1; fireW = T; if (flypast() < 0) placeT = T; }
+      if (fireT < placeT) { var fw = T - Math.max(placeT, fireW); if (fw < .2 || (au.on && au.beat < .8 && fw < 1.4)) return; fireT = T; }
+      t0 = (T - fireT) % (Math.round(ROUND / bp) * bp);
+    }
+    P(R.pFwk).set({ uRs: RS });
+    var narrow = asp < 1, big = Math.min(tall * .33, wide * (narrow ? .46 : .30));
+    for (i = 0; i < SHOW.length; i++) {
+      var s = SHOW[i], a = t0 - Math.round(s[0] / bp) * bp, ty = s[4], letter = ty > 2.5; if (a < -1.0 || a > 4.4) continue;
+      if (!rich && (i === 5 || i === 8 || i === 11 || i === 12)) continue;
+      var k = INKS[s[5]], sz = letter ? Math.min(tall * gapH * (narrow ? .60 : .70), wide * .25) : big * s[3], x = cx + (letter ? LX[ty - 3] * sz : wide * s[1] * (narrow ? .66 : 1)), y = letter ? cy + D * Math.tan(eye[6] + Math.atan((gapY - (narrow ? .02 : 0)) * tf)) : narrow ? cy + D * Math.tan(eye[6] + Math.atan((gapY + (s[2] - .68) * .5) * tf)) : cy + tall * (s[2] * .92 + Math.max(-.1, hz)), z = BAY2 - D - (letter ? 0 : i % 3) * 14;
+      if (a < 0) { /* the climb */
+        var u = 1 + a, e = 1 - (1 - u) * (1 - u), yy = y * e; if (frozen) continue;
+        seg(x + Math.sin(u * 9) * .8, Math.max(0, yy - 22 * (1 - u) - 4), z, .3, x, yy, z, .8, 1.1, .75, .45, 1); continue;
+      }
+      var g = Math.exp(-a * 3.4) * ss(0, .09, a); glow(x, y, z, sz * 2, k[0], k[1], k[2], .5 * g);
+      R.pFwk.use(); v3(O3, x, y, z); F4[0] = a; F4[1] = sz; F4[2] = ty; gl.uniform3fv(R.pFwk.u('uO'), O3); gl.uniform4fv(R.pFwk.u('uFw'), F4);
+      gl.uniform3f(R.pFwk.u('uC1'), k[0], k[1], k[2]); gl.uniform3f(R.pFwk.u('uC2'), k[3], k[4], k[5]);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(R.pFwk.u('uMir'), 1); gl.uniform1f(R.pFwk.u('uFa'), letter ? .55 : narrow ? .8 : 1); R.fwk.draw(undefined, A.spark.n);
+      if (rich && !(letter && narrow)) { gl.uniform1f(R.pFwk.u('uMir'), -1); gl.uniform1f(R.pFwk.u('uFa'), letter ? .07 : narrow ? .16 : .40); R.fwk.draw(undefined, A.spark.n); }
+    }
+  }
+  /* the jet closes the show: past our shoulder, wheels up over the water, and
+     away into the sun with both colours behind it */
+  function flypast() { return cue(.3, 7.5, 27, 2.5); }
+  function jetAt(t, o) { var u = Math.max(0, t - 2.6); o[0] = 24 - 7.5 * t + u * u * 1.2; o[1] = 5.2 + .5 * Math.sin(t * 2) + u * u * 4.2; o[2] = BAY2 + 34 - 46 * t - u * u * 6; return o; }
+  var JP = [0, 0, 0];
+  function vapour(P) {
+    var t = flypast(), i, j; if (t < .1) return;
+    P(R.pWak).tex('N', 0, R.noise).set({ uWk: [1, 0] });
+    for (i = -1; i <= 1; i += 2) {
+      var span = Math.min(t, 4.5);
+      for (j = 0; j < 32; j++) { var a = j / 31 * span; jetAt(t - a, JP); TR[j * 4] = JP[0] + i * 7; TR[j * 4 + 1] = JP[1]; TR[j * 4 + 2] = JP[2] + 8; TR[j * 4 + 3] = .4 + a * .8; }
+      gl.uniform4fv(R.pWak.u('uTr'), TR); gl.uniform3f(R.pWak.u('uCo'), i > 0 ? 0.1 : 1, i > 0 ? .75 : .15, i > 0 ? 1 : .8); gl.uniform1f(R.pWak.u('uA'), 1.1 * (1 - ss(5.6, 7.5, t))); R.wake.draw();
+    }
+  }
 
   /* ============================================================
      ONE FRAME
@@ -769,6 +1298,12 @@
       }
     }
 
+    /* what is on, and how much of it this machine can carry */
+    var pl = where(cy, cz), set = R.set === true; frozen = still; cy0 = cy; if (pl !== place) { place = pl; placeT = T; }
+    sc = pin ? pin.sc : T - placeT; rich = GL.force ? !(pin && pin.lean) : gov.scale() > (LITE ? .85 : .62) && !(ACI.claimed > (LITE ? 0 : 1)); sn = rn = 0; RS[0] = w; RS[1] = h;
+    eye = eye || []; eye[0] = cx; eye[1] = cy; eye[2] = cz; eye[3] = tf * asp; eye[4] = tf; eye[5] = B; eye[6] = pitch;
+    var tr = (cz + 830) / -300; /* 0..1 through the fleet leg */
+
     R.post.begin(w, h);
     gl.clearColor(.01, .002, .03, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
@@ -801,7 +1336,7 @@
     gn = 0;
     var mastOn = R.pStr && cz < HIL0 + 800 && cz > HIL1 + 60;
     if (mastOn) {
-      P(R.pStr); R.strut.draw(undefined, A.strut.n);
+      P(R.pStr).set({ uPu: charge(beat) }); R.strut.draw(undefined, A.strut.n);
       A.tips.forEach(function (t, n) {
         var bl = still ? .8 : .25 + .75 * Math.pow(.5 + .5 * Math.sin(T * 1.9 + n * 1.3), 4);
         glow(t[0], t[1], t[2], 17, 1, .10, .28, bl); glow(t[0], t[3] * .55, t[2], 9, 1, .10, .28, bl * .8);
@@ -813,10 +1348,12 @@
       var jt = ((T + 13) % 34) / 17; /* half the cycle is empty sky */
       if (jt < 1) { js = 2.0; jp = [(-250 + 500 * jt) * Math.max(.6, spread), 92 + 26 * jt, -250 - 30 * jt]; jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(-1.45), M.rotX(.09), M.rotZ(-.16), M.scale(js, js, js)); }
     } else if (hi2 > .3 && cz > -1300) {
-      var tr = (cz + 830) / -300; /* 0..1 through the fleet leg: it slowly pulls ahead */
       js = 1.9; var half = 74 * tf * asp;
-      jp = [cx + half * (.70 + .16 * Math.sin(T * .13)) + (1 - hi2) * 120 + ss(-1080, -1290, cz) * 150, /* peels off before the dive */ cy + 3 + 13 * tf - dip * 46 + Math.sin(T * .5) * 1.2, cz - 62 - tr * 34];
+      jp = [cx + half * (.70 + .16 * Math.sin(T * .13)) + (1 - hi2) * 120 + ss(-1080, -1290, cz) * 150, /* peels off before the dive */ cy + 3 + 13 * tf - dip * 46 + Math.sin(T * .5) * 1.2, cz - 62 - tr * 34]; /* it slowly pulls ahead */
       jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(.42), M.rotX(.05), M.rotZ(-.20 + Math.sin(T * .37) * .07), M.scale(js, js, js));
+    }
+    else if (pl === 7 && set && flypast() >= 0) {
+      var ft = flypast(); js = 1.7; jp = jetAt(ft, [0, 0, 0]); jm = M.chain(M.trans(jp[0], jp[1], jp[2]), M.rotY(.14), M.rotX(.05 + .16 * ss(2.4, 4.2, ft)), M.rotZ(-.10 + .34 * ss(.4, 2.6, ft)), M.scale(js, js, js));
     }
     if (jm) {
       P(R.pJet).set({ uMo: jm }); R.jet.draw();
@@ -824,6 +1361,13 @@
       L.forEach(function (l) { var o = M.pt(jm, l); glow(o[0], o[1], o[2], js * 1.7, l[3], l[4], l[5], .9); });
       var st = M.pt(jm, [0, 1.9, 5.2]); if (blink) glow(st[0], st[1], st[2], js * 3.4, 1, .9, 1, 1);
       [.78, -.78].forEach(function (e) { var o = M.pt(jm, [e, .28, 4.3]); glow(o[0], o[1], o[2], js * 1.5, 1, .35, .7, .9); });
+    }
+
+    if (set) {
+      if (pl === 0) bayProps(P, tf, asp, cy, spread);
+      else if (pl === 1 && hi2 > .02) relay(P, cx, cy, cz, tf, asp, tr, hi2, dip);
+      else if (pl === 2) compass(P, cz);
+      if (cz < -4560 && cz > DECKS[1] - 12) rail(P, cz);
     }
 
     /* the signal: walls blend so the horn at its mouth grows out of the sky */
@@ -839,7 +1383,7 @@
     if (R.pPuf && cy > 36 && cz > -1720) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       var o2 = ss(-700, -1200, cz);
-      P(R.pPuf).tex('N', 0, R.noise).set({ uAm: ss(36, 100, cy) * Math.max(1 - ss(-520, -740, cz), ss(-1090, -1260, cz)), uLo: [1.0 - .45 * o2, .24 - .16 * o2, .62], uHi: [.26 - .12 * o2, .035, .50 - .18 * o2] });
+      P(R.pPuf).tex('N', 0, R.noise).set({ uSm: 0, uAm: ss(36, 100, cy) * Math.max(1 - ss(-520, -740, cz), ss(-1090, -1260, cz)), uLo: [1.0 - .45 * o2, .24 - .16 * o2, .62], uHi: [.26 - .12 * o2, .035, .50 - .18 * o2] });
       R.puffs.draw(undefined, A.puffs.n);
     }
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -850,13 +1394,33 @@
       if (G('rain') > .02) { R.pStk.set({ uMode: 1, uRn: G('rain') }); R.rain.draw(undefined, A.rain.n); }
     }
     if (mastOn) { P(R.pAdd).set({ uMode: 1, uMir: 1 }); R.rings.draw(undefined, A.rings.n); }
+    if (set) {
+      if (pl === 0) wakes(P, spread);
+      if (pl === 0 || pl === 7) touches();
+      if (pl === 1 && cy > 150 && rich) meteors();
+      if (cz < CAN1 + 700 && cz > CIT1) { gl.blendFunc(gl.ONE, gl.ONE); if (cz > BIRDZ) bird(P, cz); if (rich && cz < CAN1 && cz > -5000) searchlights(cz); }
+      if (rich && cz < -4900 && cz > -5470) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); P(R.pPuf).tex('N', 0, R.noise).set({ uSm: 1, uAm: .62, uLo: [.62, .20, .62], uHi: [.24, .10, .36] }); R.steam.draw(undefined, A.steam.n); }
+      if (pl === 5) storm();
+      if (pl === 6) packets(cz, G('tt'), G('td'), G('ta'));
+      if (pl === 7) { gl.blendFunc(gl.ONE, gl.ONE); vapour(P); }
+      gl.blendFunc(gl.ONE, gl.ONE);
+      if (sn) { R.segs.update('a', sgA); R.segs.update('b', sgB); R.segs.update('c', sgC); P(R.pSeg).set({ uRs: RS }); R.segs.draw(undefined, sn); }
+      if (rn) { R.rips.update('a', rpA); R.rips.update('b', rpB); P(R.pAdd).set({ uMode: 3, uMir: 1 }); R.rips.draw(undefined, rn); }
+    }
     if (gn) { R.glows.update('a', glA); R.glows.update('b', glB); P(R.pAdd).set({ uMode: 0, uMir: 1 }); R.glows.draw(undefined, gn); }
 
     /* reading shade. Copy columns are 1180 wide; on phones that is everything. */
     gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
     var veil = 1 - .62 * wp, dc = G('dc'), de = G('de'), wide = ss(700, 1200, W);
     if (wide < 1) de = de + (Math.min(de, dc * 1.35) - de) * (1 - wide);
+    /* the house lights go down for the finale */
+    var hush = pl === 7 && set ? (still ? 1 : ss(0, 1.6, sc)) : 0; dc *= 1 - .16 * hush; de *= 1 - .30 * hush;
     R.shade.use().set({ uD: [dc * veil, de * veil, Math.min(1.1, 1120 / W), 0] }); GL.quad(gl);
+    /* and the shells are lit after it, so they are the brightest thing there */
+    if (hush > 0) { gn = sn = 0; gl.enable(gl.DEPTH_TEST); finale(P, cx, cy, tf, asp, G('hz')); gl.blendFunc(gl.ONE, gl.ONE);
+      if (sn) { R.segs.update('a', sgA); R.segs.update('b', sgB); R.segs.update('c', sgC); P(R.pSeg).set({ uRs: RS }); R.segs.draw(undefined, sn); }
+      if (gn) { R.glows.update('a', glA); R.glows.update('b', glB); P(R.pAdd).set({ uMode: 0, uMir: 1 }); R.glows.draw(undefined, gn); }
+      gl.disable(gl.DEPTH_TEST); }
     /* after the shade: the threads are what you see while the places go by */
     if (wp > .02 && R.pStk) {
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -931,13 +1495,16 @@
     if (cur < 0) snapTo();
     fly(d);
     px += (tpx - px) * (1 - Math.exp(-d * 3.5)); py += (tpy - py) * (1 - Math.exp(-d * 3.5));
-    T += d; drift += d * G('spd') * (1 + ACI.audio().bass * .5);
+    if (pin) { cur = scr; tv = warp = 0; T = pin.t; } else T += d; drift += d * G('spd') * (1 + ACI.audio().bass * .5);
     try { if (render(false)) show(); } catch (e) { bail(e); enrolled = false; return false; }
   }
   function sync() { /* one place decides: rolling, or a photograph */
     if (dead || !R || !R.first) return;
     if (curtain || ACI.rm()) { running = false; still(); return; }
-    if (!running) { running = true; lastT = 0; scr = window.scrollY; if (cur < 0) snapTo(); }
+    if (!running) { running = true; lastT = 0; scr = window.scrollY; if (cur < 0) snapTo();
+      /* the photograph of the bay has the boats mid-run: pick the reel up from
+         that very frame, or they would vanish as the title lands */
+      placeT = place === 0 ? T - 4.9 : T; }
     /* a context lost and restored in a hidden tab never let the old task leave */
     if (!enrolled) { enrolled = true; ACI.addTask(frame); }
   }
@@ -950,7 +1517,8 @@
       if (dead || me !== builds || !R || !gl || gl.isContextLost()) return;
       if (i === 4 && !R.late) {
         R.late = true;
-        GL.warm(gl, [[PUF_VS, PUF_FS], [TER_VS, TER_FS], [STR_VS, STR_FS], [STK_VS, STK_FS], [TUN_VS, TUN_FS]], next);
+        GL.warm(gl, [[PUF_VS, PUF_FS], [TER_VS, TER_FS], [STR_VS, STR_FS], [STK_VS, STK_FS], [TUN_VS, TUN_FS],
+          [PRP_VS, PRP_FS, PNC], [HOL_VS, HOL_FS, PNC], [SEG_VS, SEG_FS], [WAK_VS, WAK_FS], [FWK_VS, FWK_FS]], next);
         return;
       }
       try { steps[i](); } catch (e) { bail(e); return; }
@@ -989,6 +1557,10 @@
   window.addEventListener('resize', remeasure);
   try { new ResizeObserver(remeasure).observe(document.getElementById('page') || document.body); } catch (e) {}
   document.addEventListener('visibilitychange', function () { lastT = 0; });
+  document.addEventListener('click', tap);
+  /* Showtime: the camera arrives on cue, so the number does too */
+  ACI.on('show', function (v) { showOn = !!v; placeT = T; });
+  if (GL.force) ACI.world = { pin: function (t, s, lean) { pin = t === undefined ? null : { t: t, sc: s === undefined ? t : s, lean: lean }; }, get place() { return place; }, get z() { return G('z'); }, get rich() { return rich; } };
   ACI.on('fx', sync);
   function curtainUp() { if (curtain) { curtain = null; sync(); } }
   ACI.on('boot', curtainUp);
