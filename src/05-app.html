@@ -28,6 +28,7 @@
       else { try { RM = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {} }
       document.documentElement.classList.toggle('rm', RM);
       if (typeof applyFxUI === 'function') applyFxUI();
+      emit('fx');
     });
   }
 
@@ -36,6 +37,13 @@
 
   /* Audio engine facade: filled in by the radio module below */
   var AE = { on: false };
+
+  /* Event bus for the 3D modules in src/fx (contract: docs/immersion.md).
+     A listener that throws must never take the house script with it. */
+  var subs = {};
+  function emit(ev, data) {
+    (subs[ev] || []).forEach(function (fn) { try { fn(data); } catch (e) {} });
+  }
 
   /* ---------- Shared ticker (single rAF loop) ---------- */
   var tasks = [];
@@ -91,6 +99,7 @@
     document.documentElement.classList.toggle('rm', RM);
     store.set('aci_fx', RM ? '0' : '1');
     applyFxUI();
+    emit('fx');
   }
   if (fxBtn) {
     applyFxUI();
@@ -303,7 +312,7 @@
   var audioBtn = $('#audioBtn');
   var npTicker = $('#npTicker'), npText = $('#npText');
   var audioCtx = null, masterGain = null, comp = null, musicBus = null, sfxBus = null, delaySend = null;
-  var noiseBuf = null, hissGain = null;
+  var noiseBuf = null, hissGain = null, analyser = null;
   var radioTimer = null, radioStep = 0, radioNextT = 0;
   var trackIdx = 0, trackTimer = null;
   var autoOnAt = -1; /* when the primer (not a click) committed the radio on */
@@ -434,6 +443,9 @@
     comp.threshold.value = -20; comp.knee.value = 15; comp.ratio.value = 4;
     comp.attack.value = 0.004; comp.release.value = 0.25;
     comp.connect(masterGain);
+    /* The room listens: one analyser feeds every audio-reactive surface */
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.78;
+    comp.connect(analyser);
     musicBus = audioCtx.createGain(); musicBus.gain.value = 0.0001; musicBus.connect(comp);
     sfxBus = audioCtx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(comp);
 
@@ -634,6 +646,7 @@
     }
   }
   function npUpdate() {
+    emit('track');
     if (intercepting) return; /* the numbers station owns the ticker */
     if (npText) npText.textContent = 'NOW PLAYING: ' + TRACK_DEFS[trackIdx].title + ' · ACI SKYWAVE 99.9';
   }
@@ -673,6 +686,7 @@
 
   function applyAudioUI(on) {
     AE.on = on;
+    emit('radio');
     if (audioBtn) {
       /* On-state reads as a stop control, not just a station name */
       audioBtn.innerHTML = on ? '■ 99.9 On Air<span class="livedot"></span>' : 'FM 99.9 [Tune]';
@@ -1095,6 +1109,7 @@
       { key: 'TOKYO', title: 'Hub: Tokyo', status: 'Data Processing', lat: 35.67, lon: 139.65, left: 1 },
       { key: 'SYDNEY', title: 'Site: Sydney', status: 'Oceanic Dispatch', lat: -33.86, lon: 151.20, left: 1 }
     ];
+    window.ACI && (ACI.hubs = HUBS);
     var hubsG = $('#mHubs');
     function bigPing(x, y) {
       var r1 = el('circle', { cx: x, cy: y, r: 40, 'class': 'm-ping-big', stroke: '#ff00ff' }, hubsG);
@@ -1310,6 +1325,7 @@
     }
     function addLog(msg) {
       if (!logEl) return;
+      emit('log', msg);
       var idx = msg.lastIndexOf(', ');
       var verb = idx === -1 ? msg : msg.slice(0, idx);
       var hub = idx === -1 ? '' : msg.slice(idx + 2);
@@ -2009,7 +2025,7 @@
         + '\nFROM: ' + (name || 'UNSIGNED')
         + (word ? '\nCODEWORD: ' + word + (auth === 2 ? ' (VERIFIED)' : '') : '')
         + '\n---\n' + ((msg && msg.value) || '(blank tape)')
-        + '\n---\nFiled via andrewcalebintl.com · CH 06';
+        + '\n---\nFiled via Andrew Caleb International · CH 06';
       return { subj: subj, body: body };
     }
     function sync() {
@@ -2110,7 +2126,7 @@
     if (eject) eject.addEventListener('click', function () {
       try {
         var v = 'BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Andrew Caleb\r\nORG:Andrew Caleb International\r\nTITLE:Operator\r\nEMAIL:' + ADDR
-          + '\r\nURL:https://www.andrewcalebintl.com/\r\nNOTE:Go Anywhere\\, Meet Anyone. Callsign: Skywave.\r\nEND:VCARD\r\n';
+          + '\r\nURL:{{SITE}}\r\nNOTE:Go Anywhere\\, Meet Anyone. Callsign: Skywave.\r\nEND:VCARD\r\n';
         var blob = new Blob([v], { type: 'text/vcard' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -2203,11 +2219,86 @@
     document.addEventListener('keydown', function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       try { if (!remote.matches(':popover-open')) return; } catch (err) { return; }
-      if (e.key >= '1' && e.key <= '7') {
+      if (e.key >= '1' && e.key <= '9') {
         var a = remote.querySelectorAll('.rc-chans a')[parseInt(e.key, 10) - 1];
         if (a) { e.preventDefault(); a.click(); }
       }
     }, true);
   })();
+
+  /* ============================================================
+     THE CONTRACT — what src/fx modules may touch. Nothing else in
+     this closure is reachable from outside. See docs/immersion.md.
+     ============================================================ */
+  var ACI = window.ACI = window.ACI || {};
+  ACI.on = function (ev, fn) { (subs[ev] = subs[ev] || []).push(fn); };
+  ACI.emit = emit;
+  ACI.rm = function () { return RM; };
+  ACI.addTask = addTask;
+  ACI.burst = burst;
+  ACI.log = function (m) { if (window.__aciLog) window.__aciLog(m); };
+  ACI.store = store;
+  ACI.daySeed = daySeed;
+  ACI.radio = {
+    on: function () { return AE.on; },
+    set: function (v) { audioWanted = v; setAudio(v); },
+    tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
+    index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
+    /* immediate cut to record i; safe while off (cues it for next play) */
+    tune: function (i) {
+      i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
+      if (!radioTimer) { trackIdx = i; emit('track'); return; }
+      pendingTrack = i; radioStep = 0;
+    },
+    intercept: function () { return window.__aciIntercept(); }
+  };
+  /* Audio features, computed at most once per frame however many ask.
+     With the radio off every value eases to a slow idle breath so the
+     visuals never look dead. */
+  var FE = { on: false, level: 0, bass: 0, mid: 0, high: 0, beat: 0, spectrum: new Uint8Array(512), wave: new Uint8Array(1024) };
+  FE.wave.fill(128);
+  var feT = -1, feAvg = 0;
+  ACI.audio = function () {
+    var n = performance.now();
+    if (n - feT < 7) return FE;
+    var dt = Math.min(0.1, feT < 0 ? 0.016 : (n - feT) / 1000);
+    feT = n;
+    FE.on = !!(AE.on && analyser);
+    if (FE.on) {
+      analyser.getByteFrequencyData(FE.spectrum);
+      analyser.getByteTimeDomainData(FE.wave);
+      var band = function (a, b) { var s = 0; for (var i = a; i < b; i++) s += FE.spectrum[i]; return s / (b - a) / 255; };
+      FE.bass = band(1, 5); FE.mid = band(8, 50); FE.high = band(90, 260);
+      FE.level = FE.bass * 0.5 + FE.mid * 0.35 + FE.high * 0.15;
+      if (FE.bass > feAvg * 1.12 && FE.bass > 0.3 && FE.beat < 0.45) FE.beat = 1;
+      feAvg += (FE.bass - feAvg) * Math.min(1, dt * 3);
+    } else {
+      var idle = 0.12 + 0.06 * Math.sin(n / 1400);
+      ['bass', 'mid', 'high', 'level'].forEach(function (k) { FE[k] += (idle - FE[k]) * Math.min(1, dt * 4); });
+      for (var i = 0; i < 512; i++) FE.spectrum[i] = FE.spectrum[i] * 0.92;
+      FE.wave.fill(128);
+    }
+    FE.beat *= Math.exp(-dt * 6);
+    return FE;
+  };
+  /* Raw synth access for modules with their own sounds (the arcade).
+     Call wake() inside a real click/keydown; returns {ctx, bus} or null.
+     The bus is independent of the radio switch. */
+  var fxOut = null;
+  ACI.wake = function () {
+    if (!audioCtx && !buildAudio()) return null;
+    if (!fxOut) { fxOut = audioCtx.createGain(); fxOut.gain.value = 0.8; fxOut.connect(comp); }
+    if (!AE.on && hissGain) hissGain.gain.value = 0.0001;
+    try { audioCtx.resume(); } catch (e) {}
+    return { ctx: audioCtx, bus: fxOut, noise: noiseBuf };
+  };
+  /* A module running its own heavy canvas claims the GPU; the world
+     behind the page throttles while anyone holds a claim. */
+  var claims = {};
+  ACI.claim = function (who, held) {
+    if (held) claims[who] = 1; else delete claims[who];
+    ACI.claimed = Object.keys(claims).length;
+  };
+  ACI.claimed = 0;
 })();
 </script>

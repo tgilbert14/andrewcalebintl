@@ -8,13 +8,34 @@ const fs = require('fs');
 const path = require('path');
 const src = p => path.join(__dirname, 'src', p);
 
+// Where this repo is actually served. Every absolute URL the site emits
+// (canonical, og:*, the vCard) derives from this one line. If a custom domain
+// is ever attached to THIS repo's Pages, change it here and rebuild.
+const SITE = 'https://tgilbert14.github.io/andrewcalebintl/';
+const siteUrl = s => s.split('{{SITE}}').join(SITE);
+
+// src/fx: self-contained 3D modules. NAME.css joins one stylesheet, NAME.html
+// lands at <!--FX:NAME--> in the body, NAME.js gets its own <script> so one
+// module failing can never take another (or the house script) down with it.
+const readFx = (dir, ext) => (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+  .filter(f => f.endsWith(ext)).sort()
+  .map(f => ({ name: path.basename(f, ext), text: fs.readFileSync(path.join(dir, f), 'utf8') }));
+const asScripts = list => list.map(f => `<script>\n${f.text}</script>`).join('\n');
+const asStyles = list => list.length ? `<style>\n${list.map(f => f.text).join('\n')}</style>` : '';
+const FX = path.join(__dirname, 'src', 'fx');
+const GLCORE = readFx(FX, '.js').filter(f => f.name === '00-gl');
+
 let html = ['01-style-a.html', '02-style-b.html', '03-body.html', '05-app.html']
   .map(f => fs.readFileSync(src(f), 'utf8'))
+  .map((t, i) => i === 1 ? t + '\n' + asStyles(readFx(FX, '.css')) : t)
   .join('\n');
+for (const f of readFx(FX, '.html')) html = html.replace(`<!--FX:${f.name}-->`, () => f.text);
+html += '\n' + asScripts(readFx(FX, '.js'));
+html = siteUrl(html);
 
 // Map data injected as its own script before the app script
 const mapData = fs.readFileSync(src('04-mapdata.js'), 'utf8');
-html = html.replace('/*__MAPDATA__*/', mapData);
+html = html.replace('/*__MAPDATA__*/', () => mapData);
 
 // Operator feeds: profile.b64 is the broadcast portrait (feed A, shades on),
 // profile_alt.b64 is the frame that bleeds through on tracking slips and on
@@ -52,9 +73,14 @@ fs.writeFileSync(path.join(__dirname, 'fragment.html'), html);
    requests. Served by Pages at /drive/. */
 const driveSrc = p => path.join(__dirname, 'src', 'drive', p);
 if (fs.existsSync(driveSrc('01-style.html'))) {
-  let drive = ['01-style.html', '02-body.html', '03-app.html']
-    .map(f => fs.readFileSync(driveSrc(f), 'utf8'))
-    .join('\n');
+  // Side B gets the same GL core plus its own fx modules (src/drive/fx),
+  // loaded BEFORE the app: 03-app.html decides at ignition whether the 3D
+  // world or the 2D canvas renders.
+  const DFX = path.join(__dirname, 'src', 'drive', 'fx');
+  const driveParts = ['01-style.html', '02-body.html', '03-app.html']
+    .map(f => fs.readFileSync(driveSrc(f), 'utf8'));
+  let drive = siteUrl([driveParts[0], asStyles(readFx(DFX, '.css')), driveParts[1],
+    asScripts(GLCORE.concat(readFx(DFX, '.js'))), driveParts[2]].join('\n'));
   for (const [ph, file] of [
     ['__AUDIOWIDE__', 'fonts/audiowide.b64'],
     ['__VT323__', 'fonts/vt323.b64'],
@@ -81,8 +107,9 @@ if (fs.existsSync(driveSrc('01-style.html'))) {
 <meta property="og:type" content="website">
 <meta property="og:title" content="Night Drive — ACI Side B">
 <meta property="og:description" content="${DDESC}">
-<meta property="og:url" content="https://www.andrewcalebintl.com/drive/">
-<meta property="og:image" content="https://www.andrewcalebintl.com/og.png">
+<link rel="canonical" href="${SITE}drive/">
+<meta property="og:url" content="${SITE}drive/">
+<meta property="og:image" content="${SITE}og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -118,8 +145,9 @@ const wrapped = `<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Andrew Caleb International">
 <meta property="og:description" content="${DESC}">
-<meta property="og:url" content="https://www.andrewcalebintl.com/">
-<meta property="og:image" content="https://www.andrewcalebintl.com/og.png">
+<link rel="canonical" href="${SITE}">
+<meta property="og:url" content="${SITE}">
+<meta property="og:image" content="${SITE}og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
