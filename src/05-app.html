@@ -672,7 +672,7 @@
       while (!player.song && radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
       radioCueT = 0;
       radioFarT = radioNextT + 4;
-    } else { var s = SONG.take(); if (s) spin(s.i, now, { from: s.pos }); else spin(trackIdx < SONGS ? trackIdx : song, now); } /* off and on, or over from the other side: it goes on from where it was */
+    } else { var s = SONG.take(); if (s) spin(s.i, now, { from: s.pos }); else spin(trackIdx < SONGS ? trackIdx : song, now); } /* off and on: it goes on from where it was. Over from the other side: the next song */
     desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
     radioAuto = false;
     radioTimer = setInterval(schedule, 25);
@@ -870,6 +870,17 @@
     }
   });
 
+  /* The end card's cassette shows Side A until it is well in view, then turns over */
+  (function () {
+    var sb = document.querySelector('.footer a.sb');
+    if (!sb || RM || !('IntersectionObserver' in window)) return;
+    sb.classList.add('sb-wait');
+    new IntersectionObserver(function (l) {
+      var r = l[l.length - 1].intersectionRatio;
+      if (r > .7) sb.classList.remove('sb-wait'); else if (!r) sb.classList.add('sb-wait');
+    }, { threshold: [0, .72] }).observe(sb);
+  })();
+
   /* ---------- The tape flip (src/flip) ---------- */
   /* One radio, two documents. While this one was away (the other side of
      the tape, the back/forward cache, a prerender that read the storage
@@ -887,7 +898,7 @@
   window.addEventListener('aci:flip', function (e) {
     var d = e.detail;
     if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
-      if (songOn()) { SONG.turn(true); e.preventDefault(); } /* the song plays on, and goes on over there */
+      if (songOn()) { SONG.turn(true); e.preventDefault(); } /* it fades out, and the next one opens the other side */
       else if (desk.tapeStop(0.62)) e.preventDefault();
     } else if (d.phase === 'back') {
       SONG.turn(false);

@@ -1042,7 +1042,7 @@ line-height: 1.02;
 text-wrap: balance;
 }
 .hero-script {
-font-family: var(--font-script);
+font-family: var(--font-script); word-spacing: .16em;
 font-size: clamp(2.5rem, 6vw, 6.8rem);
 font-weight: 400;
 color: var(--tube-ink);
@@ -1502,7 +1502,7 @@ text-shadow: none;
 }
 .tape-card .inner { padding: 28px 34px 22px; }
 .tape-card h3 {
-font-family: var(--font-script);
+font-family: var(--font-script); word-spacing: .16em;
 font-weight: 400;
 font-size: clamp(2.4rem, 4.4vw, 3.4rem);
 color: var(--tube-ink);
@@ -1587,7 +1587,7 @@ font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: var(--ls
 color: var(--c-info); text-shadow: var(--edge); margin-bottom: 14px;
 }
 .footer .foot-line {
-font-family: var(--font-display); font-size: clamp(1.5rem, 3.4vw, 2.75rem); line-height: 1.12; letter-spacing: var(--ls-head);
+font-family: var(--font-display); font-size: clamp(1.15rem, 2.1vw, 1.7rem); line-height: 1.2; letter-spacing: var(--ls-head);
 text-transform: uppercase;
 color: var(--c-copy); text-wrap: balance; margin-bottom: 16px;
 text-shadow: var(--fringe);
@@ -1605,11 +1605,42 @@ border: 1px solid rgba(255,255,255,.4);
 transition: background-color .18s ease, box-shadow .18s ease, border-color .18s ease, scale .08s ease, filter .08s ease;
 }
 .footer .rewind:hover { border-color: #fff; background: rgba(48,22,78,.9); }
-.footer a.flip { color: #ffb0ff; border-color: rgba(255,0,255,.7); }
-.footer a.flip:hover { border-color: #ff7bff; box-shadow: var(--glow-pink); }
+.footer a.sb {
+display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: 40px;
+max-width: 900px; margin: 0 auto 38px; padding: 26px 44px; border-radius: 18px;
+color: var(--c-copy); text-align: left; text-decoration: none;
+background: linear-gradient(100deg, rgba(58,8,92,.9), rgba(12,2,32,.9) 62%);
+border: 2px solid #ff4dff;
+box-shadow: 0 0 22px rgba(255,0,255,.5), 0 0 90px rgba(255,0,255,.3), inset 0 0 44px rgba(255,0,255,.16);
+transition: box-shadow .3s ease, border-color .3s ease;
+}
+.footer a.sb:hover { border-color: #fff; box-shadow: 0 0 30px rgba(255,0,255,.85), 0 0 130px rgba(255,0,255,.5), inset 0 0 60px rgba(255,0,255,.28); }
+.footer .sb-copy > span { display: block; }
+.footer .sb-tape { display: block; position: relative; aspect-ratio: 300 / 190; transform: perspective(900px) rotateY(0) rotate(-5deg); transform-style: preserve-3d; transition: transform 1.3s cubic-bezier(.45, .05, .2, 1); }
+.footer .sb-tape svg { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; filter: drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
+.footer .sb-tape .sb-a { transform: rotateY(180deg); }
+.footer .sb-wait .sb-tape { transform: perspective(900px) rotateY(-180deg) rotate(5deg); }
+.footer a.sb:hover .sb-tape { transform: perspective(900px) rotateY(16deg) rotate(-2deg) scale(1.06); transition-duration: .5s; }
+.sb-letter { font: 700 40px var(--font-display); fill: #2a0a4a; }
+.sb-name { font: 30px var(--font-script); word-spacing: .14em; fill: #c4127f; }
+.sb-reel { transform-box: fill-box; transform-origin: center; animation: sb-turn 5s linear infinite; }
+.sb-wait .sb-reel { animation-play-state: paused; }
+@keyframes sb-turn { to { transform: rotate(-360deg); } }
+.footer .sb-title { font-family: var(--font-script); font-size: clamp(2.7rem, 5.4vw, 4.4rem); line-height: 1.12; color: var(--tube-ink); text-shadow: var(--tube); word-spacing: .16em; margin-bottom: 8px; }
+.footer .sb-sub { font-size: var(--fs-lead); text-shadow: var(--halo); text-wrap: balance; margin-bottom: 18px; }
+.footer .sb-copy > .sb-key {
+display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 3px 28px 0; border-radius: var(--r-chip);
+font-family: var(--font-display); font-size: 1.12rem; letter-spacing: .05em; text-transform: uppercase; color: #22002f;
+background: linear-gradient(180deg, #ffc4ff, #ff5cf4 52%, #f22bdc); box-shadow: 0 0 22px rgba(255,0,255,.7);
+animation: sb-call 2.4s ease-in-out infinite;
+}
+.footer a.sb:hover .sb-key { background: linear-gradient(180deg, #fff, #ff9bf8 60%, #ff5cf4); }
+@keyframes sb-call { 50% { box-shadow: 0 0 12px rgba(255,0,255,.5), 0 0 0 7px rgba(255,92,244,.2); } }
+html.rm .sb-reel, html.rm .footer .sb-key { animation: none; }
+html.rm .footer .sb-tape { transition: none; }
 .footer p { color: var(--c-copy); margin-bottom: 6px; }
 .footer .signoff {
-font-family: var(--font-script);
+font-family: var(--font-script); word-spacing: .16em;
 font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1.1;
 color: var(--tube-ink);
 text-shadow: var(--tube), 3px 4px 2px rgba(40,0,62,.95);
@@ -1628,13 +1659,15 @@ text-shadow: var(--edge);
 }
 .footer .cheat b { white-space: nowrap; color: var(--c-copy); font-weight: 400; letter-spacing: .3em; }
 @media (min-width: 900px) and (min-height: 700px) {
-html.gl-world .footer { padding-top: 14px; padding-bottom: 64px; }
-html.gl-world .footer .foot-kicker { margin-bottom: 10px; }
-html.gl-world .footer .foot-line { margin-bottom: clamp(16px, calc(100vh - 742px), 260px); margin-bottom: clamp(16px, calc(100svh - 742px), 260px); }
-html.gl-world .footer .foot-sub { margin-bottom: 18px; }
-html.gl-world .foot-cta { margin-bottom: 22px; }
-html.gl-world .footer .signoff { margin: 14px 0 12px; }
-html.gl-world .footer .cheat { max-width: none; margin-top: 12px; }
+.footer { padding-top: 40px; padding-bottom: 46px; }
+.footer a.sb { margin-bottom: 22px; padding-block: 20px; }
+.footer .foot-line { margin-bottom: 8px; }
+.footer .foot-sub { margin-bottom: 14px; }
+.foot-cta { margin-bottom: 14px; }
+.foot-cta .btn { margin: 0 22px 0 0; vertical-align: middle; }
+.foot-cta .email { display: inline-block; vertical-align: middle; }
+.footer .signoff { font-size: 3.4rem; margin: 6px 0 8px; }
+.footer .cheat { max-width: none; margin-top: 8px; }
 }
 .fleet-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .fleet-frame {
@@ -2239,7 +2272,7 @@ box-shadow: 0 0 60px rgba(190,150,255,.45), 0 0 160px rgba(176,38,255,.35);
 }
 }
 html:not(.gl-world) #fleet::before { top: 0; background-size: 0 0, auto; }
-html:not(.gl-world) .footer { clip-path: inset(-46vh 0 0 0); background: linear-gradient(180deg, #2c0a4a, #14031f 46%, #0b001a); }
+html:not(.gl-world) .footer { clip-path: inset(-46vh 0 0 0); background: linear-gradient(90deg, transparent 12%, var(--c-info) 32%, #fff 50%, var(--c-info) 68%, transparent 88%) 0 0 / 100% 3px no-repeat, linear-gradient(180deg, #2c0a4a, #14031f 46%, #0b001a); }
 html:not(.gl-world) .footer::before {
 content: ''; position: absolute; z-index: -1; pointer-events: none;
 left: 0; right: 0; bottom: 100%; height: 46vh;
@@ -2261,11 +2294,6 @@ repeating-linear-gradient(0deg, rgba(255,64,255,.42) 0 2px, transparent 2px 64px
 transform: perspective(360px) rotateX(63deg); transform-origin: 50% 0;
 -webkit-mask-image: linear-gradient(180deg, #000 0, rgba(0,0,0,.55) 30%, transparent 78%);
 mask-image: linear-gradient(180deg, #000 0, rgba(0,0,0,.55) 30%, transparent 78%);
-}
-html:not(.gl-world) .foot-cta::before {
-content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; pointer-events: none;
-background: linear-gradient(90deg, transparent, var(--c-info) 28%, #fff 50%, var(--c-info) 72%, transparent);
-box-shadow: 0 0 18px rgba(0,242,255,.9), 0 0 50px rgba(0,242,255,.45);
 }
 @media (max-width: 940px) {
 .monitors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2346,6 +2374,13 @@ position: static; flex-direction: column; align-items: flex-start; gap: 3px; mar
 .footer .foot-line { margin-bottom: 12px; }
 .footer .foot-sub { margin-bottom: 16px; }
 .foot-cta { margin-bottom: 18px; }
+.footer { display: flex; flex-direction: column; align-items: center; }
+.foot-cta { order: -1; width: 100%; }
+.footer a.sb { width: 100%; grid-template-columns: 1fr; gap: 14px; padding: 20px 18px 22px; margin-bottom: 26px; text-align: center; }
+.footer .sb-tape { width: min(66%, 250px); margin: 0 auto; }
+.footer .sb-title { font-size: 2.7rem; margin-bottom: 4px; }
+.footer .sb-sub { margin-bottom: 14px; }
+.footer .sb-copy > .sb-key { width: 100%; }
 .footer .rewind { width: 100%; max-width: 330px; margin: 0 0 8px; letter-spacing: .06em; }
 .footer .signoff { margin: 12px 0 10px; }
 .footer .cheat { margin-top: 12px; letter-spacing: .06em; }
@@ -2451,7 +2486,8 @@ html { scroll-behavior: auto; }
 .fx-nightfall, .fx-nightstars { animation: none; }
 .hero-sun, .hero-sky::after { animation: none; }
 .footer .foot-cta, .footer a.flip,
-.footer .signoff, .footer .legal { animation: none; }
+.footer .signoff, .footer .legal, .sb-reel, .footer .sb-key { animation: none; }
+.footer .sb-tape { transition: none; }
 .channel > .ch-tab, .channel > .section-title, .channel > .section-kicker,
 .channel .fleet-wrap, .channel .fleet-log, .channel .contact-wrap,
 .channel .tt-set, .channel .operator-grid > *, .channel .work-run,
@@ -2461,7 +2497,7 @@ html { scroll-behavior: auto; }
 html.rm #remote { transition: none; }
 html.rm .desk-class span { transition: none; }
 @media (forced-colors: active) {
-.btn, .btn-rec, .btn-key, .copy-email, .hud .audio-btn, .footer .rewind, .rc-key,
+.btn, .btn-rec, .btn-key, .copy-email, .hud .audio-btn, .footer .rewind, .footer .sb-key, .rc-key,
 .tt-keys button, .tt-fast button, .desk-class span, .tapenav a.sidea, .tapenav a.sideb, .tapenav a.navcta,
 .gb-card .gb-go, .fd-view .fd-go { border: 1px solid ButtonText; forced-color-adjust: auto; background-color: ButtonFace; }
 .hero-palm, .hero-gridwrap, .hero-sun, .hero-horizon, .hero-sub::before { display: none; }
@@ -2955,7 +2991,7 @@ box-shadow: 0 0 0 5px rgba(18,2,48,.75), 0 0 44px rgba(255,0,255,.55), 0 26px 50
 .dk-label {
 position: absolute; left: 5%; right: 5%; top: 6%; height: 35%; border-radius: 6px; padding: 2% 5% 0;
 background: linear-gradient(180deg, transparent 72%, #ff1fb4 72% 84%, transparent 84% 88%, #00c8e6 88% 94%, transparent 94%), #f6efff;
-color: #2a0a52; font-family: var(--font-script); line-height: 1.05; text-align: left; overflow: hidden;
+color: #2a0a52; font-family: var(--font-script); word-spacing: .16em; line-height: 1.05; text-align: left; overflow: hidden;
 }
 .dk-label b { display: block; font-weight: 400; font-size: clamp(22px, 6.4vw, 38px); white-space: nowrap; }
 .dk-label i { font-style: normal; font-size: clamp(15px, 4vw, 21px); color: #6a2a9c; }
@@ -2996,7 +3032,7 @@ background: #6b2338; vertical-align: .06em;
 .dk-panel.on .dk-state { color: var(--signal-cyan); text-shadow: 0 0 10px rgba(0,242,255,.7), 2px 2px 0 rgba(0,0,0,.85); }
 .dk-panel.on .dk-state::before { background: var(--red-rec); box-shadow: 0 0 10px var(--red-rec); }
 .dk-title {
-font-family: var(--font-script); font-size: clamp(1.9rem, 3.1vw, 2.55rem); line-height: 1.12; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+font-family: var(--font-script); word-spacing: .16em; font-size: clamp(1.9rem, 3.1vw, 2.55rem); line-height: 1.12; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 padding: .06em .12em .1em 0; text-shadow: 0 0 22px rgba(255,0,255,.75);
 }
 .dk-artist { font-family: var(--font-osd); font-size: var(--fs-osd-l); letter-spacing: .08em; color: rgba(233,237,245,.86); line-height: 1.2; }
@@ -4584,7 +4620,7 @@ document.documentElement.classList.add('js');
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
   <h2 class="section-title">ACI Skywave 99.9 FM</h2>
-  <p class="section-kicker">Six songs, one night. They follow each other until you stop them. No label, no request line.</p>
+  <p class="section-kicker">Six songs, one night. The order changes every visit, and you can skip any of them. No label, no DJ.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
@@ -4739,19 +4775,48 @@ document.documentElement.classList.add('js');
 </main>
 
 <!-- ============ FOOTER ============ -->
-<!-- Side A ends on the ask, in Side B's end-card voice, and only then on the
-     tape's own business (flip, rewind, sign-off). The cheat code is the last
-     and smallest thing on the page. The two .rewind keys stay direct children
+<!-- Side A ends on Side B: a cassette that turns itself over as it comes into
+     view, and the whole card is the way across. Then the ask, and only then
+     the tape's own business (rewind, sign-off). The cheat code is the last
+     and smallest thing on the page. The .rewind key stays a direct child
      of the footer: boot.js adds Replay Intro beside #rewBtn. -->
 <footer class="footer">
+  <a class="flip sb" href="drive/">
+    <span class="sb-tape" aria-hidden="true">
+    <svg class="sb-b" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="sbShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43136b"/><stop offset="1" stop-color="#14042e"/></linearGradient><linearGradient id="sbBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff2d95"/><stop offset=".55" stop-color="#ff7a1f"/><stop offset="1" stop-color="#ffcc00"/></linearGradient></defs><path d="M14 4H286Q296 4 296 14V176Q296 186 286 186H14Q4 186 4 176V14Q4 4 14 4Z" fill="url(#sbShell)" stroke="#ff4dff" stroke-width="2"/>
+      <path d="M62 186L72 154H228L238 186Z" fill="#1c0838" stroke="#7a2fb8"/>
+      <rect x="20" y="16" width="260" height="126" rx="6" fill="#fff1dc"/>
+      <rect x="20" y="58" width="260" height="66" fill="url(#sbBand)"/>
+      <text class="sb-letter" x="30" y="50">B</text><text class="sb-name" x="66" y="47">Night Drive</text>
+      <rect x="74" y="66" width="152" height="50" rx="25" fill="#0b0220"/>
+      <g class="sb-reel"><circle cx="104" cy="91" r="19" fill="#f4f4ff"/><path d="M104 74V82M104 100V108M87 91H95M113 91H121M92 79L97.6 84.6M110.4 97.4L116 103M116 79L110.4 84.6M97.6 97.4L92 103" stroke="#0b0220" stroke-width="4"/><circle cx="104" cy="91" r="7" fill="#0b0220"/></g>
+      <g class="sb-reel sb-r2"><circle cx="196" cy="91" r="19" fill="#f4f4ff"/><path d="M196 74V82M196 100V108M179 91H187M205 91H213M184 79L189.6 84.6M202.4 97.4L208 103M208 79L202.4 84.6M189.6 97.4L184 103" stroke="#0b0220" stroke-width="4"/><circle cx="196" cy="91" r="7" fill="#0b0220"/></g>
+    </svg>
+    <svg class="sb-a" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
+      <path d="M14 4H286Q296 4 296 14V176Q296 186 286 186H14Q4 186 4 176V14Q4 4 14 4Z" fill="url(#sbShell)" stroke="#ff4dff" stroke-width="2"/>
+      <path d="M62 186L72 154H228L238 186Z" fill="#1c0838" stroke="#7a2fb8"/>
+      <rect x="20" y="16" width="260" height="126" rx="6" fill="#fff1dc"/>
+      <rect x="20" y="58" width="260" height="66" fill="#1fa9c9"/>
+      <text class="sb-letter" x="30" y="50">A</text><text class="sb-name" x="66" y="47">The Company</text>
+      <rect x="74" y="66" width="152" height="50" rx="25" fill="#0b0220"/>
+      <g class="sb-reel"><circle cx="104" cy="91" r="19" fill="#f4f4ff"/><path d="M104 74V82M104 100V108M87 91H95M113 91H121M92 79L97.6 84.6M110.4 97.4L116 103M116 79L110.4 84.6M97.6 97.4L92 103" stroke="#0b0220" stroke-width="4"/><circle cx="104" cy="91" r="7" fill="#0b0220"/></g>
+      <g class="sb-reel sb-r2"><circle cx="196" cy="91" r="19" fill="#f4f4ff"/><path d="M196 74V82M196 100V108M179 91H187M205 91H213M184 79L189.6 84.6M202.4 97.4L208 103M208 79L202.4 84.6M189.6 97.4L184 103" stroke="#0b0220" stroke-width="4"/><circle cx="196" cy="91" r="7" fill="#0b0220"/></g>
+    </svg>
+    </span>
+    <span class="sb-copy">
+      <span class="foot-kicker">End of Side A</span>
+      <span class="sb-title">Turn it over.</span>
+      <span class="sb-sub">Side B is a night drive. New song, open road, you take the wheel.</span>
+      <span class="sb-key"><span aria-hidden="true">&#9654;&nbsp;</span>Flip to Side B</span>
+    </span>
+  </a>
   <div class="foot-cta">
-    <p class="foot-kicker">End of Side A</p>
     <p class="foot-line">Every serious thing starts the same way: someone goes first.</p>
     <p class="foot-sub">Tell us where you're trying to get, or who you're trying to meet.</p>
     <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
     <a class="email" href="mailto:contactandrewcalebintl@gmail.com">contactandrewcalebintl@gmail.com</a>
   </div>
-  <a class="rewind flip" href="drive/"><span aria-hidden="true">&#9654;&nbsp;</span>Flip Tape &middot; Side B</a>
   <button class="rewind" id="rewBtn"><span aria-hidden="true">&#9664;&#9664;&nbsp;</span>Rew &middot; Back to Top</button>
   <p class="signoff">Be Kind, Rewind.</p>
   <p class="legal">&copy; 2026 Andrew Caleb International. All rights reserved. Operates worldwide.</p>
@@ -5336,7 +5401,7 @@ var def = defs[cur], g = def.grid, i = Math.min(n >> 6, g.length - 2), d = (g[i 
 return [g[i] + (n - i * 64) * d, d];
 }
 function pos() { return waitT ? wants || 0 : el ? el.currentTime : 0; }
-function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now() + ' ' + cur + ' ' + order); } catch (e) {} }
+function keep() { try { sessionStorage.setItem(KEEP, '0 ' + Date.now() + ' ' + step(1) + ' ' + order); } catch (e) {} }
 function take() {
 try {
 var v = (sessionStorage.getItem(KEEP) || '-1 0 0').split(' '); sessionStorage.removeItem(KEEP);
@@ -5358,7 +5423,10 @@ next: function () { return step(1); }, prev: function () { return step(-1); },
 on: function () { return on; },
 bad: function () { return bad; },
 over: function () { return !!el && el.ended; },
-turn: function (v) { turning = v; },
+turn: function (v) {
+turning = v; if (!on || !vol) return;
+if (v) { var t = LIVE.ctx.currentTime; vol.gain.cancelScheduledValues(t); vol.gain.setTargetAtTime(0, t + 0.15, 0.25); } else level(1, 0.1);
+},
 progress: function () { return el && el.duration ? el.currentTime / el.duration : 0; },
 start: function (i, from, delay) {
 clearTimeout(waitT); waitT = 0;
@@ -6460,6 +6528,15 @@ radioNextT = Math.max(radioNextT, audioCtx.currentTime + 0.05);
 if (radioPaused) { radioPaused = false; radioTimer = setInterval(schedule, 25); }
 }
 });
+(function () {
+var sb = document.querySelector('.footer a.sb');
+if (!sb || RM || !('IntersectionObserver' in window)) return;
+sb.classList.add('sb-wait');
+new IntersectionObserver(function (l) {
+var r = l[l.length - 1].intersectionRatio;
+if (r > .7) sb.classList.remove('sb-wait'); else if (!r) sb.classList.add('sb-wait');
+}, { threshold: [0, .72] }).observe(sb);
+})();
 function retune() {
 var w = store.get('aci_audio');
 if (w === '0' && (AE.on || audioWanted)) { audioWanted = false; if (AE.on) setAudio(false); else if (AE.asking) { AE.asking = false; applyAudioUI(false); } teardownPrimers(); }
@@ -14091,7 +14168,7 @@ return [
 { d: 5, k: 'On the air', cap: record() },
 { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
 { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
-{ to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
+{ to: '.footer a.flip', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.footer a.flip') ? '.footer a.flip' : '.footer')(); }, d: 0.4 },
 { d: 9, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
 { d: 2.2, grid: 64, run: function () { say(); } },
 { as: 'Side B', d: 0, run: flip }

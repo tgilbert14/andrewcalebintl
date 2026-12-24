@@ -1572,7 +1572,7 @@
     lastSea = lastRoom = -1;
     radioNextT = now + 0.12;
     var from = SONG.take();
-    song = true; SONG.start(from ? from.i : SONG.at(), from ? from.pos : undefined); /* where it was: after an off, or on the other side */
+    song = true; SONG.start(from ? from.i : SONG.at(), from ? from.pos : undefined); /* after an off, where it was; over from the other side, the next song */
     desk.tapeBack(); desk.hiss(!song);
     /* asked for by a press on the radio: there at once. Brought back by the page: faded up */
     desk.fade(LEVEL, now, radioAuto ? 0.5 : 0.08);
@@ -1807,7 +1807,7 @@
     var d = e.detail;
     if (d.phase === 'out') setCruise(false, true); /* the picture is being carried off: stop driving it */
     if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
-      if (song) SONG.turn(true); /* the song plays on, and goes on over there */
+      if (song) SONG.turn(true); /* it fades out, and the next one opens the other side */
       if (song || runout || desk.tapeStop(0.62)) e.preventDefault(); /* (a tape that has run out has nothing left to wind down) */
       flipping = true;
       sfxBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);

@@ -901,7 +901,7 @@ line-height: 1.02;
 text-wrap: balance;
 }
 .scene .script {
-font-family: var(--font-script);
+font-family: var(--font-script); word-spacing: .16em;
 font-size: clamp(2rem, 5.3vw, 3.8rem);
 color: var(--neon-pink);
 transform: rotate(-4deg);
@@ -1075,7 +1075,7 @@ border-top: 1px solid rgba(255,255,255,.12);
 background: rgba(18,2,48,.35);
 }
 .endcard .sign {
-font-family: var(--font-script); font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.2;
+font-family: var(--font-script); word-spacing: .16em; font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.2;
 color: var(--neon-pink); text-shadow: 0 0 12px rgba(255,0,255,.55), 2px 2px 0 rgba(11,0,26,.8);
 transform: rotate(-2deg);
 }
@@ -2379,7 +2379,7 @@ var def = defs[cur], g = def.grid, i = Math.min(n >> 6, g.length - 2), d = (g[i 
 return [g[i] + (n - i * 64) * d, d];
 }
 function pos() { return waitT ? wants || 0 : el ? el.currentTime : 0; }
-function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now() + ' ' + cur + ' ' + order); } catch (e) {} }
+function keep() { try { sessionStorage.setItem(KEEP, '0 ' + Date.now() + ' ' + step(1) + ' ' + order); } catch (e) {} }
 function take() {
 try {
 var v = (sessionStorage.getItem(KEEP) || '-1 0 0').split(' '); sessionStorage.removeItem(KEEP);
@@ -2401,7 +2401,10 @@ next: function () { return step(1); }, prev: function () { return step(-1); },
 on: function () { return on; },
 bad: function () { return bad; },
 over: function () { return !!el && el.ended; },
-turn: function (v) { turning = v; },
+turn: function (v) {
+turning = v; if (!on || !vol) return;
+if (v) { var t = LIVE.ctx.currentTime; vol.gain.cancelScheduledValues(t); vol.gain.setTargetAtTime(0, t + 0.15, 0.25); } else level(1, 0.1);
+},
 progress: function () { return el && el.duration ? el.currentTime / el.duration : 0; },
 start: function (i, from, delay) {
 clearTimeout(waitT); waitT = 0;
