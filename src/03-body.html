@@ -110,6 +110,8 @@ document.documentElement.classList.add('js');
          that it leaves with the row, and it comes first so a keyboard
          reaches it first. -->
     <button type="button" id="playMini" class="pk pk--mini" data-pk-for="heroPlay" data-pk-tag="(max-width: 1279px)" data-pk-title="Play the tape" data-pk-line="80 sec &middot; sound on" aria-label="Play the whole tape: an 80 second hands-free tour, sound on">Play the tape</button>
+    <!-- Carry on with the tour from where a hand stopped it (src/fx/show.js: html.sw-held) -->
+    <button type="button" id="goOn" class="sw-next"><i aria-hidden="true"></i><span>Continue</span><em></em></button>
     <button class="audio-btn" id="fxBtn" aria-pressed="false" aria-label="Toggle visual effects">FX [On]</button>
     <!-- the Remote sits between the two switches: FX off takes the motion away, and should not be one slip from the radio -->
     <button class="audio-btn" id="remoteBtn" popovertarget="remote" aria-label="Open remote control">Remote</button>

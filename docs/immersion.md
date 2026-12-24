@@ -328,8 +328,17 @@ trips between channels are estimated, so a run takes a little more or less.
 **Played.** A tour that has stopped, by any route, has been played
 (`aci_toured`, `html.sw-played`). The hero's key comes back up quiet as Play
 it again (`ACI.playKey.spent`), the amber goes back to Make Contact, and the
-small key has done its job for the visit. A keyboard that was on Stop is
-handed back to the hero's key.
+small key has done its job for the visit.
+
+**Continue.** A hand on the wheel stops the tour; it does not end it.
+`#goOn` stands bottom right in the HUD's row (`html.sw-held`) and picks up at
+the first stop the visitor has not had: past the one the tour was stopped at,
+and past anything they have scrolled down to since. It names that stop, and
+after the last one it is Side B. A keyboard that was on Stop is handed to it.
+It is not a sound door: a record that is on plays straight through, a radio
+that was turned off stays off (Side B then rolls by Auto Drive, not Play), and
+the deck stop changes the record at most once a tour. Cues that open a stop
+carry `to` (where it lands) and `as` (its name on the key).
 
 **Motion off.** With FX off or reduced motion there is no tour. The hero's
 key stays, still, as Play the radio (`Sound on · Skywave 99.9 FM`): a press

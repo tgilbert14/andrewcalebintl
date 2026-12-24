@@ -88,6 +88,8 @@
      d: seconds to hold after `run` (plus the trip, where run returns one).
      k / cap: the lower third. when: skip the cue if this says no.
      grid: sixteenths the cut is rounded to, 8 = half a bar.
+     to, as: the cue opens a stop: the element it lands on, and what the
+     Continue key calls it.
      gl: the cue needs a tube lit (1: a 3D picture that runs behind the page,
      2: the cabinet's, which starts on a press). runtime() and the Stop clock read it. */
   function write() {
@@ -101,48 +103,48 @@
        the last stop is the ask, the page's own Make Contact, held ten seconds:
        long enough to read it and decide before the tape turns over. About 84 s. */
     return [
-      { when: function () { return scrollY > 4; }, run: go('#top'), d: 0 },
+      { to: '#top', as: 'Signal', when: function () { return scrollY > 4; }, run: go('#top'), d: 0 },
       { d: 4.4, k: 'Andrew Caleb International', cap: 'An international prospecting company. Go anywhere, meet anyone.' },
 
-      { run: go('#fleetFrame'), d: 0.2 },
+      { to: '#fleetFrame', as: 'Fleet', run: go('#fleetFrame'), d: 0.2 },
       { d: 2.6, k: 'Go anywhere', cap: 'Pick a place. We go, we look, we come back with names.' },
       { run: function () { if (globe()) ACI.globe.fly(47, -19); else flat(47, -19); }, d: 4.6, k: 'Fleet simulation', cap: 'Point at the map and the nearest station answers.' },
 
-      { run: function () { if (ACI.globe) ACI.globe.close(); return go('#ethos')(); }, d: 0.2 },
+      { to: '#ethos', as: 'What we do', run: function () { if (ACI.globe) ACI.globe.close(); return go('#ethos')(); }, d: 0.2 },
       { d: 4.2, k: 'What we do', cap: 'You name the target. We name the holder and the terms.' },
-      { when: function () { return !!$('.work-run'); }, run: slide('.work-run'), d: 3.8, k: 'How an engagement runs', cap: 'The brief. The sweep. The findings. The close.' },
+      { to: '.work-run', as: 'How it runs', when: function () { return !!$('.work-run'); }, run: slide('.work-run'), d: 3.8, k: 'How an engagement runs', cap: 'The brief. The sweep. The findings. The close.' },
 
-      { run: go('.monitors'), d: 0.2 },
+      { to: '.monitors', as: 'Ventures', run: go('.monitors'), d: 0.2 },
       { d: 2.4, k: 'Ventures', cap: 'One is on the air. The rest are warming up.' },
       { when: wall, gl: 1, run: function () { say(); ACI.feeds.tune(0); setTimeout(raise, 60); setTimeout(raise, 900); }, d: 4.4 },
       { when: tube, gl: 1, run: function () { ACI.feeds.shut(); }, d: 1.4 },
 
-      { run: go('#opFeed'), d: 0.2 },
+      { to: '#opFeed', as: 'The Operator', run: go('#opFeed'), d: 0.2 },
       { d: 3.6, k: 'The Operator', cap: 'The call you make when the opportunity is real but the path to it is not.' },
       { run: function () { $('#opFeed').click(); }, d: 2.2, grid: 4 },
 
       /* have the cabinet's tubes hot by the time we get there; a cabinet
          with no tubes must not cost us the trip */
-      { run: function () { try { if (ACI.arcade && ACI.arcade.warm) ACI.arcade.warm(); } catch (e) {} return go('.tape-card')(); }, d: 0.2 },
+      { to: '.tape-card', as: 'Contact', run: function () { try { if (ACI.arcade && ACI.arcade.warm) ACI.arcade.warm(); } catch (e) {} return go('.tape-card')(); }, d: 0.2 },
       { d: 3, k: 'Transmission', cap: 'One message is enough. All transmissions answered.' },
 
-      { run: go('.tt-set'), d: 0.2 },
+      { to: '.tt-set', as: 'ACI Text', run: go('.tt-set'), d: 0.2 },
       { d: 2, k: 'ACI Text', cap: 'The company pages, broadcast the 1986 way.' },
       { run: function () { owed = ['2', '0', '0']; dial('2')(); }, d: 0.55, grid: 4 },
       { run: dial('0'), d: 0.55, grid: 4 },
       { run: dial('0'), d: 4.2, k: 'Page 200', cap: 'Capabilities. These pages are the paperwork.' },
 
-      { run: go('#dkStage'), d: 0.2 },
+      { to: '#dkStage', as: 'Radio', run: go('#dkStage'), d: 0.2 },
       { d: 2.8, k: 'Skywave 99.9', cap: 'Synthesized live on this machine while you listen.' },
-      { run: function () { press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
+      { when: function () { return ACI.radio.index() === rec; }, run: function () { press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
 
-      { when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
+      { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
       { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
 
-      { run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
+      { to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
       { d: 10, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
       { d: 1.2, run: function () { say(); } },
-      { d: 0, run: flip }
+      { as: 'Side B', d: 0, run: flip }
     ];
   }
   function flip() {
@@ -198,6 +200,44 @@
      no tour, the radio, through the radio's own switch and inside the press. */
   function door() { if (ACI.rm()) ACI.radio.set(true); else start(); }
 
+  /* ---------- Continue ---------- */
+  /* A hand on the wheel stops the show; it need not end it. heldAt is the cue
+     the show was on. Continue goes to the first stop they have not had yet:
+     past the one it was stopped at, and past anything they have scrolled down
+     to by themselves. The key says which, so it is never a surprise. */
+  var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
+  function look() {
+    lookT = 0;
+    if (heldAt < 0) return;
+    var from = 0, i, el;
+    for (i = 0; i < cues.length; i++) {
+      if (!cues[i].to || !(el = $(cues[i].to))) continue;
+      if (i < heldAt || (i === heldAt && i === 0) || el.getBoundingClientRect().top < innerHeight * 0.6) from = i;
+    }
+    for (i = from + 1; i < cues.length; i++) {
+      if (cues[i].as && lit[cues[i].gl || 0] && (cues[i].gl !== 2 || cues[i].when())) break;
+    }
+    if (i === upNext || i >= cues.length) return;
+    upNext = i;
+    goOn.querySelector('em').textContent = cues[i].as;
+    goOn.setAttribute('aria-label', 'Continue the tour. Next: ' + cues[i].as);
+  }
+  function peek() { if (!lookT) lookT = setTimeout(look, 150); }
+  function hold(cue) { /* -1: nothing to pick up */
+    if (!goOn) return;
+    heldAt = cue; upNext = -1;
+    removeEventListener('scroll', peek);
+    if (cue >= 0) { look(); addEventListener('scroll', peek, { passive: true }); }
+    root.classList.toggle('sw-held', cue >= 0);
+  }
+  if (goOn) goOn.addEventListener('click', function () {
+    if (performance.now() - stoppedAt < 600) return; /* the second half of a double press on Stop, which stood here */
+    look();
+    var i = upNext;
+    if (i < 0) return;
+    if (cues[i].to) start(i); else { hold(-1); flip(); }
+  });
+
   /* ---------- the projectionist ---------- */
   var lit = [true]; /* which cues' tubes can light here, for the clock: it counts what the key promised */
   function next() {
@@ -218,30 +258,36 @@
     bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(4) + ')';
     clearTimeout(timer); timer = setTimeout(next, ms);
   }
-  function start() {
+  function start(from) { /* from: the cue Continue picks up at; a press on a Play key hands over its event instead */
     if (on || ACI.rm()) return;
-    on = true; at = 0; done = 0; t0 = performance.now(); owed = null;
+    from = from > 0 ? from : 0;
+    hold(-1);
+    on = true; at = from; done = 0; t0 = performance.now(); owed = null;
+    if (!from) rec = ACI.radio.index(); /* the deck stop changes the record once a tour, and not if they already have */
     /* the key stays down for as long as what it started lasts; it is seen
        to land, then clears the title shot. The small one leaves the chrome. */
     if (PK && key) { PK.latch(key, true); PK.gone(key, true); }
     dock();
     cues = write();
     lit = tubes();
-    total = cues.reduce(function (s, c) { return lit[c.gl || 0] ? s + est(c) : s; }, 0);
-    endAt = performance.now() + total * 1000; tick();
+    var sum = function (s, c) { return lit[c.gl || 0] ? s + est(c) : s; };
+    total = cues.reduce(sum, 0); done = cues.slice(0, from).reduce(sum, 0);
+    endAt = performance.now() + (total - done) * 1000; tick();
     clearInterval(clockT); clockT = setInterval(tick, 500);
     try { $('#remote').hidePopover(); } catch (e) {}
-    ACI.store.set('aci_audio', '1');
-    ACI.radio.set(true); /* inside their gesture, or it would be a silent film */
+    /* Inside their gesture, or it would be a silent film. Continue is not a
+       sound door: a record that is on plays straight through, and one they
+       turned off stays off. */
+    if (!from || ACI.store.get('aci_audio') === '1') { ACI.store.set('aci_audio', '1'); if (!ACI.radio.on()) ACI.radio.set(true); }
     root.classList.add('sw-on');
     document.body.appendChild(ui); raise();
-    bar.style.transition = 'none'; bar.style.transform = 'scaleX(0)'; void bar.offsetWidth; bar.style.transition = '';
+    bar.style.transition = 'none'; bar.style.transform = 'scaleX(' + (done / total).toFixed(4) + ')'; void bar.offsetWidth; bar.style.transition = '';
     try { stopKey.focus({ preventScroll: true }); } catch (e) {}
     try { navigator.wakeLock.request('screen').then(function (l) { if (on) lock = l; else l.release(); }, function () {}); } catch (e) {}
     ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, hand, { capture: true, passive: true }); });
     addEventListener('pointermove', stir, { passive: true }); stir();
     ACI.emit('show', true);
-    timer = setTimeout(next, 350);
+    timer = setTimeout(next, from ? 60 : 350);
   }
   /* Leaves the page exactly where it is, minus whatever the show left running */
   function stop(leaving) {
@@ -267,10 +313,11 @@
     played = true; ACI.store.set('aci_toured', '1'); root.classList.add('sw-played');
     if (PK && key) { PK.gone(key, false); PK.latch(key, false); }
     name(); dock();
-    /* A keyboard's place went with the Stop key. It is handed back to the
-       key that started this, where "again" is and Make Contact is one Tab
-       on, instead of being dropped at the top of the document. */
-    if (held && !leaving && key) try { key.focus({ preventScroll: true }); } catch (e) {}
+    stoppedAt = performance.now();
+    if (!leaving) hold(Math.max(0, at - 1));
+    /* A keyboard's place went with the Stop key. It is handed to Continue,
+       instead of being dropped at the top of the document. */
+    if (held && !leaving && (goOn || key)) try { (goOn || key).focus({ preventScroll: true }); } catch (e) {}
     ACI.emit('show', false);
   }
   /* Any real input is a hand on the wheel. Ours are not trusted events, a coast
@@ -300,7 +347,7 @@
   function stir() { root.classList.remove('sw-idle'); clearTimeout(idleT); idleT = setTimeout(function () { root.classList.add('sw-idle'); }, 2200); }
 
   stopKey.addEventListener('click', function () { stop(); });
-  doors.forEach(function (b) { b.addEventListener('click', b === key ? door : start); });
+  doors.forEach(function (b) { b.addEventListener('click', b === key ? door : function () { start(); }); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
   addEventListener('pagehide', function () { stop(); });
   /* motion went off or came back: the tour stops, and the key changes doors */
