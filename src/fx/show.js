@@ -38,10 +38,10 @@
   /* Stop first in the markup: it holds the focus from the first frame, and
      one Tab from it is the ask key when the last card brings it up. */
   ui.innerHTML = '<button type="button" class="sw-stop" aria-label="Stop the show"><i aria-hidden="true"></i><span>Stop</span><em aria-hidden="true"></em></button>' +
-    '<div class="sw-cap" aria-live="polite"><small></small><b></b><a class="sw-ask" href="#contact" hidden>Make Contact</a></div>' +
+    '<div class="sw-cap" aria-live="polite"><small></small><b></b></div>' +
     '<div class="sw-bar" aria-hidden="true"><i></i></div>';
   var cap = ui.querySelector('.sw-cap'), bar = ui.querySelector('.sw-bar i'), stopKey = ui.querySelector('.sw-stop'), pops = 'popover' in ui;
-  var askKey = ui.querySelector('.sw-ask'), clock = stopKey.querySelector('em'), endAt = 0, clockT = 0;
+  var clock = stopKey.querySelector('em'), endAt = 0, clockT = 0, asking = false;
   function est(c) { return c.d + (c.cap || c.d > 0.4 || !c.d ? 0 : 1.2); } /* a bare trip runs 0.85 to 1.9 s; the clock corrects itself at every cue */
   function tick() {
     var s = Math.max(0, Math.round((endAt - performance.now()) / 1000));
@@ -95,11 +95,11 @@
     var wall = function () { return !!(ACI.feeds && ACI.feeds.ready()); };
     var tube = function () { return wall() && ACI.feeds.open(); };
     var cab = function () { return !!(ACI.arcade && ACI.arcade.ready()); };
-    /* The lower third carries the pitch, in the order a stranger needs it:
-       who, what, how, who you would be dealing with, how to reach us. The toys
-       get one beat each, and the last card is the ask (ask: the Make Contact
-       key joins Stop) and holds ten seconds, long enough to read it and
-       decide before the tape turns over. About 84 s. */
+    /* The pitch, in the order a stranger needs it: who, what, how, who you
+       would be dealing with, how to reach us. The page says it to the eye;
+       k and cap say it to a screen reader. The toys get one beat each, and
+       the last stop is the ask, the page's own Make Contact, held ten seconds:
+       long enough to read it and decide before the tape turns over. About 84 s. */
     return [
       { when: function () { return scrollY > 4; }, run: go('#top'), d: 0 },
       { d: 4.4, k: 'Andrew Caleb International', cap: 'An international prospecting company. Go anywhere, meet anyone.' },
@@ -211,8 +211,8 @@
     endAt = performance.now() + left * 1000; tick();
     try { trip = c.run && c.run() || 0; } catch (e) { if (ACI.GL) ACI.GL.oops('show', e); } /* a cue that fails is in the logbook; the show goes on to the next */
     if (!on) return; /* the last cue leaves the building */
+    asking = !!c.ask;
     if (c.cap) say(c.k, c.cap);
-    askKey.hidden = !c.ask;
     var ms = ACI.radio.beatIn(trip + c.d * 1000, c.grid || 8);
     done += c.d + (c.cap || !trip ? 0 : 1.2);
     bar.style.transitionDuration = Math.round(ms) + 'ms';
@@ -229,7 +229,7 @@
     cues = write();
     lit = tubes();
     total = cues.reduce(function (s, c) { return lit[c.gl || 0] ? s + est(c) : s; }, 0);
-    askKey.hidden = true; endAt = performance.now() + total * 1000; tick();
+    endAt = performance.now() + total * 1000; tick();
     clearInterval(clockT); clockT = setInterval(tick, 500);
     try { $('#remote').hidePopover(); } catch (e) {}
     ACI.store.set('aci_audio', '1');
@@ -281,13 +281,13 @@
     if (!e.isTrusted) return;
     /* Stop has its own click, and it holds the focus from the first frame: only
        the keys that work a button are its own, Escape and the arrows still count */
-    if ((stopKey.contains(e.target) || askKey.contains(e.target)) && (e.type !== 'keydown' || /^(Enter| |Tab)$/.test(e.key))) return;
+    if (stopKey.contains(e.target) && (e.type !== 'keydown' || /^(Enter| |Tab)$/.test(e.key))) return;
     if (e.type === 'wheel' && (performance.now() - t0 < 900 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4)) return;
     if (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|F\d+|Audio.*|Media.*|Unidentified)$/.test(e.key))) return;
-    /* The last card asks one thing. A press on the page's own way to the desk
+    /* The last stop asks one thing. A press on the page's own way to the desk
        (its Make Contact key, the address under it) is the answer, not "enough":
        the show steps aside and the link's own click does the rest. */
-    var answer = !askKey.hidden && (e.type === 'pointerdown' || e.type === 'touchstart') && e.target.closest && e.target.closest('a[href="#contact"], .foot-cta a');
+    var answer = asking && (e.type === 'pointerdown' || e.type === 'touchstart') && e.target.closest && e.target.closest('a[href="#contact"], .foot-cta a');
     stop();
     if (answer) return;
     /* A press that means "enough" must not also open whatever it landed on:
@@ -301,12 +301,6 @@
   function stir() { root.classList.remove('sw-idle'); clearTimeout(idleT); idleT = setTimeout(function () { root.classList.add('sw-idle'); }, 2200); }
 
   stopKey.addEventListener('click', function () { stop(); });
-  /* The show stops where it stands and the desk takes it from there */
-  askKey.addEventListener('click', function (e) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    stop();
-    if (ACI.ask) { e.preventDefault(); ACI.ask(); }
-  });
   doors.forEach(function (b) { b.addEventListener('click', b === key ? door : start); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
   addEventListener('pagehide', function () { stop(); });

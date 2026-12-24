@@ -353,7 +353,7 @@ ss.del(KEY);
 try { [].forEach.call(document.querySelectorAll('[popover]:popover-open'), function (p) { p.hidePopover(); }); } catch (e) {}
 var turns = +ss.get('aci_flips') || 0;
 rate = turns > 0 ? RATE : 1;
-mount(HERE, to, ink); busy = true;
+mount(HERE, to, ink); busy = true; warm(href);
 if (window.ACI && ACI.claim) ACI.claim('flip', true);
 if (ink) A(fl, function (t) { return { opacity: cl(t / 0.2) }; }, 0, 0.2, 2);
 else { glassOut('.fl-from'); stage(HERE, to); camera(true, 0, COVER); }
@@ -362,13 +362,13 @@ var clock = function () { return (first.currentTime || 0) / 1000; };
 if (tell('out', to, snd) && snd) { cut = true; radio(false); }
 if (snd && !ink) score(clock, cut);
 navT = setTimeout(function hop() {
-if (!ink && clock() < COVER && performance.now() - t0 < 2200 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
+if (!ink && clock() < REST - 0.001 && performance.now() - t0 < 3000 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
 letGo(); document.body.getBoundingClientRect();
 ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000 / rate, ink: ink ? 1 : 0, snd: snd ? 1 : 0, k: rate }));
 ss.set('aci_flips', String(turns + 1));
 location.href = href;
 giveUp = setTimeout(back, 12000);
-}, (ink ? 0.21 : COVER / rate) * 1000);
+}, (ink ? 0.21 : REST / rate) * 1000);
 }
 function letGo() { var f = fl; anims = anims.filter(function (a) { return f.contains(a.effect.target) || a.cancel(); }); }
 function back() {
@@ -417,7 +417,11 @@ if (k.snd && !ink) score(clock, false);
 if (!fl) return;
 var up = performance.now() - born;
 if (clock() < REST || !(ready() || up > (document.readyState === 'loading' ? 8000 : 1500))) { setTimeout(wait, 16); return; }
-requestAnimationFrame(function () { requestAnimationFrame(open); });
+var from = performance.now(), last = 0, calm = 0;
+requestAnimationFrame(function settle(now) {
+calm = last && now - last < 34 ? calm + 1 : 0; last = now;
+if (calm >= 6 || performance.now() - from > 1000) open(); else requestAnimationFrame(settle);
+});
 })();
 function open() {
 if (!fl) return;
@@ -464,19 +468,22 @@ if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.
 e.preventDefault(); leave(a.href);
 });
 addEventListener('keydown', function (e) { if (busy && giveUp && e.key === 'Escape') back(); });
-function warm(e) {
-var a = e.target && e.target.closest && e.target.closest('a[href]');
-if (!side(a) || document.getElementById('flwarm') || window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) return;
-var l = document.createElement('link'); l.id = 'flwarm'; l.rel = 'prefetch'; l.href = a.href; document.head.appendChild(l);
+function warm(href) {
+if (document.getElementById('flwarm')) return;
+var l = document.createElement('link'); l.id = 'flwarm'; l.rel = 'prefetch'; l.href = href.split('#')[0]; document.head.appendChild(l);
 }
-addEventListener('pointerover', warm, { passive: true }); addEventListener('focusin', warm);
+function near(e) {
+var a = e.target && e.target.closest && e.target.closest('a[href]');
+if (side(a) && !(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) warm(a.href);
+}
+addEventListener('pointerover', near, { passive: true }); addEventListener('focusin', near);
 function clean() { clearTimeout(navT); clearTimeout(giveUp); giveUp = 0; ss.del(KEY); strike(); }
 addEventListener('pagehide', function () { clearTimeout(giveUp); hush(); });
 document.addEventListener('freeze', clean);
 addEventListener('pageshow', function (e) { if (e.persisted) { clean(); if (cut) { cut = false; radio(true); } tell('back', HERE); } });
 if (document.prerendering) {
 if (HERE === 'A') ss.set('aci_boot', '1');
-if (basic) cover(!able || still(), COVER);
+if (basic) cover(!able || still(), REST);
 document.addEventListener('prerenderingchange', function () { arrive(12); }, { once: true });
 } else if (basic) arrive(0);
 var pin = /[?&]fl=([\d.]+)/.exec(location.search);
