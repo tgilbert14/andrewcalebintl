@@ -23,9 +23,9 @@
      one is on show. PK is null if that script never arrived: the keys are
      then plain buttons, and everything below still runs.
      played: the tape has been played this visit (sessionStorage aci_toured).
-     seen: the hero's key is on screen. named: the small key has had its tag. */
+     seen: the hero's key is on screen. */
   var PK = ACI.playKey || null, key = $('#heroPlay'), mini = $('#playMini');
-  var played = ACI.store.get('aci_toured') === '1', seen = true, named = false;
+  var played = ACI.store.get('aci_toured') === '1', seen = true;
   root.classList.add('sw-can');
   if (played) root.classList.add('sw-played');
 
@@ -184,12 +184,11 @@
   }
   /* The small key stands in the chrome (html.sw-dock) only while the hero's
      is out of sight, the tape is unplayed, nothing is rolling and motion is
-     on. The first time, it is named by its tag (phones: the round key has no
-     lettering of its own). */
+     on. A round key on a narrower screen goes unlabelled: a tag would lie
+     across the copy, and a lit play key needs no telling. */
   function dock() {
     var want = !!mini && !!PK && !seen && !played && !on && !ACI.rm();
     root.classList.toggle('sw-dock', want);
-    if (want && !named) { named = true; PK.tag(mini); }
   }
   /* The observer was first asked while the key was still display: none (it
      is not on show until sw-can, above), so its first word can be a stale

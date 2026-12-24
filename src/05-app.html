@@ -2632,10 +2632,15 @@
   ACI.rm = function () { return RM; };
   ACI.addTask = addTask;
   /* The house flight, for src/fx/show.js: carry the page to an element, middle
-     of the screen where it fits, with the dial following its channel. */
+     of the screen where it fits, with the dial following its channel. The
+     channel's title comes along whenever that leaves most of the element in
+     view: a stop never opens on half a headline. */
   ACI.travel = function (el) {
     var sec = el.closest('[data-ch]') || el, room = document.documentElement.clientHeight, was = el.style.scrollMarginTop;
-    el.style.scrollMarginTop = Math.max(sec === el ? 0 : 76, (room - el.offsetHeight) / 2) + 'px';
+    var tall = el.offsetHeight, sky = innerWidth > 640 ? 76 : 28, head = sec !== el && (sec.querySelector('.ch-tab') || sec.querySelector('.section-title'));
+    var up = head ? el.getBoundingClientRect().top - head.getBoundingClientRect().top : 0;
+    if (up < 0 || room - sky - up < Math.min(tall * 0.6, room * 0.5)) up = 0;
+    el.style.scrollMarginTop = Math.max(sec === el ? 0 : sky, (room - tall - up) / 2) + up + 'px';
     var ms = glideTo(el, function (arrived) { if (arrived) hereEl = sec; light(hereEl || sec); });
     el.style.scrollMarginTop = was; /* read once, at take-off */
     light(sec);

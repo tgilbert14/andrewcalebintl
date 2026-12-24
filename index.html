@@ -561,7 +561,7 @@ font-weight: 400; font-style: normal; font-display: swap;
 --ls-osd: .12em;
 --ls-wide: .3em;
 --sec-pad: clamp(48px, 5vw, 72px);
---beat: clamp(64px, 18vh, 200px);
+--beat: clamp(56px, 11vh, 120px);
 --head-gap: 28px;
 --land: 16px;
 --r-chip: 4px;
@@ -1154,6 +1154,7 @@ color: var(--c-copy);
 max-width: 62ch;
 margin-bottom: var(--head-gap);
 text-shadow: var(--halo);
+text-wrap: pretty;
 }
 @media (min-width: 1000px) {
 .channel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); column-gap: 56px; align-content: start; }
@@ -7740,7 +7741,10 @@ ACI.rm = function () { return RM; };
 ACI.addTask = addTask;
 ACI.travel = function (el) {
 var sec = el.closest('[data-ch]') || el, room = document.documentElement.clientHeight, was = el.style.scrollMarginTop;
-el.style.scrollMarginTop = Math.max(sec === el ? 0 : 76, (room - el.offsetHeight) / 2) + 'px';
+var tall = el.offsetHeight, sky = innerWidth > 640 ? 76 : 28, head = sec !== el && (sec.querySelector('.ch-tab') || sec.querySelector('.section-title'));
+var up = head ? el.getBoundingClientRect().top - head.getBoundingClientRect().top : 0;
+if (up < 0 || room - sky - up < Math.min(tall * 0.6, room * 0.5)) up = 0;
+el.style.scrollMarginTop = Math.max(sec === el ? 0 : sky, (room - tall - up) / 2) + up + 'px';
 var ms = glideTo(el, function (arrived) { if (arrived) hereEl = sec; light(hereEl || sec); });
 el.style.scrollMarginTop = was;
 light(sec);
@@ -13903,7 +13907,7 @@ if (!ACI || !ACI.travel || !doors.length) return;
 var $ = function (s) { return document.querySelector(s); };
 var on = false, cues = [], at = 0, timer = 0, capT = 0, idleT = 0, done = 0, total = 0, t0 = 0, lock = null, owed = null;
 var PK = ACI.playKey || null, key = $('#heroPlay'), mini = $('#playMini');
-var played = ACI.store.get('aci_toured') === '1', seen = true, named = false;
+var played = ACI.store.get('aci_toured') === '1', seen = true;
 root.classList.add('sw-can');
 if (played) root.classList.add('sw-played');
 var ui = document.createElement('div');
@@ -14018,7 +14022,6 @@ PK.spent(key, still ? ACI.radio.on() : played);
 function dock() {
 var want = !!mini && !!PK && !seen && !played && !on && !ACI.rm();
 root.classList.toggle('sw-dock', want);
-if (want && !named) { named = true; PK.tag(mini); }
 }
 function inFrame() { var r = key.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
 function door() { if (ACI.rm()) ACI.radio.set(true); else start(); }

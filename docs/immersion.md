@@ -309,7 +309,7 @@ drives to its end card.
   motion is on. From 1280 px wide it stands top left, where a deck prints
   PLAY, and the CH readout steps aside for it; below that it is a round key,
   in the same corner down to 880 px and at the head of the bottom row on
-  anything narrower, named once by a tag that shows for 4 s. A
+  anything narrower, without a tag, which would lie across the copy. A
   press on it presses the hero's key (`data-pk-for`).
 - The Remote's key (`.rc-show.sw-go`), with the same amber dome at its head
   and the same answer on the picture (`data-pk-echo`), and `P` while the
@@ -346,7 +346,8 @@ is on. The Remote's copy and the small key are not shown, and Pick a Place
   `ACI.radio.beatIn(ms, sixteenths)`. The last stop is the ask and holds 10 s.
   Stop carries the time left on this side.
 - **It performs, it does not reimplement.** Hooks: `ACI.travel(el)` (the house
-  glide, returns ms), `ACI.halt()`, `ACI.burst`, `ACI.ask()`,
+  glide, returns ms; it brings the channel's title into frame whenever most of
+  `el` still fits under it), `ACI.halt()`, `ACI.burst`, `ACI.ask()`,
   `ACI.globe {ready fly close}`, `ACI.feeds {ready open tune shut}`,
   `ACI.arcade {ready warm demo}`. (`ACI.globe.hub(key)` and `ACI.feeds.flip`
   are there for a cue that wants them; the sheet calls neither.)
