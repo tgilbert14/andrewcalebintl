@@ -715,19 +715,48 @@ document.documentElement.classList.add('js');
 </main>
 
 <!-- ============ FOOTER ============ -->
-<!-- Side A ends on the ask, in Side B's end-card voice, and only then on the
-     tape's own business (flip, rewind, sign-off). The cheat code is the last
-     and smallest thing on the page. The two .rewind keys stay direct children
+<!-- Side A ends on Side B: a cassette that turns itself over as it comes into
+     view, and the whole card is the way across. Then the ask, and only then
+     the tape's own business (rewind, sign-off). The cheat code is the last
+     and smallest thing on the page. The .rewind key stays a direct child
      of the footer: boot.js adds Replay Intro beside #rewBtn. -->
 <footer class="footer">
+  <a class="flip sb" href="drive/">
+    <span class="sb-tape" aria-hidden="true">
+    <svg class="sb-b" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="sbShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43136b"/><stop offset="1" stop-color="#14042e"/></linearGradient><linearGradient id="sbBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff2d95"/><stop offset=".55" stop-color="#ff7a1f"/><stop offset="1" stop-color="#ffcc00"/></linearGradient></defs><path d="M14 4H286Q296 4 296 14V176Q296 186 286 186H14Q4 186 4 176V14Q4 4 14 4Z" fill="url(#sbShell)" stroke="#ff4dff" stroke-width="2"/>
+      <path d="M62 186L72 154H228L238 186Z" fill="#1c0838" stroke="#7a2fb8"/>
+      <rect x="20" y="16" width="260" height="126" rx="6" fill="#fff1dc"/>
+      <rect x="20" y="58" width="260" height="66" fill="url(#sbBand)"/>
+      <text class="sb-letter" x="30" y="50">B</text><text class="sb-name" x="66" y="47">Night Drive</text>
+      <rect x="74" y="66" width="152" height="50" rx="25" fill="#0b0220"/>
+      <g class="sb-reel"><circle cx="104" cy="91" r="19" fill="#f4f4ff"/><path d="M104 74V82M104 100V108M87 91H95M113 91H121M92 79L97.6 84.6M110.4 97.4L116 103M116 79L110.4 84.6M97.6 97.4L92 103" stroke="#0b0220" stroke-width="4"/><circle cx="104" cy="91" r="7" fill="#0b0220"/></g>
+      <g class="sb-reel sb-r2"><circle cx="196" cy="91" r="19" fill="#f4f4ff"/><path d="M196 74V82M196 100V108M179 91H187M205 91H213M184 79L189.6 84.6M202.4 97.4L208 103M208 79L202.4 84.6M189.6 97.4L184 103" stroke="#0b0220" stroke-width="4"/><circle cx="196" cy="91" r="7" fill="#0b0220"/></g>
+    </svg>
+    <svg class="sb-a" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
+      <path d="M14 4H286Q296 4 296 14V176Q296 186 286 186H14Q4 186 4 176V14Q4 4 14 4Z" fill="url(#sbShell)" stroke="#ff4dff" stroke-width="2"/>
+      <path d="M62 186L72 154H228L238 186Z" fill="#1c0838" stroke="#7a2fb8"/>
+      <rect x="20" y="16" width="260" height="126" rx="6" fill="#fff1dc"/>
+      <rect x="20" y="58" width="260" height="66" fill="#1fa9c9"/>
+      <text class="sb-letter" x="30" y="50">A</text><text class="sb-name" x="66" y="47">The Company</text>
+      <rect x="74" y="66" width="152" height="50" rx="25" fill="#0b0220"/>
+      <g class="sb-reel"><circle cx="104" cy="91" r="19" fill="#f4f4ff"/><path d="M104 74V82M104 100V108M87 91H95M113 91H121M92 79L97.6 84.6M110.4 97.4L116 103M116 79L110.4 84.6M97.6 97.4L92 103" stroke="#0b0220" stroke-width="4"/><circle cx="104" cy="91" r="7" fill="#0b0220"/></g>
+      <g class="sb-reel sb-r2"><circle cx="196" cy="91" r="19" fill="#f4f4ff"/><path d="M196 74V82M196 100V108M179 91H187M205 91H213M184 79L189.6 84.6M202.4 97.4L208 103M208 79L202.4 84.6M189.6 97.4L184 103" stroke="#0b0220" stroke-width="4"/><circle cx="196" cy="91" r="7" fill="#0b0220"/></g>
+    </svg>
+    </span>
+    <span class="sb-copy">
+      <span class="foot-kicker">End of Side A</span>
+      <span class="sb-title">Turn it over.</span>
+      <span class="sb-sub">Side B is a night drive. New song, open road, you take the wheel.</span>
+      <span class="sb-key"><span aria-hidden="true">&#9654;&nbsp;</span>Flip to Side B</span>
+    </span>
+  </a>
   <div class="foot-cta">
-    <p class="foot-kicker">End of Side A</p>
     <p class="foot-line">Every serious thing starts the same way: someone goes first.</p>
     <p class="foot-sub">Tell us where you're trying to get, or who you're trying to meet.</p>
     <a class="btn btn-primary" href="#contact" data-ch="CH 06" data-name="TRANSMISSION">Make Contact</a>
     <a class="email" href="mailto:contactandrewcalebintl@gmail.com">contactandrewcalebintl@gmail.com</a>
   </div>
-  <a class="rewind flip" href="drive/"><span aria-hidden="true">&#9654;&nbsp;</span>Flip Tape &middot; Side B</a>
   <button class="rewind" id="rewBtn"><span aria-hidden="true">&#9664;&#9664;&nbsp;</span>Rew &middot; Back to Top</button>
   <p class="signoff">Be Kind, Rewind.</p>
   <p class="legal">&copy; 2026 Andrew Caleb International. All rights reserved. Operates worldwide.</p>

@@ -221,8 +221,9 @@ order the song list and the deck show them:
 **The running order is a new shuffle every visit.** It never opens with a song
 marked `late` (Leave the Summer On, which is still in the mix), nor with the
 one the last visit opened with (`localStorage.aci_first`). All six play before
-one comes round again. Both sides use the one order: it crosses with the song
-when the tape is turned over (`aci_song`). `song.next()` and `song.prev()` walk
+one comes round again. Both sides use the one order (`aci_song`):
+**turning the tape over fades the song out and opens the other side with the
+next one, from its top.** `song.next()` and `song.prev()` walk
 it. The cold open, the tour and Side B's drive play whatever is on.
 
 **The song key** (`src/shared/songs.js`, `ACI.songKeys`) stands beside the
@@ -244,10 +245,10 @@ are -14 to -15.7 LUFS as they came, near enough to need no fader.
   buses for the length of the tour.
 - **Off and on** goes on from where it was. Picking a song starts it from the
   top; the one that was on fades for 90 ms first, so changing never clicks.
-- **Turning the tape over.** It plays to the last moment the page has
-  (`song.turn`), which song and where is stored, and the other side goes on
-  from there as soon as its script runs, under the flip. The flip makes no
-  noises of its own while a song is on.
+- **Turning the tape over.** The song fades as the tape leaves the deck
+  (`song.turn`), the next one in the running order is stored, and the other
+  side opens with it from its top as soon as its script runs, under the flip.
+  The flip makes no noises of its own while a song is on.
 - **When one is fetched.** `song.load()`, from a sound door or the radio going
   on. Never before a sound choice, and only the song that is wanted. If it
   can not be had, Chrome Horizon, the spare, plays once on Side A and the next

@@ -32,7 +32,7 @@
   text-wrap: balance;
 }
 .hero-script {
-  font-family: var(--font-script);
+  font-family: var(--font-script); word-spacing: .16em;
   font-size: clamp(2.5rem, 6vw, 6.8rem);
   font-weight: 400;
   /* the lit tube (--tube), run hotter: it has a whole sky to stand out from */
@@ -598,7 +598,7 @@ html.rm .feed.hit .portrait { filter: saturate(1.15) contrast(1.05); }
 }
 .tape-card .inner { padding: 28px 34px 22px; }
 .tape-card h3 {
-  font-family: var(--font-script);
+  font-family: var(--font-script); word-spacing: .16em;
   font-weight: 400;
   font-size: clamp(2.4rem, 4.4vw, 3.4rem);
   color: var(--tube-ink);
@@ -702,7 +702,7 @@ html.rm .btn-rec .dot::after { animation: none; }
   color: var(--c-info); text-shadow: var(--edge); margin-bottom: 14px;
 }
 .footer .foot-line {
-  font-family: var(--font-display); font-size: clamp(1.5rem, 3.4vw, 2.75rem); line-height: 1.12; letter-spacing: var(--ls-head);
+  font-family: var(--font-display); font-size: clamp(1.15rem, 2.1vw, 1.7rem); line-height: 1.2; letter-spacing: var(--ls-head);
   text-transform: uppercase;
   color: var(--c-copy); text-wrap: balance; margin-bottom: 16px;
   text-shadow: var(--fringe);
@@ -710,7 +710,7 @@ html.rm .btn-rec .dot::after { animation: none; }
 .footer .foot-sub { font-size: var(--fs-lead); color: var(--c-copy); text-shadow: var(--halo); margin-bottom: 26px; }
 .foot-cta .btn { margin-bottom: 8px; }
 .foot-cta .email { display: block; width: max-content; max-width: 100%; margin: 0 auto; padding: 10px 0; text-shadow: var(--edge); }
-/* the two transport keys: OSD keys, neutral, with Side B in the other reel's pink */
+/* the transport keys: OSD keys, neutral */
 .footer .rewind {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: var(--h-key); padding: 3px 20px 0; margin: 0 5px 12px; border-radius: var(--r-chip);
@@ -722,12 +722,45 @@ html.rm .btn-rec .dot::after { animation: none; }
   transition: background-color .18s ease, box-shadow .18s ease, border-color .18s ease, scale .08s ease, filter .08s ease;
 }
 .footer .rewind:hover { border-color: #fff; background: rgba(48,22,78,.9); }
-.footer a.flip { color: #ffb0ff; border-color: rgba(255,0,255,.7); }
-.footer a.flip:hover { border-color: #ff7bff; box-shadow: var(--glow-pink); }
+/* the way to Side B: the biggest thing on the last screen, lit in the other
+   reel's pink. The tape shows Side A until the card is in view, then turns. */
+.footer a.sb {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: 40px;
+  max-width: 900px; margin: 0 auto 38px; padding: 26px 44px; border-radius: 18px;
+  color: var(--c-copy); text-align: left; text-decoration: none;
+  background: linear-gradient(100deg, rgba(58,8,92,.9), rgba(12,2,32,.9) 62%);
+  border: 2px solid #ff4dff;
+  box-shadow: 0 0 22px rgba(255,0,255,.5), 0 0 90px rgba(255,0,255,.3), inset 0 0 44px rgba(255,0,255,.16);
+  transition: box-shadow .3s ease, border-color .3s ease;
+}
+.footer a.sb:hover { border-color: #fff; box-shadow: 0 0 30px rgba(255,0,255,.85), 0 0 130px rgba(255,0,255,.5), inset 0 0 60px rgba(255,0,255,.28); }
+.footer .sb-copy > span { display: block; }
+.footer .sb-tape { display: block; position: relative; aspect-ratio: 300 / 190; transform: perspective(900px) rotateY(0) rotate(-5deg); transform-style: preserve-3d; transition: transform 1.3s cubic-bezier(.45, .05, .2, 1); }
+.footer .sb-tape svg { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; filter: drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
+.footer .sb-tape .sb-a { transform: rotateY(180deg); }
+.footer .sb-wait .sb-tape { transform: perspective(900px) rotateY(-180deg) rotate(5deg); }
+.footer a.sb:hover .sb-tape { transform: perspective(900px) rotateY(16deg) rotate(-2deg) scale(1.06); transition-duration: .5s; }
+.sb-letter { font: 700 40px var(--font-display); fill: #2a0a4a; }
+.sb-name { font: 30px var(--font-script); word-spacing: .14em; fill: #c4127f; }
+.sb-reel { transform-box: fill-box; transform-origin: center; animation: sb-turn 5s linear infinite; }
+.sb-wait .sb-reel { animation-play-state: paused; }
+@keyframes sb-turn { to { transform: rotate(-360deg); } }
+.footer .sb-title { font-family: var(--font-script); font-size: clamp(2.7rem, 5.4vw, 4.4rem); line-height: 1.12; color: var(--tube-ink); text-shadow: var(--tube); word-spacing: .16em; margin-bottom: 8px; }
+.footer .sb-sub { font-size: var(--fs-lead); text-shadow: var(--halo); text-wrap: balance; margin-bottom: 18px; }
+.footer .sb-copy > .sb-key {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 3px 28px 0; border-radius: var(--r-chip);
+  font-family: var(--font-display); font-size: 1.12rem; letter-spacing: .05em; text-transform: uppercase; color: #22002f;
+  background: linear-gradient(180deg, #ffc4ff, #ff5cf4 52%, #f22bdc); box-shadow: 0 0 22px rgba(255,0,255,.7);
+  animation: sb-call 2.4s ease-in-out infinite;
+}
+.footer a.sb:hover .sb-key { background: linear-gradient(180deg, #fff, #ff9bf8 60%, #ff5cf4); }
+@keyframes sb-call { 50% { box-shadow: 0 0 12px rgba(255,0,255,.5), 0 0 0 7px rgba(255,92,244,.2); } }
+html.rm .sb-reel, html.rm .footer .sb-key { animation: none; }
+html.rm .footer .sb-tape { transition: none; }
 .footer p { color: var(--c-copy); margin-bottom: 6px; }
 /* the signature, in the hand that signed the title */
 .footer .signoff {
-  font-family: var(--font-script);
+  font-family: var(--font-script); word-spacing: .16em;
   font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1.1;
   color: var(--tube-ink);
   text-shadow: var(--tube), 3px 4px 2px rgba(40,0,62,.95);
@@ -745,21 +778,18 @@ html.rm .btn-rec .dot::after { animation: none; }
   text-shadow: var(--edge);
 }
 .footer .cheat b { white-space: nowrap; color: var(--c-copy); font-weight: 400; letter-spacing: .3em; }
-/* The flown world raises its sun behind this card, so on a desk the card is
-   two clusters with the sun between them: the kicker and the line up in the
-   sky, then a window that takes whatever height the screen has to spare,
-   then the ask, the transport keys and the small print on the water, with
-   the cheat code on one line. On a short screen the window closes and the
-   whole card still fits the last frame. The painted page keeps the plain
-   stack: its sun stands in the gap above the card, not behind it. */
+/* On a desk the whole sign-off fits the last frame: the way across, the ask
+   with its two doors in one row, the keys, and the small print on one line. */
 @media (min-width: 900px) and (min-height: 700px) {
-  html.gl-world .footer { padding-top: 14px; padding-bottom: 64px; }
-  html.gl-world .footer .foot-kicker { margin-bottom: 10px; }
-  html.gl-world .footer .foot-line { margin-bottom: clamp(16px, calc(100vh - 742px), 260px); margin-bottom: clamp(16px, calc(100svh - 742px), 260px); }
-  html.gl-world .footer .foot-sub { margin-bottom: 18px; }
-  html.gl-world .foot-cta { margin-bottom: 22px; }
-  html.gl-world .footer .signoff { margin: 14px 0 12px; }
-  html.gl-world .footer .cheat { max-width: none; margin-top: 12px; }
+  .footer { padding-top: 40px; padding-bottom: 46px; }
+  .footer a.sb { margin-bottom: 22px; padding-block: 20px; }
+  .footer .foot-line { margin-bottom: 8px; }
+  .footer .foot-sub { margin-bottom: 14px; }
+  .foot-cta { margin-bottom: 14px; }
+  .foot-cta .btn { margin: 0 22px 0 0; vertical-align: middle; }
+  .foot-cta .email { display: inline-block; vertical-align: middle; }
+  .footer .signoff { font-size: 3.4rem; margin: 6px 0 8px; }
+  .footer .cheat { max-width: none; margin-top: 8px; }
 }
 
 /* ============================================================
@@ -1510,7 +1540,7 @@ html:not(.gl-world) .channel::before {
 }
 /* the hero's own set already ends on a horizon */
 html:not(.gl-world) #fleet::before { top: 0; background-size: 0 0, auto; }
-html:not(.gl-world) .footer { clip-path: inset(-46vh 0 0 0); background: linear-gradient(180deg, #2c0a4a, #14031f 46%, #0b001a); }
+html:not(.gl-world) .footer { clip-path: inset(-46vh 0 0 0); background: linear-gradient(90deg, transparent 12%, var(--c-info) 32%, #fff 50%, var(--c-info) 68%, transparent 88%) 0 0 / 100% 3px no-repeat, linear-gradient(180deg, #2c0a4a, #14031f 46%, #0b001a); }
 /* dawn, in the gap above the sign-off: the sky, and a sun half risen on the
    footer's top edge with the sky showing through its bars */
 html:not(.gl-world) .footer::before {
@@ -1535,11 +1565,6 @@ html:not(.gl-world) .footer::after {
   transform: perspective(360px) rotateX(63deg); transform-origin: 50% 0;
   -webkit-mask-image: linear-gradient(180deg, #000 0, rgba(0,0,0,.55) 30%, transparent 78%);
   mask-image: linear-gradient(180deg, #000 0, rgba(0,0,0,.55) 30%, transparent 78%);
-}
-html:not(.gl-world) .foot-cta::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--c-info) 28%, #fff 50%, var(--c-info) 72%, transparent);
-  box-shadow: 0 0 18px rgba(0,242,255,.9), 0 0 50px rgba(0,242,255,.45);
 }
 
 /* ============================================================
@@ -1656,6 +1681,14 @@ html:not(.gl-world) .foot-cta::before {
   .footer .foot-line { margin-bottom: 12px; }
   .footer .foot-sub { margin-bottom: 16px; }
   .foot-cta { margin-bottom: 18px; }
+  /* the page comes to rest with the whole Side B card in view: the ask goes first */
+  .footer { display: flex; flex-direction: column; align-items: center; }
+  .foot-cta { order: -1; width: 100%; }
+  .footer a.sb { width: 100%; grid-template-columns: 1fr; gap: 14px; padding: 20px 18px 22px; margin-bottom: 26px; text-align: center; }
+  .footer .sb-tape { width: min(66%, 250px); margin: 0 auto; }
+  .footer .sb-title { font-size: 2.7rem; margin-bottom: 4px; }
+  .footer .sb-sub { margin-bottom: 14px; }
+  .footer .sb-copy > .sb-key { width: 100%; }
   .footer .rewind { width: 100%; max-width: 330px; margin: 0 0 8px; letter-spacing: .06em; }
   .footer .signoff { margin: 12px 0 10px; }
   .footer .cheat { margin-top: 12px; letter-spacing: .06em; }
@@ -1790,7 +1823,8 @@ html:not(.gl-world) .foot-cta::before {
   .fx-nightfall, .fx-nightstars { animation: none; }
   .hero-sun, .hero-sky::after { animation: none; }
   .footer .foot-cta, .footer a.flip,
-  .footer .signoff, .footer .legal { animation: none; }
+  .footer .signoff, .footer .legal, .sb-reel, .footer .sb-key { animation: none; }
+  .footer .sb-tape { transition: none; }
   .channel > .ch-tab, .channel > .section-title, .channel > .section-kicker,
   .channel .fleet-wrap, .channel .fleet-log, .channel .contact-wrap,
   .channel .tt-set, .channel .operator-grid > *, .channel .work-run,
@@ -1804,7 +1838,7 @@ html.rm .desk-class span { transition: none; }
    drops shadows, so every edge that was drawn in light alone gets a real
    one, and nothing that carries meaning is left to a background. */
 @media (forced-colors: active) {
-  .btn, .btn-rec, .btn-key, .copy-email, .hud .audio-btn, .footer .rewind, .rc-key,
+  .btn, .btn-rec, .btn-key, .copy-email, .hud .audio-btn, .footer .rewind, .footer .sb-key, .rc-key,
   .tt-keys button, .tt-fast button, .desk-class span, .tapenav a.sidea, .tapenav a.sideb, .tapenav a.navcta,
   .gb-card .gb-go, .fd-view .fd-go { border: 1px solid ButtonText; forced-color-adjust: auto; background-color: ButtonFace; }
   /* the painted set is decoration, and in two colours it is only in the way of the keys */

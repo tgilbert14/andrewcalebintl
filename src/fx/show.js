@@ -138,7 +138,7 @@
       { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
       { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
 
-      { to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
+      { to: '.footer a.flip', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.footer a.flip') ? '.footer a.flip' : '.footer')(); }, d: 0.4 },
       { d: 9, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
       { d: 2.2, grid: 64, run: function () { say(); } }, /* the tape turns over where the song turns: on a phrase */
       { as: 'Side B', d: 0, run: flip }

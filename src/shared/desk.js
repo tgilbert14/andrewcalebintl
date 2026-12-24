@@ -726,7 +726,7 @@
       return [g[i] + (n - i * 64) * d, d];
     }
     function pos() { return waitT ? wants || 0 : el ? el.currentTime : 0; }
-    function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now() + ' ' + cur + ' ' + order); } catch (e) {} }
+    function keep() { try { sessionStorage.setItem(KEEP, '0 ' + Date.now() + ' ' + step(1) + ' ' + order); } catch (e) {} }
     function take() { /* {i, pos}, once, or null; the running order comes over with it */
       try {
         var v = (sessionStorage.getItem(KEEP) || '-1 0 0').split(' '); sessionStorage.removeItem(KEEP);
@@ -738,7 +738,8 @@
       } catch (e) { return null; }
     }
     /* A hidden page is silent and the song waits. Turning the tape over it
-       plays to the last moment the page has; the other side goes on from there. */
+       fades as the tape leaves the deck, and the other side opens with the
+       next song in the running order, from its top. */
     document.addEventListener('visibilitychange', function () { if (on && !turning) { if (document.hidden) el.pause(); else go(); } });
     addEventListener('pagehide', function () { if (on && turning) { keep(); el.pause(); } turning = false; });
     addEventListener('pageshow', function (e) { var s, this_ = ACI.desk.song; if (e.persisted && on) { s = take(); if (s) this_.start(s.i, s.pos); else go(); } });
@@ -750,7 +751,10 @@
       on: function () { return on; },
       bad: function () { return bad; },
       over: function () { return !!el && el.ended; },
-      turn: function (v) { turning = v; },
+      turn: function (v) {
+        turning = v; if (!on || !vol) return;
+        if (v) { var t = LIVE.ctx.currentTime; vol.gain.cancelScheduledValues(t); vol.gain.setTargetAtTime(0, t + 0.15, 0.25); } else level(1, 0.1);
+      },
       progress: function () { return el && el.duration ? el.currentTime / el.duration : 0; },
       /* i: which. from: seconds into it, or nothing to go on from where it
          stopped (its top, when it is not the one that was on). A song that is

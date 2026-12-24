@@ -460,6 +460,11 @@ that stops Side B's cruise, which is a key like any other.
 
 ## The flip (`src/flip/`)
 
+The way across at the end of Side A is `.footer a.sb`, the biggest thing on
+the last screen: a cassette showing Side A that turns to Side B once the card
+is 70% in view (`src/05-app.html`; still with motion off). On phones it stands
+under the ask, so the page comes to rest with the whole card on screen.
+
 Side A and Side B are two documents and one tape. Any plain click on a link to
 the other side pulls the page back into a cassette window, lifts the tape, turns
 it over and seats it; the new page swells out of the window. About 2.2 s.
