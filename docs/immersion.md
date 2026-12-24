@@ -339,9 +339,11 @@ is on. The Remote's copy and the small key are not shown, and Pick a Place
 
 - **One list** of cues, `write()`, and one timer. `d` is the hold in seconds, `when`
   skips a cue whose module is not up, `gl` marks a cue that needs a 3D picture,
-  `cap` is the lower third (existing facts only), `ask` brings a Make Contact
-  key up beside Stop. Waits are rounded to half a bar with
-  `ACI.radio.beatIn(ms, sixteenths)`. The last card is the ask and holds 10 s.
+  `k` and `cap` name the stop for a screen reader (existing facts only) and are
+  not drawn: the page says it already, and a card on the picture stands on the
+  thing it describes. `ask` marks the last stop, where the footer's own Make
+  Contact is the answer. Waits are rounded to half a bar with
+  `ACI.radio.beatIn(ms, sixteenths)`. The last stop is the ask and holds 10 s.
   Stop carries the time left on this side.
 - **It performs, it does not reimplement.** Hooks: `ACI.travel(el)` (the house
   glide, returns ms), `ACI.halt()`, `ACI.burst`, `ACI.ask()`,
@@ -351,11 +353,11 @@ is on. The Remote's copy and the small key are not shown, and Pick a Place
 - **It is a sound door.** The press stores the choice (`aci_audio` `'1'`) and
   turns the radio on inside the gesture.
 - **The key while it rolls.** The hero's key latches down for as long as the
-  tour lasts and leaves the picture (`latch`, `gone`); the lead and the quiet
-  row under it step out of the title shot with it.
+  tour lasts and leaves the picture (`latch`, `gone`); the quiet row under it
+  steps out of the title shot with it.
 - **Hands win.** Any trusted wheel, touch, press or key stops it where it stands,
   closes the feed, ends the demo game and finishes a half-dialled page number. The
-  press that stops it opens nothing, with one exception: on the last card, a
+  press that stops it opens nothing, with one exception: on the last stop, a
   press on a link to `#contact` or on a link in `.foot-cta` is the answer to
   the question, so the show steps aside and the link's own click runs. The
   radio stays on. A hidden tab stops it too.
@@ -485,10 +487,12 @@ the other side pulls the page back into a cassette window, lifts the tape, turns
 it over and seats it; the new page swells out of the window. About 2.2 s.
 
 - **One clock.** The leaving page writes `aci_flip` `{to, at, ink, snd, k}` to
-  sessionStorage at 0.66 s (page fully covered) and navigates. The arriving page
-  reads it in `<head>`, mounts the same cassette at `now - at` and carries on. A
-  slow network just means the old page finishes the turn itself and rests at
-  1.52 s, reels running, which is where a late page joins. The first turn of a
+  sessionStorage at 1.52 s, when the turn is over and the tape is seated, and
+  only then navigates: a document change never falls inside the movement. The
+  arriving page reads it in `<head>`, mounts the same resting picture and opens
+  it once frames are arriving steadily (a second at most). The other side is
+  prefetched at the press, so the turn covers the download. A slow network is a
+  longer rest, reels running. The first turn of a
   visit plays at full length; later ones run the same clock 1.7 times faster
   (`k`, about 1.3 s). No View Transition: it would freeze mid-turn while the
   page loads, and not every browser has one.

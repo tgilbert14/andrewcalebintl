@@ -5,11 +5,11 @@
    its first frame, seats it, and lets its own picture swell out of the window.
 
    How two pages share one movement: the whole thing is a function of ONE
-   clock. The leaving page writes the time it started into sessionStorage; the
-   arriving page subtracts and joins in at that instant. The leaving page never
-   waits for the network either: if the other side is slow it simply finishes
-   the turn and rests in the deck, reels running, and that rest is exactly the
-   pose a late page joins at.
+   clock, and the documents change only while nothing moves. The leaving page
+   plays the whole turn, other side up and seated in the deck; the arriving
+   page paints that same resting picture and opens it. However long the hop
+   takes, it is a held picture and never a jump. The other side is fetched
+   while the tape turns, so the turn is not time added to the wait.
 
    Not a cross-document View Transition: that freezes the old picture while the
    new page loads (mid-turn, the worst moment), and one browser in three does
@@ -19,8 +19,8 @@
 (function () {
   'use strict';
   var KEY = 'aci_flip', TTL = 15000;
-  var COVER = 0.66;  /* page fully hidden: safe to change documents from here on */
-  var REST = 1.52;   /* seated in the deck, other side up: safe to wait here */
+  var COVER = 0.66;  /* page fully hidden */
+  var REST = 1.52;   /* seated in the deck, other side up: the documents change here, and it is safe to wait */
   var SWELL = 0.68;  /* then the new picture opens */
   /* The first turn of a session plays at full length. After that they know
      the trick, and the same choreography runs RATE times faster (2.2 s
@@ -346,7 +346,7 @@
     try { [].forEach.call(document.querySelectorAll('[popover]:popover-open'), function (p) { p.hidePopover(); }); } catch (e) {}
     var turns = +ss.get('aci_flips') || 0;
     rate = turns > 0 ? RATE : 1;
-    mount(HERE, to, ink); busy = true;
+    mount(HERE, to, ink); busy = true; warm(href);
     if (window.ACI && ACI.claim) ACI.claim('flip', true);
     if (ink) A(fl, function (t) { return { opacity: cl(t / 0.2) }; }, 0, 0.2, 2);
     else { glassOut('.fl-from'); stage(HERE, to); camera(true, 0, COVER); }
@@ -355,9 +355,9 @@
     if (tell('out', to, snd) && snd) { cut = true; radio(false); }
     if (snd && !ink) score(clock, cut); /* the record winds itself down when the page can do it; otherwise hum it */
     navT = setTimeout(function hop() {
-      /* a machine short of frames is not covered yet when this fires; give it
+      /* a machine short of frames is not seated yet when this fires; give it
          a little longer, then go anyway: a click must always go somewhere */
-      if (!ink && clock() < COVER && performance.now() - t0 < 2200 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
+      if (!ink && clock() < REST - 0.001 && performance.now() - t0 < 3000 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
       /* Covered, so the page can be itself again, and must: the browser files
          the scroll position by a landmark element, and measuring that on a
          shrunken page would make Back land a screen off. */
@@ -367,7 +367,7 @@
       location.href = href;
       /* it never came: put the picture back rather than hold them hostage */
       giveUp = setTimeout(back, 12000);
-    }, (ink ? 0.21 : COVER / rate) * 1000);
+    }, (ink ? 0.21 : REST / rate) * 1000);
   }
   function letGo() { var f = fl; anims = anims.filter(function (a) { return f.contains(a.effect.target) || a.cancel(); }); }
   function back() {
@@ -422,7 +422,13 @@
       /* 1.5 s is all the darkness a scene can ask for; a document that is
          still downloading gets longer, there is nothing to show yet */
       if (clock() < REST || !(ready() || up > (document.readyState === 'loading' ? 8000 : 1500))) { setTimeout(wait, 16); return; }
-      requestAnimationFrame(function () { requestAnimationFrame(open); });
+      /* and not in the middle of a scene's first heavy frames: open on a
+         machine that has caught its breath, or after a second regardless */
+      var from = performance.now(), last = 0, calm = 0;
+      requestAnimationFrame(function settle(now) {
+        calm = last && now - last < 34 ? calm + 1 : 0; last = now;
+        if (calm >= 6 || performance.now() - from > 1000) open(); else requestAnimationFrame(settle);
+      });
     })();
     function open() {
       if (!fl) return;
@@ -477,13 +483,17 @@
     e.preventDefault(); leave(a.href);
   });
   addEventListener('keydown', function (e) { if (busy && giveUp && e.key === 'Escape') back(); });
-  /* Browsers without speculation rules still get the other side warmed up */
-  function warm(e) {
-    var a = e.target && e.target.closest && e.target.closest('a[href]');
-    if (!side(a) || document.getElementById('flwarm') || window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) return;
-    var l = document.createElement('link'); l.id = 'flwarm'; l.rel = 'prefetch'; l.href = a.href; document.head.appendChild(l);
+  /* The other side, fetched ahead: at the press at the latest, and from a
+     hover on where the browser has no speculation rules to do it for us */
+  function warm(href) {
+    if (document.getElementById('flwarm')) return;
+    var l = document.createElement('link'); l.id = 'flwarm'; l.rel = 'prefetch'; l.href = href.split('#')[0]; document.head.appendChild(l);
   }
-  addEventListener('pointerover', warm, { passive: true }); addEventListener('focusin', warm);
+  function near(e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (side(a) && !(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) warm(a.href);
+  }
+  addEventListener('pointerover', near, { passive: true }); addEventListener('focusin', near);
   /* Out of the back/forward cache the page returns exactly as it left, which
      was behind a cassette. Clear it, and give them their music back. */
   function clean() { clearTimeout(navT); clearTimeout(giveUp); giveUp = 0; ss.del(KEY); strike(); }
@@ -495,7 +505,7 @@
     /* Nobody is looking yet, and the ticket may not be written yet either. Lay
        the tape over the page now so that activation cannot show a bare frame. */
     if (HERE === 'A') ss.set('aci_boot', '1');
-    if (basic) cover(!able || still(), COVER);
+    if (basic) cover(!able || still(), REST);
     document.addEventListener('prerenderingchange', function () { arrive(12); }, { once: true });
   } else if (basic) arrive(0);
 
