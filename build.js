@@ -484,6 +484,8 @@ ${pages.map(p => `  <url><loc>${p.url}</loc></url>`).join('\n')}
 `;
 // The pictures tools/og.js cuts. The build never makes them; it only knows
 // their names, so --check can say when a tag points at nothing.
+// the station's recording: the one file a page may send for (see fetches)
+const RECORDING = 'audio/the-long-way-west.mp3', RECORDING_KB = 3000;
 const PICTURES = pages.flatMap(p => ['og.jpg', 'icon-192.png', 'apple-touch-icon.png'].map(f => path.join(path.dirname(p.file), f)));
 
 const ROOT = process.env.OUT ? path.resolve(process.env.OUT) : __dirname;
@@ -501,6 +503,7 @@ if (!CHECK) {
   }
   // A build somewhere else is a whole site: the pictures come along
   if (ROOT !== __dirname) for (const f of PICTURES) if (has(path.join(__dirname, f))) fs.copyFileSync(path.join(__dirname, f), path.join(ROOT, f));
+  if (ROOT !== __dirname) { fs.mkdirSync(path.join(ROOT, 'audio'), { recursive: true }); fs.copyFileSync(path.join(__dirname, RECORDING), path.join(ROOT, RECORDING)); }
   console.log('built ' + Object.keys(out).map(f => `${f} (${kb(Buffer.byteLength(out[f]))})`).join(', ') + (STRIP ? '' : '  [KEEP_COMMENTS: as written]'));
   for (const [f, line, tag] of UNSTRIPPED) console.log(`note: ${f}: the <${tag}> opening on line ${line} could not be followed and ships as written`);
 } else {
@@ -548,6 +551,8 @@ function fetches(html) {
   }
   // attributes that fetch or send by themselves: a poster frame, a click ping, a form that posts somewhere
   for (const m of html.matchAll(/<(video|a|area|form|button|input|body|table|td|th)\b[^>]*?\s((?:poster|ping|action|formaction|background)=(?!["']?(?:data:|mailto:))["']?[^"'\s>]{0,40})/g)) bad.push(`<${m[1]} ${m[2]}`);
+  // The one declared request: the station's recording, sent for once sound has been chosen.
+  html = html.split(`fetch('${RECORDING}')`).join('');
   for (const re of code) for (const m of html.matchAll(re)) bad.push(m[0]);
   return bad;
 }
@@ -677,6 +682,11 @@ function check() {
     const on = path.join(ROOT, f);
     if (!has(on)) fail(f, 'not on disk: run node build.js');
     else if (read(on) !== out[f]) fail(f, 'on disk differs from a fresh build: run node build.js');
+  }
+  {
+    const f = path.join(ROOT, RECORDING), kbs = has(f) ? fs.statSync(f).size / 1024 : 0;
+    if (!kbs) fail(RECORDING, 'the station asks for it and it is not there');
+    else if (kbs > RECORDING_KB) fail(RECORDING, `${Math.round(kbs)}KB is over its ${RECORDING_KB}KB budget`);
   }
   for (const f of PICTURES) {
     const on = path.join(ROOT, f);

@@ -336,8 +336,10 @@ the first stop the visitor has not had: past the one the tour was stopped at,
 and past anything they have scrolled down to since. It names that stop, and
 after the last one it is Side B. A keyboard that was on Stop is handed to it.
 It is not a sound door: a record that is on plays straight through, a radio
-that was turned off stays off (Side B then rolls by Auto Drive, not Play), and
-the deck stop changes the record at most once a tour. Cues that open a stop
+that was turned off stays off (Side B then rolls by Auto Drive, not Play), and it
+never changes the record. The tour's own music is the station's recording
+(`ACI.radio.feature()`, `docs/sound.md`); only without it does the deck stop
+put on the next record. Cues that open a stop
 carry `to` (where it lands) and `as` (its name on the key).
 
 **Motion off.** With FX off or reduced motion there is no tour. The hero's

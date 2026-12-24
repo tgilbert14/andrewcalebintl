@@ -129,7 +129,7 @@ html:not(.js) .dk-panel { display: none; }
 .dk-band input:focus { outline: none; }
 .dk-band:has(input:focus-visible) { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
 
-.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .dk-rec {
   display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; cursor: pointer;
   min-height: 76px; padding: 10px 14px 8px; border-radius: 7px; color: var(--chrome);
@@ -170,6 +170,7 @@ html.rm .dk-key { transition: none; }
   .dk-panel { grid-template-columns: minmax(0, 1fr) auto; }
   .dk-dial { grid-column: 1 / -1; }
   .dk-recs { grid-template-columns: 1fr 1fr; }
+  .dk-rec:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .dk-stage { height: clamp(400px, 158vw, 86vh); height: clamp(400px, min(158vw, calc(100svh - 300px)), 86svh); }

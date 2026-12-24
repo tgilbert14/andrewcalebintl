@@ -13,9 +13,11 @@ through it too.
 
 ## Laws
 
-1. **No samples, no files, no network.** Every sound is oscillators, one reel
-   of generated noise and two generated impulse responses. The unlock element
-   on old iPhones is a blob built in memory.
+1. **One recording, and nothing else from a file.** Every other sound is
+   oscillators, one reel of generated noise and two generated impulse
+   responses. The unlock element on old iPhones is a blob built in memory.
+   The recording (`audio/the-long-way-west.mp3`, see The recording) is asked
+   for only after a sound choice, and the radio is whole without it.
 2. **Deterministic.** The desk has one seeded generator (1986). The same
    record renders to the same loudness and true peak every time (to a
    thousandth of a decibel; two renders differ by under 0.004 of full scale
@@ -195,7 +197,7 @@ The player adds what a drummer would: in the last bar before the letter
 changes, a fill replaces the back half and a riser climbs into the next
 section if that one has a kick.
 
-The four records:
+The four synthesized records:
 
 | | bpm | key | form (4 bars each) | bass / arp / lead | groove |
 |---|---|---|---|---|---|
@@ -203,6 +205,30 @@ The four records:
 | Customs After Dark · The Passport Club | 84 | D minor | I V C C B D D (28 bars, 80 s) | round, sliding / bell / reed | half time, swung 54%, rim and one big snare a bar |
 | Tradewind Runner · Lena Meridian | 118 | E minor | I V V C C B D D (32 bars, 65 s) | pluck, galloping / bell / steel pan | double tresillo hook, open hats on the off-beat, snare-roll fills |
 | Open Water Drive · Konvoy 86 | 96 | G minor | I V C C B D D (28 bars, 70 s) | slap / muted pluck / whistle | swung 58%, syncopated kick |
+
+#### The recording
+
+The fifth record, The Long Way West, is an MP3 (2:58, 128 kbit/s) and the
+tour's soundtrack. `reelPlayer()` in `src/05-app.html` puts it behind the same
+handle as `desk.player`, so the clock, the deck and the tour do not know the
+difference. It plays through a strip with the desk's air and presence curves
+taken off first, because it is mastered already; its `level` puts it at
+Chrome Horizon's loudness.
+
+- **The grid.** It was not cut to a machine's clock: it runs from about 128 to
+  130 bpm. `grid` holds the time of every sixteenth beat, in seconds into the
+  file, measured from the audio, and `Pl.when()` reads it, so `beatIn` cuts on
+  its real beats. A new file needs a new grid. `book()` starts it once and then
+  only counts; after a stall the count catches up with the recording.
+- **When it is fetched.** `ACI.radio.reel()`, from the cold open's sound door,
+  the radio going on, or the deck's fifth key. Never before a sound choice, and
+  not with Data Saver on or under 2 GB of memory. It is decoded whole, about
+  60 MB, and kept.
+- **Not here yet.** What is on stays on. The deck's pick waits for it; the tour
+  puts it on at the first change of stop after it lands (`ACI.radio.feature()`).
+  If it never comes, the four other records are the station.
+- `node build.js --check` allows this one `fetch` by name, and holds the file
+  to 3000 KB.
 
 A record plays its whole form once and the station puts the next one on at
 the following sixteenth, under the ident. Titles and artists are fictional.

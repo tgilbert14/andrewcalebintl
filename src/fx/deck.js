@@ -16,7 +16,7 @@
     return { title: m[1], artist: m[2], bpm: t.bpm };
   });
   /* The dial is honest: every record sits at its own tempo. */
-  var LO = 80, HI = 122, LOCK = 1.1;
+  var LO = 80, HI = 132, LOCK = 1.1;
   var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
   var mix = function (a, b, t) { return a + (b - a) * t; };
   var smooth = function (a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
