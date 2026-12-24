@@ -507,17 +507,14 @@
       function page(i, fn) { g.save(); g.translate(0, i * 768); fn(); g.restore(); }
       function corners() { g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.font = '84px VT323'; g.fillText('CH 01', 96, 150); g.textAlign = 'right'; g.font = '64px VT323'; g.fillText('ACI VIDEO', 928, 676); }
       g.fillStyle = '#fff';
-      /* Standby has no play triangle of its own: the amber key under the
-         set holds the only one on the curtain. The tube says what to do and
-         a chevron points down at the key. The chevron is the foot of the
+      /* Standby: the tube says what to do. The triangle is the foot of the
          page (everything below .41 of its height), which FS_TUBE lets sink
          and rise with the tube's slow breath (uQ.w). */
       page(0, function () {
         g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-        g.font = '176px VT323'; g.fillText('PRESS PLAY', 512, 336);
+        g.font = '160px VT323'; g.fillText((ACI.GL && ACI.GL.coarse ? 'TAP' : 'CLICK') + ' TO PLAY', 512, 336);
         g.font = '68px VT323'; g.fillText('SOUND ON', 512, 432);
-        g.strokeStyle = '#fff'; g.lineWidth = 18; g.lineJoin = 'miter'; g.lineCap = 'butt';
-        g.beginPath(); g.moveTo(440, 486); g.lineTo(512, 544); g.lineTo(584, 486); g.stroke();
+        g.beginPath(); g.moveTo(488, 484); g.lineTo(544, 516); g.lineTo(488, 548); g.fill();
       });
       page(1, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('INSERT TAPE', 512, 424); });
       page(2, function () { corners(); g.textAlign = 'center'; g.font = '118px VT323'; g.fillText('LOADING', 512, 424); });
@@ -556,13 +553,12 @@
     }
 
     /* ---- the camera, as numbers, so its curves can be checked without it ---- */
-    /* While the doors are on offer the Play key stands at the foot of the
-       picture on the television's axis, and the set has to stand above it.
+    /* While the doors are on offer they stand at the foot of the picture on
+       the television's axis, and the set has to stand above them.
        `need` is how much of the frame's height the doors take, from the
        foot up (the show measures it, see lay()). The standby camera is
        framed so that the television's foot comes no lower than that: the
-       key sits on the deck and clears the glass. With `deck` the deck
-       stands clear as well (the key is lying beside the axis, not on it).
+       words sit on the deck and clear the glass.
        First the camera aims under its MARK. If that would carry the
        television's head into the name (above HEAD of the frame's height),
        it also stands further back, so the set fits between the two. A
@@ -570,12 +566,12 @@
        backs out of the glass and are gone 1.4 s into the film, which is
        framed as it always was. */
     var F = 0.62, TN = Math.tan(F / 2), PUSH = 4.62, MARK = 2.42, TOP = TUBE[1] + 1.86, HEAD = 0.865;
-    function shot(t, s, asp, need, deck) {
+    function shot(t, s, asp, need) {
       var fit = Math.max(7.0, 6.1 / asp) / 2 / TN, wide = asp > 1;
       /* out of the glass at the top of standby */
       var back = io5(seg(s, 0.10, 2.3)), near = Math.min(TUBE[3], TUBE[2] / asp) * 0.80 / 2 / TN;
       /* V: the frame's height in the room, at the set, in standby */
-      var V = Math.max(7.0, 6.1 / asp) * 1.04, foot = deck ? 0.09 : TOP - 3.72, at = foot - V * ((need = need || 0) - 0.5), room = 1, ease = back * (1 - io5(seg(t, 0, 1.4)));
+      var V = Math.max(7.0, 6.1 / asp) * 1.04, foot = TOP - 3.72, at = foot - V * ((need = need || 0) - 0.5), room = 1, ease = back * (1 - io5(seg(t, 0, 1.4)));
       if (at >= MARK) at = MARK;
       else if (0.5 + (TOP - at) / V > HEAD) { room = (TOP - foot) / (HEAD - need) / V; at = foot - V * room * (need - 0.5); }
       var set = io5(seg(t, 0.2, PUSH)), far = fit * mix(1.04 + 0.012 * Math.sin(s * 0.31), 0.965, set) * (1 + (room - 1) * ease);
@@ -617,7 +613,7 @@
       level = Math.max(level, intro);
       var crt = mix3([0.20 * level * rast, 0.10 * level * rast, 1.25 * level * rast], [1.05, 0.12, 0.62], pict).map(function (x) { return x * (0.92 + 0.22 * gl_) * (1 - 0.35 * track); });
       /* ---- camera ---- */
-      var f = F, tn = TN, cam = shot(t, s, asp, film.need, film.deck), dist = cam.dist, yaw = cam.yaw, push = cam.v;
+      var f = F, tn = TN, cam = shot(t, s, asp, film.need), dist = cam.dist, yaw = cam.yaw, push = cam.v;
       var look = mix3([0, MARK, 0.9], [TUBE[0], TUBE[1], TUBE[4]], cam.aim);
       /* the hit is felt through the floor: down first, then a dying wobble */
       var sh = t > T.slam ? 0.085 * Math.exp(-(t - T.slam) * 7) : 0;
@@ -689,20 +685,13 @@
      done   curtain down
 
    Sound is a choice, and browsers will not make any before a real press, so
-   the curtain offers two doors: Play with sound (the Play key, also any
-   press on the picture, and Enter) and Play silent. Nobody has to choose:
-   after WAIT seconds the film rolls silent, the last five of them counted
-   down on the key, and the clock waits for anybody who is reaching for a
-   door (the wait, below). The key stays for the whole silent film, small,
-   as "Turn sound on": a press at any point brings the score in on the next
-   beat. Skip and Escape leave at once from anywhere; so does a scroll, a
-   swipe or a scroll key, because somebody reaching for the page should get
-   the page. The house's own deadline (ACI.holdBoot) lifts the curtain even
-   if everything in here dies.
-
-   The Play key is the shared one (ACI.playKey, src/shared/playkey.js): it
-   owns its look and its answer to a press. This file tells it what the
-   score promises, turns its lamp, and passes it the press.
+   the whole picture is the Play key: a press anywhere (or Enter) starts the
+   film with its music, and a small line under it plays it silent. The film
+   waits for that press. During a silent film a press at any point brings the
+   score in on the next beat. Skip and Escape leave at once from anywhere; so
+   does a scroll, a swipe or a scroll key, because somebody reaching for the
+   page should get the page. The house's own deadline (ACI.holdBoot) lifts the
+   curtain if everything in here dies.
 
    The film gets the stage to itself: nothing else heavy on the page starts
    until it is standing and has been judged (ACI.stage), and its score goes
@@ -737,30 +726,23 @@
   if (!boot || !boot.isConnected || boot.classList.contains('out') || !ACI.endBoot) return;
   ACI.bootShow = true;
 
-  var GL = ACI.GL, S = ACI.score, RM = !!(ACI.rm && ACI.rm()), PK = ACI.playKey || null;
+  var GL = ACI.GL, S = ACI.score, RM = !!(ACI.rm && ACI.rm());
   var el = function (id) { return document.getElementById(id); };
-  var stage = el('bootStage') || boot, play = el('bootPlay'), quiet = el('bootQuiet'), skip = el('bootSkip'), note = el('bootNote'), stat = el('bootStatus'), playText = el('bootPlayText'), countEl = el('bootCount');
+  var stage = el('bootStage') || boot, play = el('bootPlay'), quiet = el('bootQuiet'), skip = el('bootSkip'), note = el('bootNote'), stat = el('bootStatus'), playText = el('bootPlayText');
   /* The capture rig (?gl=1) may hold one frame for minutes, so it switches the
      gates off. ?gl=1&gates=1 forces the context and keeps every gate real. */
   var RIG = !!(GL && GL.force) && !/[?&]gates=1/.test(location.search);
-  /* WAIT      seconds of standby before the film rolls silent by itself:
-               three of plain invitation, then COUNT counted down. With
-               motion off there is no film to roll and nothing is counted:
-               the card goes after 3.5 s, as it always has.
-     COUNT     the last seconds of the wait, shown: a lamp walks once round
-               the key's ring and the line under the doors counts them.
-     CAP       a mouse left lying by the key can not keep the wait open past
-               this many seconds of standby in all.
-     AFTER     seconds the clock stays stopped once whatever held it lets go.
-     SEEN      ms the pressed key stays on the curtain: down for a third of
-               a second (playkey.js), then its fade.
+  /* The film waits to be asked: a press anywhere starts it, with its music.
+     WAIT      with motion off there is no film to roll: the still card goes
+               after this many seconds of standby.
+     AFTER     seconds that clock stays stopped once whatever held it lets go.
      PATIENCE  how long the plain blue screen waits for the room before it
                offers its own doors; a phone links shaders slower than a desk.
                A room that turns up later is still swapped in (trial, below).
      HOLD      how long a press for sound will wait for the score's reel: a
                phone develops it slower, and a film somebody chose to hear
                is worth a longer standby than a silent one. */
-  var TOUCH = !!(GL && GL.coarse), WAIT = RM ? 3.5 : 8, COUNT = 5, CAP = 20, AFTER = 1.5, SEEN = (PK ? PK.SEEN_MS : 340) + 460;
+  var TOUCH = !!(GL && GL.coarse), CLICK = TOUCH ? 'Tap' : 'Click', WAIT = 3.5, AFTER = 1.5;
   var HOLD = TOUCH ? 3500 : 2500, PATIENCE = RIG ? 60000 : TOUCH ? 4000 : 2600;
   /* ?bt=2.1 holds the film on one second, ?bt=-3 holds standby (capture rig) */
   var fz = GL && GL.force && /[?&]bt=(-?[0-9.]+)/.exec(location.search); fz = fz ? parseFloat(fz[1]) : null;
@@ -774,8 +756,11 @@
   var stood = 0;
   /* left is what remains of WAIT, and it is stood with the seconds somebody
      was reaching for a door taken out (the wait, below) */
-  var left = WAIT, since = 1e9, capped = false, finger = -1e9, shown = 0;
+  var left = WAIT, since = 1e9, finger = -1e9;
   var A = null, reel = {}, src = null, vol = null, zero = 0, loud = 0, dry = 0, handed = false, stalled = 0;
+
+  if (playText) playText.textContent = CLICK + ' anywhere to play';
+  if (el('bootSay')) el('bootSay').textContent = CLICK + ' to play';
 
   function up() { return boot.isConnected && !boot.classList.contains('out'); }
   function hold(ms) { if (ACI.holdBoot) ACI.holdBoot(ms); }
@@ -865,72 +850,42 @@
   }
 
   /* ---------------- the wait ---------------- */
-  /* The clock that rolls the film silent waits for anybody who is plainly
-     on their way to a door: a mouse within the Play key's reach, a finger
-     or a mouse button that is down, the keyboard's focus on any of the
-     three keys, a tab that is not showing. It runs again AFTER seconds
-     after the last of them lets go. Focus may hold it for as long as it
-     likes. A mouse may not: it stops counting once the seconds still on
-     the clock are all that is left of CAP, so a pointer parked by the key
-     has the film by CAP at the latest. A press counts for ten seconds, in
-     case its release is never heard. With motion off nothing is counted
-     and a mouse nearby holds nothing, but focus, a press and a hidden tab
-     still do: three seconds is no time to reach a key by keyboard. */
+  /* The film never rolls by itself. With motion off the card's clock runs,
+     and waits for anybody who is plainly on their way to a door: a finger or
+     a mouse button that is down (for ten seconds, in case its release is
+     never heard), the keyboard's focus on a door, a tab that is not showing. */
   function reaching() {
     var a = document.activeElement;
-    if (document.hidden || performance.now() - finger < 1e4 || (a && a !== boot && boot.contains(a))) return true;
-    if (RM || capped || !PK || !(PK.near(play) > 0)) return false;
-    if (stood + left < CAP) return true;
-    capped = true; since = AFTER; /* out of time: what is left runs now, not a second and a half from now */
-    return false;
+    return !RM || document.hidden || performance.now() - finger < 1e4 || (a && a !== boot && boot.contains(a));
   }
   function wait(dt) {
-    if (reaching()) { since = 0; hold((left + 14) * 1000); } /* the house's deadline waits with it */
+    if (reaching()) { since = 0; hold((WAIT + 14) * 1000); } /* the house's deadline waits with it */
     else if ((since += dt) >= AFTER) left -= dt;
-    tally();
   }
-  /* The last COUNT seconds, on the key (its lamp) and in words. The words
-     are for the eye only: read out, five numbers would be all anybody heard. */
-  function tally() {
-    var n = !RM && state === 'stand' && !asked && left <= COUNT ? Math.max(1, Math.ceil(left)) : 0;
-    if (PK && play) { if (n) PK.count(play, Math.max(0, left), COUNT); else if (shown) PK.count(play, null); }
-    if (n === shown) return;
-    shown = n; if (countEl) countEl.textContent = n ? 'Starts silent in 0:0' + n : '';
-  }
-  /* What the key promises is read off the score that will play: the room's
-     film, the blue screen's cut, or with motion off the one bar that goes
-     under the still card. To the nearest second; the markup carries the
-     room's figure for the moment before this runs. */
+  /* What the door promises a reader is read off the score that will play. */
   function bill() {
     if (!play || asked) return;
-    var n = Math.max(1, Math.round(T.arr - (RM ? T.at(4) : 0))), line = n + ' second intro \u00B7 radio stays on', l;
-    if (PK) PK.text(play, null, line); else if ((l = play.querySelector('.pk-line'))) l.textContent = line;
+    var n = Math.max(1, Math.round(T.arr - (RM ? T.at(4) : 0)));
     play.setAttribute('aria-label', 'Play with sound: a ' + n + ' second intro ' + (RM ? '' : 'film ') + 'with music, then the radio stays on');
   }
-  /* How much of the picture the doors take: from its foot to the top of
-     the key's disc and a little air, as a fraction of its height. The
-     room's standby camera stands the set above that (shot(), in the
-     picture); where the key lies beside the axis and not on it, the deck
-     is to stand clear too. Measured once the doors are laid out and again
-     whenever the window changes, while they are on offer. */
-  var need = 0, deck = false, laid = false;
+  /* How much of the picture the doors take, from its foot to the top of the
+     words and a little air, as a fraction of its height. The room's standby
+     camera stands the set above that (shot(), in the picture). Measured once
+     the doors are laid out and again whenever the window changes. */
+  var need = 0, laid = false;
   function lay() {
     laid = true;
-    var d = play && play.querySelector('.pk-disc'), r = d && d.getBoundingClientRect();
+    var r = play && play.getBoundingClientRect();
     if (!r || !r.height || !innerHeight) return;
     need = Math.min(0.6, Math.max(0, (innerHeight - r.top) / innerHeight + 0.014));
-    deck = Math.abs(r.left + r.width / 2 - innerWidth / 2) > r.width / 2;
   }
   addEventListener('resize', function () { laid = false; });
-  /* The curtain is going: the lamp goes out, and the key says it has
-     nothing more to offer (playkey.js keeps html.pk-first by that). */
-  function retire() { tally(); if (PK && play) PK.gone(play, true); }
 
   /* ---------------- states ---------------- */
   function standby() {
     if (state !== 'warm' || !up()) return;
     state = 'stand'; idle = stood = 0; last = 0; /* the wait starts now, not at the last frame before the room was built */
-    left = WAIT; since = 1e9; capped = false;
+    left = WAIT; since = 1e9;
     hold((WAIT + 14) * 1000);
     boot.classList.add('bt-stand');
     if (stat) stat.textContent = RM ? 'Ready' : 'Standby';
@@ -940,7 +895,7 @@
   function chosen() {
     asked = true; boot.classList.remove('bt-ask'); boot.classList.add('bt-cue');
     if (stat) stat.textContent = 'Loading';
-    say('Cueing tape'); tally();
+    say('Cueing tape');
   }
   function roll() {
     if (state !== 'stand' || !up()) return;
@@ -954,18 +909,15 @@
     state = 'roll'; asked = true; t = 0; dry = 0; hold((T.arr + 5) * 1000);
     boot.classList.add('bt-roll');
     if (stat) stat.textContent = 'Loading';
-    caption(); tally(); staged();
+    caption(); staged();
   }
   /* With sound, any press is a way out. Silent, the offer of sound stays up
-     for as long as there is a film to put it to: the same key, small, bottom
-     centre, under a new name. (A key that was pressed for sound is on its
-     way out and keeps the name it was pressed under.) */
+     for as long as there is a film to put it to. */
   function caption() {
     say(want ? (TOUCH ? 'Tap to skip' : 'Any key to skip') : '');
     if (!want && play) {
-      if (playText) playText.textContent = 'Turn sound on';
+      if (playText) playText.textContent = CLICK + ' anywhere for sound';
       play.setAttribute('aria-label', 'Turn sound on');
-      if (PK) PK.form(play, 'compact');
     }
     boot.classList.toggle('bt-mute', !want);
   }
@@ -978,7 +930,7 @@
   }
   function leave(skipped) {
     if (state === 'done') return;
-    state = 'done'; retire();
+    state = 'done';
     if (skipped) early();
     if (film && film.live) film.live(1, true);
     boot.classList.add(skipped ? 'bt-cut' : 'bt-end');
@@ -1031,7 +983,7 @@
   }
 
   /* ---------------- presses ---------------- */
-  /* Which door a press is: the amber key, the picture itself and Enter are
+  /* Which door a press is: the picture, the line under it and Enter are
      "with sound"; Play silent is its own key. The visitor's choice of sound
      is stored only here, by the door that says so. The silent door tells
      the house "off" (ACI.radio.set), so the radio stays off behind it
@@ -1045,22 +997,11 @@
     if (ACI.desk) ACI.desk.sound(true); /* said outright: where storage is blocked the desk has nothing else to go by */
     answer();
   }
-  /* The sound door has been chosen, by the key itself, a press on the
-     picture or Enter: the Play key answers for all of them. It goes down
-     and latches, a ring leaves its tube, the phone buzzes and the deck
-     clunks (ACI.playKey; the clunk is the desk's 'play', heard because
-     arm() has just woken the desk inside this same press). The key gives
-     that answer to a click, and the gate lets no click through to the
-     page, so it is sent one of its own (relay; see the listeners below).
-     Then it is kept on the curtain for SEEN ms (bt-seen), so the press is
-     seen to land, while playkey.js fades it. */
-  var relay = false, seenT = 0;
+  /* The press answers at once: the phone buzzes and the deck clunks (heard,
+     because arm() has just woken the desk inside this same press). */
   function answer() {
-    if (!PK || !play) return;
-    boot.classList.add('bt-seen');
-    relay = true; try { play.click(); } catch (e) {} relay = false;
-    PK.gone(play, true);
-    clearTimeout(seenT); seenT = setTimeout(function () { boot.classList.remove('bt-seen'); }, SEEN);
+    try { if (navigator.vibrate) navigator.vibrate([8, 40, 14]); } catch (e) {}
+    if (ACI.desk) ACI.desk.ui('play', { roll: true });
   }
   function press(silent) {
     var n = performance.now();
@@ -1087,22 +1028,17 @@
     if (state !== 'done' && n - pressed > 700) pressed = n;
   }
   /* Pointers act on click, the one event every browser counts as a gesture.
-     Capture on the window: nothing on the page behind may hear any of it.
-     The one exception is the Play key, which hears a press that lands on
-     it (it goes down on that frame, not on the click) and the click the
-     gate sends it (answer, above). Both stop at the key. */
+     Capture on the window: nothing on the page behind may hear any of it. */
   addEventListener('pointerdown', function (e) {
     /* to the end of its fade: a press aimed at Skip as the film ends on its
        own must not land on the link that was behind the button */
     ours = boot.isConnected; if (!ours) return;
     finger = performance.now(); /* the clock waits while it is down (the wait) */
-    if (!(play && play.contains(e.target))) e.stopPropagation();
+    e.stopPropagation();
     if (!boot.contains(e.target)) e.preventDefault();
   }, true);
   ['pointerup', 'pointercancel'].forEach(function (ev) { addEventListener(ev, function () { finger = -1e9; }, true); });
-  if (play) ['pointerdown', 'click'].forEach(function (ev) { play.addEventListener(ev, function (e) { e.stopPropagation(); }); });
   addEventListener('click', function (e) {
-    if (relay) return;
     var u = up(); if (!u && !(ours && e.detail)) return;
     ours = false; e.preventDefault(); e.stopPropagation();
     /* a key press on a focused button also arrives here as a click */
@@ -1116,7 +1052,7 @@
        Tab walks the keys that are on offer, and only those */
     if (k === 'Tab') {
       e.preventDefault();
-      var keys = [play, quiet, skip].filter(function (b) { return b && b.offsetParent && !b.classList.contains('pk-gone'); }), i = keys.indexOf(document.activeElement), n = keys.length;
+      var keys = [play, quiet, skip].filter(function (b) { return b && b.offsetParent; }), i = keys.indexOf(document.activeElement), n = keys.length;
       if (n) keys[(i < 0 ? (e.shiftKey ? n - 1 : 0) : i + (e.shiftKey ? n - 1 : 1)) % n].focus();
       return;
     }
@@ -1194,7 +1130,7 @@
     var f = cand; cand = null;
     if (slow(tries.slice(4))) { f.strike(); staged(); return; }
     film = f; T = S.FULL; idle = stood = 0; judged = true;
-    left = WAIT; since = 1e9; capped = false; bill(); /* a new picture, a new wait, and the longer film on the key */
+    left = WAIT; since = 1e9; bill(); /* a new picture, a new wait, and the longer film on the key */
     root.classList.add('gl-boot'); boot.classList.remove('bt-blue'); hold((WAIT + 14) * 1000);
   }
   /* A score that turns up after the film has started comes in the way a band
@@ -1208,13 +1144,13 @@
   }
   function frame(now) {
     if (state === 'done') return false;
-    if (!up()) { state = 'done'; retire(); early(); staged(); land(); setTimeout(strike, 700); return false; } /* the house got there first: its deadline, or the operators' code */
+    if (!up()) { state = 'done'; early(); staged(); land(); setTimeout(strike, 700); return false; } /* the house got there first: its deadline, or the operators' code */
     var dt = last ? (now - last) / 1000 : 0; last = now;
     if (state === 'stand') {
       var step = Math.min(dt, 1);
       idle += Math.min(dt, 0.25); stood += step;
       if (!laid && !asked) lay();
-      if (film) { film.need = need; film.deck = deck; film.draw(0, idle, dt); judge(dt); }
+      if (film) { film.need = need; film.draw(0, idle, dt); judge(dt); }
       else if (cand) trial(dt);
       if (!asked) wait(step);
       if (asked || left <= 0) roll();
@@ -1272,7 +1208,7 @@
           if (!film) return false;
           var v = window.__bt === undefined ? fz : window.__bt, tt = Math.max(0, v);
           if (!laid && v < 0 && boot.classList.contains('bt-ask')) lay();
-          film.need = need; film.deck = deck;
+          film.need = need;
           film.draw(tt, v < 0 ? -v : 8 + v, 0.016);
           boot.classList.toggle('bt-stand', v < 0); boot.classList.toggle('bt-ask', v < 0); boot.classList.toggle('bt-play', v > T.play); boot.classList.toggle('bt-hush', v > T.arr - 1.1);
           root.classList.toggle('bt-on', v < T.arr - 0.14); boot.style.opacity = v > T.arr + 0.08 ? 0 : '';

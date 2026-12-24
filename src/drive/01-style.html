@@ -275,13 +275,19 @@ html.at-end:not(.end-in) .dash .cluster > * { pointer-events: none; }
 /* Cruise is the film playing: after a moment of stillness the chrome lets go
    of the frame, except a ghost of the tracklist. Moving the pointer, a key or
    a touch brings it back (a touch also takes the wheel). */
-html.quiet .hud, html.quiet .exits, html.quiet .dash { opacity: 0; }
+html.quiet .hud, html.quiet .exits { opacity: 0; }
+/* the dash goes too, all but the song key, which stays as a ghost: another
+   song never costs anybody the drive (src/shared/songs.js) */
+.dash .cluster > *, .dash::before { transition: opacity .45s ease; }
+html.rm .dash .cluster > *, html.rm .dash::before { transition: none; }
+html.quiet .dash .cluster > :not(.sk), html.quiet .dash::before { opacity: 0; }
+html.quiet .dash .sk:not(.open) { opacity: .5; }
 html.quiet .rail { opacity: .4; }
-html.quiet .exits a, html.quiet .rail a, html.quiet .dash .cluster > *,
+html.quiet .exits a, html.quiet .rail a, html.quiet .dash .cluster > :not(.sk),
 html.waking .exits a, html.waking .rail a, html.waking .dash .cluster > * { pointer-events: none; } /* .waking: the tap that woke them (app script) */
 /* ...but never out from under a keyboard. Its own rule: a browser without
    :has() drops only this exception, not the fades. */
-html.quiet .exits:has(:focus-visible), html.quiet .dash:has(:focus-visible), html.quiet .rail:has(:focus-visible),
+html.quiet .exits:has(:focus-visible), html.quiet .dash:has(:focus-visible) .cluster > *, html.quiet .rail:has(:focus-visible),
 html.at-end .exits:has(:focus-visible), html.at-end .dash:has(:focus-visible), html.at-end .rail:has(:focus-visible) { opacity: 1; }
 
 .dash {
@@ -290,9 +296,9 @@ html.at-end .exits:has(:focus-visible), html.at-end .dash:has(:focus-visible), h
   gap: 14px;
   height: calc(var(--dash-h) + var(--safe-b));
   padding: 14px var(--edge-r) calc(8px + var(--safe-b)) var(--edge-l);
-  background: linear-gradient(0deg, rgba(10,6,20,.9), rgba(10,6,20,.52) 72%, transparent);
   pointer-events: none;
 }
+.dash::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgba(10,6,20,.9), rgba(10,6,20,.52) 72%, transparent); }
 .dash .cluster { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .dash .speed { min-width: 11ch; white-space: nowrap; pointer-events: auto; }
 .dash .speed i { font-style: normal; }
@@ -793,6 +799,8 @@ html.rm .fx-osdflash.on { animation: none; }
   .dash .cluster { gap: 5px; }
 }
 @media (max-width: 340px) {
+  .dash .audio-btn { padding-inline: 3px; }
+  .dash .sk-key { min-width: 36px; }
   .endcard .end-mail { font-size: 16px; letter-spacing: 0; } /* the address whole on one line, not broken inside ".com" */
   .dash .speed { display: none; }
   .hud .tl { letter-spacing: 0; } /* "TRK 03 · THE DEADLINE" beside two exits */

@@ -13,7 +13,7 @@ through it too.
 
 ## Laws
 
-1. **Eight songs, and nothing else from a file.** Every other sound is
+1. **Six songs, and nothing else from a file.** Every other sound is
    oscillators, one reel of generated noise and two generated impulse
    responses. The unlock element on old iPhones is a blob built in memory.
    A song (`audio/`, see The songs) is asked
@@ -23,8 +23,8 @@ through it too.
    thousandth of a decibel; two renders differ by under 0.004 of full scale
    at their worst sample), so a measurement means something.
 3. **Sound is opt-in, and it is one radio.** Music starts only from an
-   explicit sound choice: Play with sound on the cold open (and Turn sound on
-   during a silent film), a radio key on either side, Play the Whole Tape,
+   explicit sound choice: a press anywhere on the cold open (during a
+   silent film too), a radio key on either side, Play the Whole Tape,
    Side B's Press Play. Side B's Auto Drive is not one, and Play silent is an
    off. `sessionStorage.aci_audio` is that choice for both sides (`'1'` on,
    `'0'` off, absent while nobody has chosen) and the listener's latest word
@@ -205,21 +205,32 @@ The spare record (it plays only when a song can not be had):
 
 #### The songs
 
-Eight MP3s in `audio/` (190 kbit/s, each file as it was made, only its tags
-removed). Both sides start with the first, Wherever You're Calling From, and
-one follows another. The list is `defs` in `ACI.desk.song`
-(`src/shared/desk.js`), in playing order:
+Six MP3s in `audio/` (190 kbit/s, each file as it was made, only its tags
+removed). The list is `defs` in `ACI.desk.song` (`src/shared/desk.js`), in the
+order the song list and the deck show them:
 
 | | Song | BPM | Length |
 |---|---|---|---|
 | 1 | Wherever You're Calling From | 120 | 4:02 |
-| 2 | Left the Lights On | 122 | 3:07 |
-| 3 | I Stole the Sunrise | 114 | 4:27 |
-| 4 | The Long Way West (remix) | 132 | 3:50 |
-| 5 | Call Me From Tokyo | 136 | 3:10 |
-| 6 | Goes Back Monday | 117 | 3:50 |
-| 7 | Nobody Turned Me Off | 135 | 3:17 |
-| 8 | Leave the Summer On | 134 | 4:43 |
+| 2 | I Stole the Sunrise | 114 | 4:27 |
+| 3 | The Long Way West (remix) | 132 | 3:50 |
+| 4 | Call Me From Tokyo | 136 | 3:10 |
+| 5 | Nobody Turned Me Off | 135 | 3:17 |
+| 6 | Leave the Summer On | 134 | 4:43 |
+
+**The running order is a new shuffle every visit.** It never opens with a song
+marked `late` (Leave the Summer On, which is still in the mix), nor with the
+one the last visit opened with (`localStorage.aci_first`). All six play before
+one comes round again. Both sides use the one order: it crosses with the song
+when the tape is turned over (`aci_song`). `song.next()` and `song.prev()` walk
+it. The cold open, the tour and Side B's drive play whatever is on.
+
+**The song key** (`src/shared/songs.js`, `ACI.songKeys`) stands beside the
+radio's key on both sides while the radio is on, in the tour's own strip, and
+as a ghost while Side B drives itself. A press plays the next song and shows
+the list for four seconds, to pick by name; a mouse resting on it shows the
+list and changes nothing. It never stops the tour or takes the wheel, and it
+makes no click. Headphones and a phone's player skip too (Media Session).
 
 The rule: **a song just plays.** One media element, streamed from the file's
 first second to its last. It joins the desk at `tape`, after the dynamics, the
@@ -261,8 +272,8 @@ not need the radio's scheduler and it does not duck the record.
 
 "Has chosen sound" is what the page told `sound()`, or
 `sessionStorage.aci_audio === '1'`, the key both sides keep and only a sound
-door writes. The second half is there for one press: the cold open's Play
-with sound stores the choice and wakes the desk, but says nothing to
+door writes. The second half is there for one press: the cold open's
+press stores the choice and wakes the desk, but says nothing to
 `sound()` until it hands over to the radio seconds later, and the Play key's
 own press has to be heard before that. `'0'`, or no key at all, is silence.
 Two consequences. After a reload with `'1'` stored, a kit sound can play as
@@ -282,7 +293,7 @@ open's own press goes unheard.
 | `ff` / `rew` | tape spooling, `{dur}` seconds, ends in a key | flights between channels, down / up the page |
 | `eject` | the door spring and the clunk | the contact card download |
 | `on` / `off` | the relay and the tube | the FM chip |
-| `play` | Play going down: the key bottoming, the latch, and with `{roll: true}` the transport taking up the slack | the Play key (`answer()` in `src/shared/playkey.js`), both sides. With the transport: Play with sound and Turn sound on at the cold open, `#heroPlay`, Side B's `#playCue`. Without it: `#playMini`, the Remote's Play the Whole Tape and `P` |
+| `play` | Play going down: the key bottoming, the latch, and with `{roll: true}` the transport taking up the slack | the Play key (`answer()` in `src/shared/playkey.js`), both sides. With the transport: The intro's press and Turn sound on at the cold open, `#heroPlay`, Side B's `#playCue`. Without it: `#playMini`, the Remote's Play the Whole Tape and `P` |
 | `desk.ident()` | three notes of the incoming record | every change of record |
 
 Measured alone through the desk: peaks at -3 to -12 dBFS (the tick at -21),
@@ -396,8 +407,8 @@ real click, the call on a zero-delay timer after it):
 |---|---|---|
 | Play the Whole Tape, from `#heroPlay` (ident, record at 0.25 s) | -6.16 / -6.81 dBTP | -2.99, on a hit of the record |
 | Side B's Press Play | -9.20 / -9.37 | -4.15 |
-| Play with sound, FULL cut | -7.25 / -8.46 | -3.17, on the score's first hit |
-| Play with sound, BLUE cut | -6.08 / -6.07 | -1.50, only if it fell on the slam 1.3 s later |
+| The intro's press, FULL cut | -7.25 / -8.46 | -3.17, on the score's first hit |
+| The intro's press, BLUE cut | -6.08 / -6.07 | -1.50, only if it fell on the slam 1.3 s later |
 
 The last column slides the press, a millisecond at a time, across the take
 without it and adds the two under the ceiling's own curve, which is what
@@ -413,7 +424,7 @@ call made on a zero-delay timer after the page's own handler:
 
 | door | what the timer found | result |
 |---|---|---|
-| Play with sound (`/?gl=0`, `gl=1`; mouse, touch at 390x844 and 360x640, Enter, Space, and the late "Turn sound on") | context running, `sound()` not yet told, `aci_audio` `'1'` | 0.6, on the kit bus and the only thing at the destination for its first 85 ms (the kit bus times 1.000, -120 dB left over) |
+| The intro's press (`/?gl=0`, `gl=1`; mouse, touch at 390x844 and 360x640, Enter, Space, and the late "Turn sound on") | context running, `sound()` not yet told, `aci_audio` `'1'` | 0.6, on the kit bus and the only thing at the destination for its first 85 ms (the kit bus times 1.000, -120 dB left over) |
 | Play the Whole Tape, from `#heroPlay` (mouse, touch, Enter; 1440x900 to 844x390) | running, `sound(true)` told | 0.6; the ident is already sounding under it |
 | Side B's Press Play (mouse, touch, Space) | running, told | 0.6 |
 | any of them with a context that starts suspended and takes 300 ms to resume (the Safari and Firefox behaviour, emulated) | suspended, woken 10 to 20 ms ago | 0.6; the press sounds in the first 5 ms the context runs |
@@ -424,7 +435,7 @@ call made on a zero-delay timer after the page's own handler:
 The call in those runs was made by the test, standing in for the key
 script. On the pages as built the key script makes it. Each door pressed
 with a real click or key in headless Chromium under the default autoplay
-policy (`?gl=0`), with the desk's `ui` logged: Play with sound by a click on
+policy (`?gl=0`), with the desk's `ui` logged: the intro's press by a click on
 the key, a click on the picture and Enter, the late Turn sound on,
 `#heroPlay` and Side B's `#playCue` each asked for `play` with the transport
 and got 0.6; `#playMini`, the Remote's Play the Whole Tape and `P` asked for

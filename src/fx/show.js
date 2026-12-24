@@ -38,11 +38,12 @@
   /* Stop first in the markup: it holds the focus from the first frame, and
      one Tab from it is the ask key when the last card brings it up. */
   ui.innerHTML = '<button type="button" class="sw-stop" aria-label="Stop the show"><i aria-hidden="true"></i><span>Stop</span><em aria-hidden="true"></em></button>' +
-    '<div class="sw-cap" aria-live="polite"><small></small><b></b></div>' +
+    '<div class="sw-song"></div><div class="sw-cap" aria-live="polite"><small></small><b></b></div>' +
     '<div class="sw-bar" aria-hidden="true"><i></i></div>';
   var cap = ui.querySelector('.sw-cap'), bar = ui.querySelector('.sw-bar i'), stopKey = ui.querySelector('.sw-stop'), pops = 'popover' in ui;
+  if (ACI.songKey) ACI.songKey(ui.querySelector('.sw-song')); /* another song does not stop the tour */
   var clock = stopKey.querySelector('em'), endAt = 0, clockT = 0, asking = false;
-  function est(c) { return c.d + (c.cap || c.d > 0.4 || !c.d ? 0 : 1.2); } /* a bare trip runs 0.85 to 1.9 s; the clock corrects itself at every cue */
+  function est(c) { return c.d + (c.cap || c.d > 0.4 || !c.d ? 0 : 1.7); } /* a bare trip runs 1.2 to 2.5 s; the clock corrects itself at every cue */
   function tick() {
     var s = Math.max(0, Math.round((endAt - performance.now()) / 1000));
     clock.textContent = Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + s % 60;
@@ -64,14 +65,10 @@
   }
   function go(sel) { /* returns how long the trip takes */
     return function () {
-      var el = $(sel), sec = el.closest('[data-ch]');
       say();
-      var ms = ACI.travel(el);
-      if (sec) ACI.burst(sec.dataset.ch, sec.dataset.name, null, ms * 0.86);
-      return ms;
+      return ACI.travel($(sel)); /* no static on the tour: one clean move from stop to stop */
     };
   }
-  /* A move inside the channel we are already on: no static, no new number */
   function slide(sel) { return function () { return ACI.travel($(sel)); }; }
   /* The flat map has no hook; it takes a click like anybody else's */
   function flat(lon, lat) {
@@ -254,7 +251,7 @@
     asking = !!c.ask;
     if (c.cap) say(c.k, c.cap);
     var ms = ACI.radio.beatIn(trip + c.d * 1000, c.grid || (cues[at] && cues[at].to ? 16 : 8)); /* a move to the next stop leaves on a bar line, a cut within one on the half */
-    done += c.d + (c.cap || !trip ? 0 : 1.2);
+    done += c.d + (c.cap || !trip ? 0 : 1.7);
     bar.style.transitionDuration = Math.round(ms) + 'ms';
     bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(4) + ')';
     clearTimeout(timer); timer = setTimeout(next, ms);
@@ -264,9 +261,6 @@
     from = from > 0 ? from : 0;
     hold(-1);
     on = true; at = from; done = 0; t0 = performance.now(); owed = null;
-    /* The tour's soundtrack is the station's first song. Continue never
-       changes what is on. */
-    if (!from) ACI.radio.feature();
     /* the key stays down for as long as what it started lasts; it is seen
        to land, then clears the title shot. The small one leaves the chrome. */
     if (PK && key) { PK.latch(key, true); PK.gone(key, true); }
@@ -332,6 +326,7 @@
     if (!e.isTrusted) return;
     /* Stop has its own click, and it holds the focus from the first frame: only
        the keys that work a button are its own, Escape and the arrows still count */
+    if (e.target.closest && e.target.closest('.sk')) return;
     if (stopKey.contains(e.target) && (e.type !== 'keydown' || /^(Enter| |Tab)$/.test(e.key))) return;
     if (e.type === 'wheel' && (performance.now() - t0 < 900 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4)) return;
     if (e.type === 'keydown' && (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|F\d+|Audio.*|Media.*|Unidentified)$/.test(e.key))) return;
