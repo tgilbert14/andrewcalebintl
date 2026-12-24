@@ -11,24 +11,23 @@
   if (!ACI || !ACI.radio || !sec) return;
   var $ = function (id) { return document.getElementById(id); };
   var stage = $('dkStage'), R = ACI.radio, root = document.documentElement;
-  var TR = R.tracks.map(function (t) {
+  var NS = R.songs, TR = R.tracks.map(function (t, i) {
     var m = /^"?(.*?)"?\s*·\s*(.*)$/.exec(t.title) || [0, t.title, 'ACI Skywave'];
-    return { title: m[1], artist: m[2], bpm: t.bpm };
+    return { title: m[1], artist: m[2], bpm: t.bpm, at: i < NS ? i + 1 : 1 };
   });
-  /* The dial is honest: every record sits at its own tempo. */
-  var LO = 80, HI = 132, LOCK = 1.1;
+  /* The dial is numbered: song 1 at 1, and static between them. The spare,
+     which nobody can tune to, stands at 1. */
+  var LO = 0.5, HI = NS + 0.5, LOCK = 0.2;
   var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
   var mix = function (a, b, t) { return a + (b - a) * t; };
   var smooth = function (a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   function nearest(v) {
-    var b = 0;
-    TR.forEach(function (t, i) { if (Math.abs(t.bpm - v) < Math.abs(TR[b].bpm - v)) b = i; });
-    return b;
+    return clamp(Math.round(v), 1, NS) - 1;
   }
 
   /* ---------- the deck's state, shared by every renderer ---------- */
   var S = {
-    on: false, rec: R.index(), power: 0, dial: TR[R.index()].bpm, dialTo: TR[R.index()].bpm, hold: false,
+    on: false, rec: R.index(), power: 0, dial: TR[R.index()].at, dialTo: TR[R.index()].at, hold: false,
     noise: 0, since: 0, prog: 0.12, reel: [0, 0], vu: [0.06, 0.05], vv: [0, 0],
     row: new Uint8Array(64), wave: new Uint8Array(256), kick: 9, cone: 0, swap: 0, press: [0, 0, 0, 0], tap: [0, 0, 0, 0],
     bass: 0, high: 0, beat: 0, level: 0, t: 0,
@@ -38,7 +37,7 @@
 
   /* ---------- DOM ---------- */
   var elPlay = $('dkPlay'), elTune = $('dkTune'), recs = [];
-  TR.forEach(function (t, i) {
+  TR.slice(0, NS).forEach(function (t, i) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'dk-rec';
     b.innerHTML = '<span class="dk-n" aria-hidden="true">' + (i + 1) + '</span><span class="dk-rt"></span><span class="dk-ra"></span><span class="dk-bpm">' + t.bpm + ' BPM</span>';
@@ -47,16 +46,23 @@
     b.addEventListener('click', function () { ACI.desk.ui('key'); pick(i, true); });
     $('dkRecs').appendChild(b); recs.push(b);
     var m = document.createElement('i');
-    m.style.left = (t.bpm - LO) / (HI - LO) * 100 + '%';
-    m.textContent = t.bpm;
+    m.style.left = (t.at - LO) / (HI - LO) * 100 + '%';
+    m.textContent = t.at;
     $('dkMarks').appendChild(m);
   });
+  /* A long title is written smaller, never cut off. */
+  function fit(el) {
+    el.style.fontSize = '';
+    var c = getComputedStyle(el), room = el.clientWidth - 2, need = el.scrollWidth;
+    if (room > 40 && need > room) el.style.fontSize = Math.floor(parseFloat(c.fontSize) * room / need * 10) / 10 + 'px';
+  }
+  function fitAll() { fit($('dkTitle')); fit($('dkTapeTitle')); }
   function sync() {
     var on = R.on(), i = R.index(), n = performance.now() / 1000, t = TR[i];
     if (on !== S.on) { S.on = on; if (on) { T0 = S.since = n; } }
     if (i !== S.rec) { S.rec = i; S.swap = 1; T0 = S.since = n; S.fresh = true; }
-    if (!S.hold) { S.dialTo = t.bpm; elTune.value = t.bpm; }
-    elTune.setAttribute('aria-valuetext', t.bpm + ' BPM, ' + t.title + ' by ' + t.artist);
+    if (!S.hold) { S.dialTo = t.at; elTune.value = t.at; }
+    elTune.setAttribute('aria-valuetext', t.at + ' of ' + NS + ', ' + t.title);
     elPlay.classList.toggle('on', on);
     $('dkPlayT').textContent = on ? 'Stop' : 'Play';
     elPlay.setAttribute('aria-label', on ? 'Stop Skywave radio' : 'Play Skywave radio');
@@ -64,6 +70,7 @@
     $('dkPanel').classList.toggle('on', on);
     $('dkTitle').textContent = $('dkTapeTitle').textContent = t.title;
     $('dkArtist').textContent = $('dkTapeArtist').textContent = t.artist;
+    fitAll();
     recs.forEach(function (b, k) {
       b.classList.toggle('cur', k === i);
       if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
@@ -73,7 +80,7 @@
   }
   /* A record button is a request to hear it; Prev/Next only cue while off. */
   function pick(i, play) {
-    R.tune((i + TR.length) % TR.length);
+    R.tune(i);
     if (play && !R.on()) R.set(true);
     sync();
   }
@@ -90,8 +97,8 @@
     if (R.on()) ACI.desk.ui('clunk');
   }
   elPlay.addEventListener('click', toggle);
-  $('dkPrev').addEventListener('click', function () { S.tap[0] = 1; ACI.desk.ui('key'); pick(R.index() + TR.length - 1); });
-  $('dkNext').addEventListener('click', function () { S.tap[3] = 1; ACI.desk.ui('key'); pick(R.index() + 1); });
+  $('dkPrev').addEventListener('click', function () { S.tap[0] = 1; ACI.desk.ui('key'); pick((R.index() % NS) - 1); });
+  $('dkNext').addEventListener('click', function () { S.tap[3] = 1; ACI.desk.ui('key'); pick((R.index() % NS) + 1); });
 
   /* Dragging off a station gives you what is really there: static. The
      record only changes once the needle finds a carrier. */
@@ -107,7 +114,7 @@
     }
     if (hiss) {
       hiss.g.gain.setTargetAtTime(a * 0.16, hiss.c.currentTime, 0.04);
-      hiss.f.frequency.setTargetAtTime(700 + (S.dialTo - LO) * 90, hiss.c.currentTime, 0.03);
+      hiss.f.frequency.setTargetAtTime(700 + (S.dialTo - LO) * 580, hiss.c.currentTime, 0.03);
     }
   }
   function hissEnd() {
@@ -117,9 +124,9 @@
     hiss = null;
   }
   elTune.addEventListener('input', function () {
-    var v = parseFloat(elTune.value), i = nearest(v), d = Math.abs(TR[i].bpm - v);
+    var v = parseFloat(elTune.value), i = nearest(v), d = Math.abs(TR[i].at - v);
     S.hold = true; S.dialTo = v;
-    hissTo(smooth(LOCK * 0.6, 2.4, d));
+    hissTo(smooth(LOCK * 0.6, 0.45, d));
     if (d < LOCK && i !== R.index()) { R.tune(i); ACI.desk.ui('blip'); sync(); }
     once();
   });
@@ -138,8 +145,7 @@
     var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
     if (!d) return;
     e.preventDefault();
-    var by = TR.map(function (t, i) { return i; }).sort(function (a, b) { return TR[a].bpm - TR[b].bpm; });
-    pick(by[clamp(by.indexOf(R.index()) + d, 0, by.length - 1)]);
+    pick(clamp((R.index() % NS) + d, 0, NS - 1));
   });
 
   /* ---------- the physics: one step, whoever is drawing ---------- */
@@ -148,8 +154,8 @@
     S.t = still ? 3.2 : S.t + dt;
     S.power += ((S.on ? 1 : 0) - S.power) * k(5);
     S.dial += (S.dialTo - S.dial) * k(S.hold ? 22 : 6);
-    var off = Math.abs(TR[nearest(S.dial)].bpm - S.dial);
-    S.noise = smooth(LOCK * 0.6, 2.4, off);
+    var off = Math.abs(TR[nearest(S.dial)].at - S.dial);
+    S.noise = smooth(LOCK * 0.6, 0.45, off);
     S.bass = A.bass; S.high = A.high; S.level = A.level; S.beat = still ? 0 : A.beat;
     S.kick = A.beat > 0.97 ? 0 : S.kick + dt;
     if (still) S.kick = 9;
@@ -630,16 +636,16 @@
         g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
         var X = function (b) { return w * (0.05 + 0.90 * (b - LO) / (HI - LO)); };
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        for (var b = LO; b <= HI; b++) {
-          var big = b % 5 === 0;
+        for (var b = LO; b <= HI; b += 0.125) {
+          var big = b % 1 === 0;
           g.fillStyle = big ? '#cfefff' : '#7d8fd0'; g.fillRect(X(b) - 2, h * 0.55, 4, h * (big ? 0.26 : 0.14));
           if (big) { g.font = h * 0.36 + 'px VT323'; g.fillText(b, X(b), h * 0.30); }
         }
-        TR.forEach(function (t) {
-          g.fillStyle = '#ffcc55'; g.beginPath(); g.moveTo(X(t.bpm), h * 0.52); g.lineTo(X(t.bpm) - 15, h * 0.36); g.lineTo(X(t.bpm) + 15, h * 0.36); g.fill();
+        TR.slice(0, NS).forEach(function (t) {
+          g.fillStyle = '#ffcc55'; g.beginPath(); g.moveTo(X(t.at), h * 0.52); g.lineTo(X(t.at) - 15, h * 0.36); g.lineTo(X(t.at) + 15, h * 0.36); g.fill();
         });
         g.fillStyle = '#e8a0ff'; g.font = h * 0.24 + 'px VT323'; g.textAlign = 'left'; g.fillText('SKYWAVE', w * 0.008, h * 0.88);
-        g.textAlign = 'right'; g.fillText('BPM', w * 0.992, h * 0.88);
+        g.textAlign = 'right'; g.fillText('SONG', w * 0.992, h * 0.88);
       }), { into: tx.dial });
       tx.scope = K.tex(gl, K.paper(512, Math.round(512 * L.scope[3] / L.scope[2]), function (g, w, h) {
         g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = h * 0.25 + 'px VT323'; g.fillText('PRESS PLAY', w / 2, h * 0.27);
@@ -943,8 +949,9 @@
   ACI.on('fx', function () { if (ACI.rm()) once(); else go(); });
   ACI.on('radio', sync); ACI.on('track', sync);
   var rz = 0;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
   addEventListener('resize', function () {
-    clearTimeout(rz); rz = setTimeout(function () { flat.resize(); if (view !== flat) view.resize(); once(); }, 120);
+    clearTimeout(rz); rz = setTimeout(function () { fitAll(); flat.resize(); if (view !== flat) view.resize(); once(); }, 120);
   });
 
   /* The machine itself is pressable: a shortcut for people who reach for it */

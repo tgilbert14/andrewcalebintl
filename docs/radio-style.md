@@ -77,9 +77,9 @@ progress bar, no album art. It reads like text burned into a CRT by the tuner:
 - Reduced motion: kill `osdblink` / `npmarq` under `html.rm` AND inside
   `@media (prefers-reduced-motion: reduce)`.
 
-## The engine (WebAudio, zero audio files)
+## The engine (WebAudio)
 
-Four records synthesized at runtime, plus one MP3 (`docs/sound.md`, The song). Architecture in
+Eight MP3s (`docs/sound.md`, The songs), and one record synthesized at runtime as the spare. Architecture in
 `src/05-app.html`, search `ACI SKYWAVE`:
 
 - **Graph:** voices → a music bus and an effects bus → one `DynamicsCompressor`

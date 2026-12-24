@@ -136,14 +136,14 @@
 
       { to: '#dkStage', as: 'Radio', run: go('#dkStage'), d: 0.2 },
       { d: 2.8, k: 'Skywave 99.9', cap: 'The station\'s own records, all night.' },
-      { run: function () { if (!ACI.radio.index() || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
+      { d: 5, k: 'On the air', cap: record() },
 
       { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
       { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
 
       { to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
-      { d: 10, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
-      { d: 1.2, run: function () { say(); } },
+      { d: 9, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
+      { d: 2.2, grid: 64, run: function () { say(); } }, /* the tape turns over where the song turns: on a phrase */
       { as: 'Side B', d: 0, run: flip }
     ];
   }
@@ -205,7 +205,7 @@
      the show was on. Continue goes to the first stop they have not had yet:
      past the one it was stopped at, and past anything they have scrolled down
      to by themselves. The key says which, so it is never a surprise. */
-  var goOn = $('#goOn'), heldAt = -1, hushT = 0, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
+  var goOn = $('#goOn'), heldAt = -1, hushT = 0, upNext = -1, stoppedAt = 0, lookT = 0;
   function look() {
     lookT = 0;
     if (heldAt < 0) return;
@@ -264,10 +264,9 @@
     from = from > 0 ? from : 0;
     hold(-1);
     on = true; at = from; done = 0; t0 = performance.now(); owed = null;
-    /* The tour's soundtrack is the station's first record, the recording.
-       Continue never changes the record; the deck stop puts the next one on
-       once a tour, and only when the recording could not be had. */
-    if (!from) { ACI.radio.feature(); rec = ACI.radio.index(); }
+    /* The tour's soundtrack is the station's first song. Continue never
+       changes what is on. */
+    if (!from) ACI.radio.feature();
     /* the key stays down for as long as what it started lasts; it is seen
        to land, then clears the title shot. The small one leaves the chrome. */
     if (PK && key) { PK.latch(key, true); PK.gone(key, true); }

@@ -2,12 +2,12 @@
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
   <h2 class="section-title">ACI Skywave 99.9 FM</h2>
-  <p class="section-kicker">One record cut on tape, and four synthesized live on this machine while you listen. No label, no request line.</p>
+  <p class="section-kicker">Eight songs, one night. They follow each other until you stop them. No label, no request line.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
     <div class="dk-tape" id="dkTape" aria-hidden="true">
-      <div class="dk-label"><b id="dkTapeTitle">The Long Way West</b><i id="dkTapeArtist">Night Drive</i></div>
+      <div class="dk-label"><b id="dkTapeTitle">Wherever You're Calling From</b><i id="dkTapeArtist">Up Anyway</i></div>
       <div class="dk-window">
         <span class="dk-reel dk-l"><span class="dk-hub"></span></span>
         <span class="dk-reel dk-r"><span class="dk-hub"></span></span>
@@ -18,19 +18,19 @@
   <div class="dk-panel" id="dkPanel" role="group" aria-label="Skywave Deck controls">
     <div class="dk-now">
       <span class="dk-state osd" id="dkState" aria-hidden="true">Standby</span>
-      <p class="dk-title" id="dkTitle">The Long Way West</p>
-      <p class="dk-artist" id="dkArtist">Night Drive</p>
+      <p class="dk-title" id="dkTitle">Wherever You're Calling From</p>
+      <p class="dk-artist" id="dkArtist">Up Anyway</p>
     </div>
     <div class="dk-transport">
-      <button type="button" class="dk-key" id="dkPrev" aria-label="Previous record"><span aria-hidden="true">&#9664;&#9664;</span><i>Prev</i></button>
+      <button type="button" class="dk-key" id="dkPrev" aria-label="Previous song"><span aria-hidden="true">&#9664;&#9664;</span><i>Prev</i></button>
       <button type="button" class="dk-key dk-play" id="dkPlay" aria-label="Play Skywave radio"><span aria-hidden="true" class="dk-glyph"></span><i id="dkPlayT">Play</i></button>
-      <button type="button" class="dk-key" id="dkNext" aria-label="Next record"><span aria-hidden="true">&#9654;&#9654;</span><i>Next</i></button>
+      <button type="button" class="dk-key" id="dkNext" aria-label="Next song"><span aria-hidden="true">&#9654;&#9654;</span><i>Next</i></button>
     </div>
     <div class="dk-dial">
-      <label class="dk-dial-l" for="dkTune">Tuning <span>dial marked in beats per minute</span></label>
+      <label class="dk-dial-l" for="dkTune">Tuning <span>one number to a song</span></label>
       <div class="dk-band">
         <div class="dk-marks" id="dkMarks" aria-hidden="true"></div>
-        <input type="range" id="dkTune" min="80" max="132" step="0.1" value="102">
+        <input type="range" id="dkTune" min="0.5" max="8.5" step="0.02" value="1">
       </div>
     </div>
     <div class="dk-tone" role="group" aria-label="Volume and tone">
@@ -38,8 +38,7 @@
       <label class="dk-knob">Bass <input type="range" id="dkBass" min="-8" max="8" step="1" value="0"><output for="dkBass">0 dB</output></label>
       <label class="dk-knob">Treble <input type="range" id="dkTreble" min="-8" max="8" step="1" value="0"><output for="dkTreble">0 dB</output></label>
     </div>
-    <div class="dk-recs" id="dkRecs" role="group" aria-label="Records"></div>
-    <p class="dk-hint"><b>Stay tuned.</b> Now and then the record drops back and somebody starts reading numbers. We do not announce it and we do not repeat it. Keep a pencil by the set.</p>
+    <div class="dk-recs" id="dkRecs" role="group" aria-label="Songs"></div>
   </div>
   <noscript><p class="section-kicker">The deck needs JavaScript to make a sound. The rest of the tape plays without it.</p></noscript>
 </section>

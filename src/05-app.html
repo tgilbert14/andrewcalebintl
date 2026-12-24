@@ -481,7 +481,7 @@
   } catch (e) {}
 
   /* ============================================================
-     ACI SKYWAVE 99.9 FM — four records synthesized in WebAudio, one
+     ACI SKYWAVE 99.9 FM — eight songs and a spare synthesized in WebAudio, one
      recording, all original, and silent until somebody asks for it. The sound itself (master chain, drum
      kit, synths, UI kit, the player that reads a record) is the shared desk,
      src/shared/desk.js. This is the station: the records as data, the
@@ -504,7 +504,7 @@
   }
   function also(base, more) { var o = {}, k; for (k in base) o[k] = base[k]; for (k in more) o[k] = more[k]; return o; }
 
-  /* Four records, each its own tempo, key, groove and singer. A record is
+  /* The spare record is synthesized here. It is
      data for the desk's player (docs/sound.md, "A record"): a form in
      four-bar blocks, what every player does in each kind of section, and
      the tunes. Patterns are sixteen characters, one per sixteenth.
@@ -512,29 +512,15 @@
        hat   x closed, c soft, o open  bass  r root, R octave, f fifth, s seventh, _ hold
      The player adds the fills, risers and crashes where sections change.
      D is the last chorus: the same notes with everybody leaning in and bells
-     on the tune, so the record ends bigger than its first chorus. `level`
-     is a record's own fader, for holding the four to one loudness. */
+     on the tune, so the record ends bigger than its first chorus. */
   var CH_C = { /* Chrome Horizon's chorus */
     kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.xxx.xxx.xxx.o.',
     bass: 'rrRrrrRrrrRrrrRr', arp: 1, open: 1, pad: 2600, lead: 'hook', crash: 1
   };
-  var CU_C = { /* Customs After Dark's */
-    kick: ['x.....x...o.....', 'x.....x..xo.....'], snare: '....r...x...r..g', clap: 1, hat: 'x.xcx.xcx.xcx.o.',
-    bass: 'r____.r...R.f.s.', arp: 1, arpPat: '0.1.2.3.4.3.2.1.', open: 0.8, pad: 2400, lead: 'hook', crash: 1
-  };
-  var TR_C = { /* Tradewind Runner's */
-    kick: ['x...x..xx...x...', 'x...x..xx...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.o.x.o.x.o.x.o.',
-    bass: 'r.rrr.rrr.rrr.rR', arp: 0.9, pad: 3600, lead: 'hook', crash: 1
-  };
-  var OW_C = { /* Open Water Drive's */
-    kick: ['x......x..x.....', 'x......x..x...o.'], snare: '....x.......x...', clap: 1, hat: 'x.ocx.ocx.ocx.oc',
-    bass: 'r__r..R.r.r...Rf', arp: 1, open: 0.85, pad: 3400, lead: 'hook', crash: 1
-  };
-  var SONG = DESK ? DESK.song : { def: { title: '', bpm: 130, beats: 0 } };
-  var REEL = 0; /* the recording is the first record: the station starts with it (src/shared/desk.js, THE RECORDING) */
-  var TRACK_DEFS = [
-    SONG.def,
-    /* Side one, track one: four on the floor in A minor. The hook is the cold
+  var SONG = DESK ? DESK.song : { defs: [], at: function () { return 0; } };
+  var SONGS = SONG.defs.length; /* the station's songs, first to last (src/shared/desk.js, THE SONGS) */
+  var TRACK_DEFS = SONG.defs.concat([
+    /* The spare, for when a song can not be had: four on the floor in A minor. The hook is the cold
        open's theme (E A C, then D falling through B home to A) grown into a
        chorus, and the break plays it plain over the film's own F and G, so
        the tune that opened the tape is the station's tune. */
@@ -574,113 +560,8 @@
         C: CH_C,
         B: { prog: ['Fmaj7', 'Fmaj7', 'Gadd9', 'Gadd9'], pad: 1500, arp: 0.6, open: [0.25, 1], bass: 'r_______________', bassLv: 0.8, lead: 'theme', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'], kick: ['', '', '', 'x...x...x...x...'] },
         D: also(CH_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-      } },
-    /* Half time in D minor, after midnight. Kick, a stick on the rim, one
-       big snare a bar; a round bass that slides, and a reed that takes its
-       time over the A7. */
-    { title: '"Customs After Dark" · The Passport Club', bpm: 84, swing: 0.54, ident: ['A4', 'D5', 'F5'],
-      form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
-      kit: { bass: 'round', arp: 'bell', lead: 'reed' }, fill: '............a.bd', toms: [185, 185, 139, 139, 139, 92],
-      prog: ['Dm7', 'Dm7', 'A#maj7', 'A#maj7', 'Gm7', 'Gm7', 'A7', 'A7'],
-      chords: {
-        'Dm7': { pad: ['D3', 'C4', 'F4', 'A4'], root: 'D2' },
-        'A#maj7': { pad: ['A#2', 'A3', 'D4', 'F4'], root: 'A#1', sev: 11 },
-        'Gm7': { pad: ['G2', 'F3', 'A#3', 'D4'], root: 'G1' },
-        'A7': { pad: ['A2', 'G3', 'C#4', 'E4'], root: 'A1' }
-      },
-      arps: {
-        'Dm7': ['D5', 'F5', 'A5', 'C6', 'D6', 'C6', 'A5', 'F5'],
-        'A#maj7': ['A#4', 'D5', 'F5', 'A5', 'A#5', 'A5', 'F5', 'D5'],
-        'Gm7': ['G4', 'A#4', 'D5', 'F5', 'G5', 'F5', 'D5', 'A#4'],
-        'A7': ['A4', 'C#5', 'E5', 'G5', 'A5', 'G5', 'E5', 'C#5']
-      },
-      tunes: {
-        hook: [
-          [0, 0, 'A5', 10], [0, 12, 'G5', 2], [0, 14, 'F5', 2], [1, 0, 'E5', 6], [1, 6, 'D5', 8],
-          [2, 0, 'F5', 10], [2, 12, 'E5', 2], [2, 14, 'D5', 2], [3, 0, 'C5', 6], [3, 6, 'A#4', 8],
-          [4, 0, 'D5', 4], [4, 4, 'G5', 4], [4, 8, 'A#5', 6], [4, 14, 'A5', 2], [5, 0, 'G5', 10], [5, 12, 'F5', 2], [5, 14, 'E5', 2],
-          [6, 0, 'E5', 4], [6, 4, 'C#5', 4], [6, 8, 'E5', 4], [6, 12, 'G5', 4], [7, 0, 'A5', 8], [7, 8, 'G5', 2], [7, 10, 'F5', 2], [7, 12, 'E5', 4]
-        ],
-        lick: [[2, 8, 'D5', 4], [2, 12, 'F5', 4], [3, 0, 'A5', 6], [3, 6, 'G5', 2], [3, 8, 'F5', 6]],
-        call: [[0, 0, 'D5', 12], [1, 0, 'A#5', 6], [1, 6, 'A5', 8], [2, 0, 'C#5', 12], [3, 0, 'E5', 8]]
-      },
-      sec: {
-        I: { pad: 1200, snare: '....r.......r...', hat: 'c.c.c.c.c.c.c.c.', bass: 'r_______........', arp: 0.8, arpPat: '....0.....1.....', fill: 1 },
-        V: { kick: 'x.....x...o.....', snare: '....r...x...r...', hat: 'x.xcx.xcx.xcx.o.', bass: 'r____.r.....f.s.', arp: 0.8, arpPat: '....0..1....2.1.', pad: 1600, lead: 'lick', crash: 0.6 },
-        C: CU_C,
-        B: { prog: ['Gm7', 'Gm7', 'A7', 'A7'], pad: 1700, arp: 0.9, arpPat: '0..1..2.3..2..1.', bass: 'r_______________', bassLv: 0.8, snare: '....r.......r...', lead: 'call', leadLv: 0.8, fill: 1 },
-        D: also(CU_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-      } },
-    /* The fast one, in E minor: a galloping bass, glass bells on every
-       sixteenth and a tune struck on steel, three-three-two twice a bar. */
-    { title: '"Tradewind Runner" · Lena Meridian', bpm: 118, level: 0.92, ident: ['B4', 'E5', 'G5'],
-      form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3,
-      kit: { bass: 'pluck', arp: 'bell', lead: 'pan' }, fill: '........s.s.ssss',
-      prog: ['Em7', 'Em7', 'Cmaj7', 'Cmaj7', 'G6', 'G6', 'Dadd9', 'Dadd9'],
-      chords: {
-        'Em7': { pad: ['E3', 'B3', 'D4', 'G4'], root: 'E2' },
-        'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2', sev: 11 },
-        'G6': { pad: ['G2', 'B3', 'D4', 'E4'], root: 'G1' },
-        'Dadd9': { pad: ['D3', 'A3', 'E4', 'F#4'], root: 'D2' }
-      },
-      arps: {
-        'Em7': ['E5', 'B5', 'G5', 'B5', 'D6', 'B5', 'G5', 'B5'],
-        'Cmaj7': ['E5', 'B5', 'G5', 'B5', 'C6', 'B5', 'G5', 'B5'],
-        'G6': ['D5', 'B5', 'G5', 'B5', 'E6', 'B5', 'G5', 'B5'],
-        'Dadd9': ['D5', 'A5', 'F#5', 'A5', 'E6', 'A5', 'F#5', 'A5']
-      },
-      tunes: {
-        hook: [
-          [0, 0, 'B5', 2], [0, 3, 'B5', 2], [0, 6, 'A5', 2], [0, 8, 'G5', 2], [0, 11, 'E5', 3], [0, 14, 'G5', 2], [1, 0, 'A5', 6], [1, 8, 'B5', 2], [1, 10, 'D6', 2], [1, 12, 'B5', 4],
-          [2, 0, 'G5', 2], [2, 3, 'G5', 2], [2, 6, 'E5', 2], [2, 8, 'G5', 2], [2, 11, 'B5', 3], [2, 14, 'A5', 2], [3, 0, 'G5', 6], [3, 8, 'E5', 2], [3, 10, 'G5', 2], [3, 12, 'A5', 4],
-          [4, 0, 'B5', 2], [4, 3, 'B5', 2], [4, 6, 'D6', 2], [4, 8, 'E6', 2], [4, 11, 'D6', 3], [4, 14, 'B5', 2], [5, 0, 'D6', 6], [5, 8, 'B5', 2], [5, 10, 'A5', 2], [5, 12, 'G5', 4],
-          [6, 0, 'A5', 2], [6, 3, 'A5', 2], [6, 6, 'F#5', 2], [6, 8, 'A5', 2], [6, 11, 'D6', 3], [6, 14, 'E6', 2], [7, 0, 'E6', 5], [7, 6, 'D6', 2], [7, 8, 'B5', 2], [7, 10, 'A5', 2], [7, 12, 'F#5', 4]
-        ],
-        lick: [[6, 8, 'A5', 2], [6, 11, 'B5', 3], [6, 14, 'D6', 2], [7, 0, 'E6', 6], [7, 8, 'D6', 2], [7, 10, 'B5', 2], [7, 12, 'A5', 4]],
-        call: [[0, 0, 'G5', 4], [0, 6, 'B5', 4], [1, 0, 'E6', 8], [2, 0, 'F#5', 4], [2, 6, 'A5', 4], [3, 0, 'D6', 8]]
-      },
-      sec: {
-        I: { pad: 1400, arp: 0.5, fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.xxx.xxx.xxx.xx'], kick: ['', '', 'x.......x.......', 'x...x...x...x...'] },
-        V: { kick: 'x...x..xx...x...', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.o.', bass: 'r.r.r.r.r.r.r.rR', arp: 0.7, pad: 2500, lead: 'lick', crash: 0.7 },
-        C: TR_C,
-        B: { prog: ['Cmaj7', 'Cmaj7', 'Dadd9', 'Dadd9'], pad: 1700, arp: 0.7, bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'] },
-        D: also(TR_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-      } },
-    /* Top down, in G minor, and swung: the sixteenths lean back, the bass
-       pops its octaves and somebody is whistling. */
-    { title: '"Open Water Drive" · Konvoy 86', bpm: 96, swing: 0.58, ident: ['D5', 'G5', 'A#5'],
-      form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
-      kit: { bass: 'slap', arp: 'mute', lead: 'whistle' }, fill: '..........a.b.cd', toms: [196, 196, 147, 147, 117, 98],
-      prog: ['D#maj7', 'D#maj7', 'Fadd9', 'Fadd9', 'Gm7', 'Gm7', 'A#add9', 'A#add9'],
-      chords: {
-        'D#maj7': { pad: ['D#3', 'A#3', 'D4', 'G4'], root: 'D#2', sev: 11 },
-        'Fadd9': { pad: ['F3', 'A3', 'C4', 'G4'], root: 'F2' },
-        'Gm7': { pad: ['G2', 'F3', 'A#3', 'D4'], root: 'G2' },
-        'A#add9': { pad: ['A#2', 'F3', 'C4', 'D4'], root: 'A#1' }
-      },
-      arps: {
-        'D#maj7': ['G4', 'A#4', 'D5', 'A#4', 'G5', 'D5', 'A#4', 'D5'],
-        'Fadd9': ['F4', 'A4', 'C5', 'A4', 'G5', 'C5', 'A4', 'C5'],
-        'Gm7': ['G4', 'A#4', 'D5', 'A#4', 'F5', 'D5', 'A#4', 'D5'],
-        'A#add9': ['F4', 'A#4', 'D5', 'A#4', 'C5', 'D5', 'A#4', 'D5']
-      },
-      tunes: {
-        hook: [
-          [0, 0, 'D5', 6], [0, 6, 'F5', 2], [0, 8, 'G5', 8], [1, 0, 'F5', 4], [1, 4, 'D5', 4], [1, 8, 'A#4', 8],
-          [2, 0, 'C5', 6], [2, 6, 'F5', 2], [2, 8, 'A5', 8], [3, 0, 'G5', 4], [3, 4, 'F5', 4], [3, 8, 'C5', 8],
-          [4, 0, 'D5', 6], [4, 6, 'G5', 2], [4, 8, 'A#5', 8], [5, 0, 'A5', 4], [5, 4, 'G5', 4], [5, 8, 'D5', 8],
-          [6, 0, 'F5', 6], [6, 6, 'D5', 2], [6, 8, 'C5', 8], [7, 0, 'A#4', 10], [7, 12, 'C5', 2], [7, 14, 'D5', 2]
-        ],
-        call: [[0, 0, 'D5', 12], [1, 0, 'F5', 12], [2, 0, 'C5', 8], [2, 8, 'F5', 8], [3, 0, 'A5', 10]]
-      },
-      sec: {
-        I: { pad: 1300, arp: 0.5, open: [0.1, 0.6], fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.xcx.xcx.xcx.xc'] },
-        V: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xcx.xcx.xcx.xc', bass: 'r__r..R.r.r...Rf', arp: 0.8, open: 0.5, pad: 2400, crash: 0.7 },
-        C: OW_C,
-        B: { prog: ['A#add9', 'A#add9', 'Fadd9', 'Fadd9'], pad: 1500, arp: 0.6, open: [0.3, 1], bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'c.c.c.c.c.c.c.c.'] },
-        D: also(OW_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
       } }
-  ];
+  ]);
   var curTrack = TRACK_DEFS[0];
   var SPB = 60 / curTrack.bpm / 4; /* seconds per sixteenth of the record that is on */
   function setTrack(i) {
@@ -721,7 +602,7 @@
      only reads where it is, so the picture can cut to it. */
   function songPlayer() {
     function no() {}
-    return { song: 1, def: SONG.def, n: 0, total: SONG.def.beats * 4, progress: SONG.progress, strip: { kill: SONG.stop, end: SONG.stop, arp: no } };
+    return { song: 1, def: SONG.def(), n: 0, total: SONG.def().beats * 4, progress: SONG.progress, strip: { kill: SONG.stop, end: SONG.stop, arp: no } };
   }
   function songOn() { return !!(player && player.song); }
 
@@ -729,13 +610,16 @@
      the old record in 30 ms and starts the new one a breath later under the
      ident, so two keys never sound together; a record that has played out is
      left to ring. */
+  var song = 0; /* the last one asked for: after the spare, the next in line is tried */
+  function following() { return (song + 1) % SONGS; }
   function spin(i, at, o) {
     o = o || {};
-    if (i === REEL && SONG.bad()) i = 1; /* it can not be had: the station has four more */
+    var isSong = i < SONGS && !(o.cued && SONG.bad()); /* the film can not wait to find out again */
+    if (isSong) song = i; else i = SONGS;
     if (player) { if (o.cut) player.strip.kill(audioCtx.currentTime); else player.strip.end(); }
     setTrack(i); radioNextT = at;
-    desk.hiss(i !== REEL);
-    if (i === REEL) { player = songPlayer(); SONG.start(o.from, o.cued ? at - audioCtx.currentTime : 0); }
+    desk.hiss(!isSong);
+    if (isSong) { SONG.start(i, o.from, o.cued ? at - audioCtx.currentTime : 0); player = songPlayer(); }
     else {
       player = desk.player(curTrack, { block: o.block || 0 });
       if (!o.cued) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
@@ -751,7 +635,8 @@
        notes all fire at once as a flam. Covers both tab-sleep gaps and
        main-thread stalls longer than the lookahead. */
     if (player.song) {
-      if (SONG.bad() || SONG.over()) spin(1, now + 0.1);
+      if (SONG.bad()) spin(SONGS, now + 0.1);
+      else if (SONG.over()) { spin(following(), now, { from: 0 }); return; }
       else { var k = SONG.tick(); player.n = k.n; radioNextT = k.t; SPB = k.spb; return; }
     }
     if (radioNextT < now) radioNextT = now + 0.03;
@@ -761,7 +646,7 @@
     while (radioNextT < now + ahead) {
       /* The record has played out: the station puts the next one on at the
          very next sixteenth, under the ident. */
-      if (player.n >= player.total) { spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT, { from: 0 }); if (player.song) return; }
+      if (player.n >= player.total) { spin(following(), radioNextT, { from: 0 }); return; }
       player.book(radioNextT);
       radioNextT += SPB;
     }
@@ -781,12 +666,12 @@
     if (cued) {
       /* The song starts as the film lands. If it can not be had, Chrome
          Horizon's first chorus takes the film's downbeat, in its key. */
-      spin(REEL, radioCueT, { block: TRACK_DEFS[1].cue, cued: true, from: 0 });
+      spin(0, radioCueT, { block: TRACK_DEFS[SONGS].cue, cued: true, from: 0 });
       /* asked late: join the record in progress, on its grid, never off the beat */
       while (!player.song && radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
       radioCueT = 0;
       radioFarT = radioNextT + 4;
-    } else { var s = SONG.take(); spin(trackIdx, now + 0.25, { from: s < 0 ? undefined : s }); } /* off and on, or over from the other side: it goes on from where it was */
+    } else { var s = SONG.take(); if (s) spin(s.i, now, { from: s.pos }); else spin(trackIdx < SONGS ? trackIdx : song, now); } /* off and on, or over from the other side: it goes on from where it was */
     desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
     radioAuto = false;
     radioTimer = setInterval(schedule, 25);
@@ -796,7 +681,7 @@
   /* Debug/tuning hook: skip to the next record immediately */
   dbg('skipTrack', function () {
     if (!radioTimer) return 'radio off';
-    var i = (trackIdx + 1) % TRACK_DEFS.length;
+    var i = following();
     spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
     return TRACK_DEFS[i].title;
   }, '__aciSkipTrack');
@@ -1059,7 +944,7 @@
   /* A contact somewhere in the world, heard on the record: one glass note on
      the tonic, on the beat, in the record's own echo. */
   AE.ping = function () {
-    if (!AE.on || !player || !audioCtx || audioCtx.state !== 'running') return;
+    if (!AE.on || !player || songOn() || !audioCtx || audioCtx.state !== 'running') return;
     var g = SPB * 2, at = radioNextT - (player.n % 2) * SPB, want = audioCtx.currentTime + 0.06;
     player.strip.arp(at + Math.ceil((want - at) / g) * g, freq(curTrack.ident[1]) * 2, 0.6, 0.35, 1, 'bell');
   };
@@ -2684,16 +2569,17 @@
        (the cold open hands over to the first record this way) */
     cue: function (when) { if (AE.on) return; radioCueT = when; audioWanted = true; setAudio(true, true); },
     tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
+    songs: SONGS, /* how many of them can be chosen: the one after is the spare */
     index: function () { return trackIdx; },
     /* immediate cut to record i, from its top; safe while off (cues it for next play) */
     tune: function (i) {
-      i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
-      if (!radioTimer || !player) { if (i === REEL && trackIdx !== REEL) SONG.rewind(); trackIdx = i; emit('track'); return; }
+      i = ((i % SONGS) + SONGS) % SONGS;
+      if (!radioTimer || !player) { trackIdx = song = i; emit('track'); return; }
       spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
     },
     /* how far through the record that is on, 0..1 (the deck's reels read this) */
     /* the tour's soundtrack: on, or next in line, unless it already is */
-    feature: function () { if (ACI.radio.index() !== REEL) ACI.radio.tune(REEL); },
+    feature: function () { if (trackIdx) ACI.radio.tune(0); },
     progress: function () { return player ? player.progress() : 0; },
     /* the box's knobs, kept by the desk for both sides: volume 0..1 (0.8 is
        0 dB), bass and treble -1..1; called bare they return the setting */
@@ -2705,7 +2591,7 @@
     bounce: function (i, cb, o) {
       o = o || {};
       var def = TRACK_DEFS[i], spb = 60 / def.bpm / 4, first = o.block || 0;
-      if (def.reel) { cb(null); return; } /* a file: measure the file */
+      if (i < SONGS) { cb(null); return; } /* a file: measure the file */
       var off = DESK && DESK.offline((def.form.length - first) * 64 * spb + 4, { rate: o.rate });
       if (!off) { cb(null); return; }
       var pl = off.desk.player(def, { block: first }), t = 0.1, more = true, c = off.ctx;

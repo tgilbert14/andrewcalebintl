@@ -13,10 +13,10 @@ through it too.
 
 ## Laws
 
-1. **One recording, and nothing else from a file.** Every other sound is
+1. **Eight songs, and nothing else from a file.** Every other sound is
    oscillators, one reel of generated noise and two generated impulse
    responses. The unlock element on old iPhones is a blob built in memory.
-   The recording (`audio/long-way-west.mp3`, see The song) is asked
+   A song (`audio/`, see The songs) is asked
    for only after a sound choice, and the radio is whole without it.
 2. **Deterministic.** The desk has one seeded generator (1986). The same
    record renders to the same loudness and true peak every time (to a
@@ -197,45 +197,58 @@ The player adds what a drummer would: in the last bar before the letter
 changes, a fill replaces the back half and a riser climbs into the next
 section if that one has a kick.
 
-The four synthesized records:
+The spare record (it plays only when a song can not be had):
 
 | | bpm | key | form (4 bars each) | bass / arp / lead | groove |
 |---|---|---|---|---|---|
 | Chrome Horizon · Vela Nova | 102 | A minor | I V V C C B D D (32 bars, 75 s) | saw / pluck / saw | four on the floor. The hook is the cold open's theme (E A C, D falling through B to A) grown into a chorus; the break plays the theme plain over the film's own F and G |
-| Customs After Dark · The Passport Club | 84 | D minor | I V C C B D D (28 bars, 80 s) | round, sliding / bell / reed | half time, swung 54%, rim and one big snare a bar |
-| Tradewind Runner · Lena Meridian | 118 | E minor | I V V C C B D D (32 bars, 65 s) | pluck, galloping / bell / steel pan | double tresillo hook, open hats on the off-beat, snare-roll fills |
-| Open Water Drive · Konvoy 86 | 96 | G minor | I V C C B D D (28 bars, 70 s) | slap / muted pluck / whistle | swung 58%, syncopated kick |
 
-#### The song
+#### The songs
 
-The Long Way West is an MP3 (4:03, 192 kbit/s, the file as it was made, only
-its tags removed) and the record both sides of the tape start with. The rule:
-**it just plays.** `ACI.desk.song` in `src/shared/desk.js` is a media element,
-streamed from its first second to its last. It joins the desk at `tape`, after
-the dynamics, the wow and the room, so only the listener's volume and tone
-touch it. It is as loud as the other records already (-15 LUFS).
+Eight MP3s in `audio/` (190 kbit/s, each file as it was made, only its tags
+removed). Both sides start with the first, Wherever You're Calling From, and
+one follows another. The list is `defs` in `ACI.desk.song`
+(`src/shared/desk.js`), in playing order:
+
+| | Song | BPM | Length |
+|---|---|---|---|
+| 1 | Wherever You're Calling From | 120 | 4:02 |
+| 2 | Left the Lights On | 122 | 3:07 |
+| 3 | I Stole the Sunrise | 114 | 4:27 |
+| 4 | The Long Way West (remix) | 132 | 3:50 |
+| 5 | Call Me From Tokyo | 136 | 3:10 |
+| 6 | Goes Back Monday | 117 | 3:50 |
+| 7 | Nobody Turned Me Off | 135 | 3:17 |
+| 8 | Leave the Summer On | 134 | 4:43 |
+
+The rule: **a song just plays.** One media element, streamed from the file's
+first second to its last. It joins the desk at `tape`, after the dynamics, the
+wow and the room, so only the listener's volume and tone touch it. The songs
+are -14 to -15.7 LUFS as they came, near enough to need no fader.
 
 - **Nothing sounds over it by itself.** Moving down the page is silent (no
   spool, tuner blip or channel hiss), the numbers station waits, and Side B's
   car, road and sea stay shut. A key somebody presses still clicks.
 - **The tour and hands-free.** `ACI.desk.hush(true)` shuts the key and effects
   buses for the length of the tour.
-- **Off and on** goes on from where it was. Picking it on the deck starts it
-  from the top.
+- **Off and on** goes on from where it was. Picking a song starts it from the
+  top; the one that was on fades for 90 ms first, so changing never clicks.
 - **Turning the tape over.** It plays to the last moment the page has
-  (`song.turn`), the place is stored, and the other side goes on from there as
-  soon as its script runs, under the flip. The flip makes no noises of its own
-  while the song is on.
-- **When it is fetched.** `song.load()`, from a sound door or the radio going
-  on. Never before a sound choice. If it cannot be had, Chrome Horizon stands
-  in on Side A and the band on Side B, as they do when it is over.
+  (`song.turn`), which song and where is stored, and the other side goes on
+  from there as soon as its script runs, under the flip. The flip makes no
+  noises of its own while a song is on.
+- **When one is fetched.** `song.load()`, from a sound door or the radio going
+  on. Never before a sound choice, and only the song that is wanted. If it
+  can not be had, Chrome Horizon, the spare, plays once on Side A and the next
+  song is tried; on Side B the band takes over.
 - **The picture follows it.** `grid` holds the time of every sixteenth beat,
   measured from the audio; `song.tick()` reads the element's clock and gives
-  the next sixteenth, so the tour cuts on its real beats. Side B's cruise takes
-  96 s under it (`SONG_SECS`, eight bars to a place) and `paced()` trims the
-  car's speed so borders fall on phrase lines. A new file needs a new grid.
-- `node build.js --check` allows this one media file by name, and holds it to
-  6000 KB.
+  the next sixteenth, so the tour cuts on the song's real beats and turns the
+  tape over on a phrase. Side B's cruise takes eight bars to a place
+  (`songSecs`) and `paced()` trims the car's speed so borders fall on phrase
+  lines. A new file needs a new grid.
+- `node build.js --check` allows these files by name (`SONG_FILES`), and holds
+  each to 7000 KB.
 
 A record plays its whole form once and the station puts the next one on at
 the following sixteenth, under the ident. Titles and artists are fictional.
@@ -332,7 +345,7 @@ without; over -60 dB for 0.87 s with it (the room's tail) and 0.12 s
 without.
 
 Where it sits. The first full hit of a record reads -11.0 to -12.2 dB over
-its loudest 20 ms (the four records) and the first hit of the score -11.9
+its loudest 20 ms (the four synthesized records this was measured on) and the first hit of the score -11.9
 (FULL) and -12.1 (BLUE): the bottoming is 7 to 8 dB under a record's first
 hit and 7 under the score's. It is 7 dB under the kit's own key and clunk
 (-12.3 and -11.7). Play is pressed into silence and what it starts is its
