@@ -79,7 +79,7 @@ progress bar, no album art. It reads like text burned into a CRT by the tuner:
 
 ## The engine (WebAudio, zero audio files)
 
-Four records synthesized at runtime, plus one MP3 (`docs/sound.md`, The recording). Architecture in
+Four records synthesized at runtime, plus one MP3 (`docs/sound.md`, The song). Architecture in
 `src/05-app.html`, search `ACI SKYWAVE`:
 
 - **Graph:** voices → a music bus and an effects bus → one `DynamicsCompressor`

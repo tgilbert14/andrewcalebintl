@@ -205,7 +205,7 @@
      the show was on. Continue goes to the first stop they have not had yet:
      past the one it was stopped at, and past anything they have scrolled down
      to by themselves. The key says which, so it is never a surprise. */
-  var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
+  var goOn = $('#goOn'), heldAt = -1, hushT = 0, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
   function look() {
     lookT = 0;
     if (heldAt < 0) return;
@@ -230,6 +230,7 @@
     if (cue >= 0) { look(); addEventListener('scroll', peek, { passive: true }); }
     root.classList.toggle('sw-held', cue >= 0);
   }
+  addEventListener('pageshow', function (e) { if (e.persisted && !on) ACI.desk.hush(false); });
   if (goOn) goOn.addEventListener('click', function () {
     if (performance.now() - stoppedAt < 600) return; /* the second half of a double press on Stop, which stood here */
     look();
@@ -282,6 +283,8 @@
        sound door: a record that is on plays straight through, and one they
        turned off stays off. */
     if (!from || ACI.store.get('aci_audio') === '1') { ACI.store.set('aci_audio', '1'); if (!ACI.radio.on()) ACI.radio.set(true); }
+    /* the tour is the music and nothing else: once the key has landed, no clicks, dials or effects */
+    clearTimeout(hushT); hushT = setTimeout(function () { if (on) ACI.desk.hush(true); }, from ? 0 : 650);
     root.classList.add('sw-on');
     document.body.appendChild(ui); raise();
     bar.style.transition = 'none'; bar.style.transform = 'scaleX(' + (done / total).toFixed(4) + ')'; void bar.offsetWidth; bar.style.transition = '';
@@ -295,7 +298,7 @@
   /* Leaves the page exactly where it is, minus whatever the show left running */
   function stop(leaving) {
     if (!on) return;
-    on = false; clearTimeout(timer); clearTimeout(capT); clearTimeout(idleT); clearInterval(clockT);
+    on = false; clearTimeout(hushT); if (!leaving) ACI.desk.hush(false); clearTimeout(timer); clearTimeout(capT); clearTimeout(idleT); clearInterval(clockT);
     ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { removeEventListener(n, hand, true); });
     removeEventListener('pointermove', stir);
     ACI.halt();

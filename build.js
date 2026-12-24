@@ -485,7 +485,7 @@ ${pages.map(p => `  <url><loc>${p.url}</loc></url>`).join('\n')}
 // The pictures tools/og.js cuts. The build never makes them; it only knows
 // their names, so --check can say when a tag points at nothing.
 // the station's recording: the one file a page may send for (see fetches)
-const RECORDING = 'audio/the-long-way-west.mp3', RECORDING_KB = 3000;
+const RECORDING = 'audio/long-way-west.mp3', RECORDING_KB = 6000;
 const PICTURES = pages.flatMap(p => ['og.jpg', 'icon-192.png', 'apple-touch-icon.png'].map(f => path.join(path.dirname(p.file), f)));
 
 const ROOT = process.env.OUT ? path.resolve(process.env.OUT) : __dirname;
@@ -531,6 +531,7 @@ function fetches(html) {
   const code = [
     /url\(\s*(?!["']?(?:data:|#|%23))[^)]{0,40}/g,
     /@import\b[^;]{0,40}/g,
+    /["'`][^"'`\s]{0,60}\.(?:mp3|m4a|ogg|wav|webm|mp4)["'`]/g,
     /image-set\(\s*["'](?!data:)[^"']{0,40}/g,
     /\b(?:fetch|importScripts)\s*\(/g,
     /\bimport\s*(?:\(|["'`{*])/g,
@@ -552,7 +553,7 @@ function fetches(html) {
   // attributes that fetch or send by themselves: a poster frame, a click ping, a form that posts somewhere
   for (const m of html.matchAll(/<(video|a|area|form|button|input|body|table|td|th)\b[^>]*?\s((?:poster|ping|action|formaction|background)=(?!["']?(?:data:|mailto:))["']?[^"'\s>]{0,40})/g)) bad.push(`<${m[1]} ${m[2]}`);
   // The one declared request: the station's recording, sent for once sound has been chosen.
-  html = html.split(`fetch((/\\/drive\\//.test(location.pathname) ? '../' : '') + '${RECORDING}')`).join('');
+  html = html.split(`'${RECORDING}'`).join("''");
   for (const re of code) for (const m of html.matchAll(re)) bad.push(m[0]);
   return bad;
 }

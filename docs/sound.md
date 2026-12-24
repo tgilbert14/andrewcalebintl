@@ -16,7 +16,7 @@ through it too.
 1. **One recording, and nothing else from a file.** Every other sound is
    oscillators, one reel of generated noise and two generated impulse
    responses. The unlock element on old iPhones is a blob built in memory.
-   The recording (`audio/the-long-way-west.mp3`, see The recording) is asked
+   The recording (`audio/long-way-west.mp3`, see The song) is asked
    for only after a sound choice, and the radio is whole without it.
 2. **Deterministic.** The desk has one seeded generator (1986). The same
    record renders to the same loudness and true peak every time (to a
@@ -206,44 +206,36 @@ The four synthesized records:
 | Tradewind Runner · Lena Meridian | 118 | E minor | I V V C C B D D (32 bars, 65 s) | pluck, galloping / bell / steel pan | double tresillo hook, open hats on the off-beat, snare-roll fills |
 | Open Water Drive · Konvoy 86 | 96 | G minor | I V C C B D D (28 bars, 70 s) | slap / muted pluck / whistle | swung 58%, syncopated kick |
 
-#### The recording
+#### The song
 
-The Long Way West is an MP3 (2:58, 128 kbit/s) and the record both sides of
-the tape start with. `ACI.desk.song` in `src/shared/desk.js` fetches it and
-puts it behind the same handle as `desk.player`. It plays through a strip with
-the desk's air and presence curves taken off first, because it is mastered
-already; its `level` puts it at Chrome Horizon's loudness.
+The Long Way West is an MP3 (4:03, 192 kbit/s, the file as it was made, only
+its tags removed) and the record both sides of the tape start with. The rule:
+**it just plays.** `ACI.desk.song` in `src/shared/desk.js` is a media element,
+streamed from its first second to its last. It joins the desk at `tape`, after
+the dynamics, the wow and the room, so only the listener's volume and tone
+touch it. It is as loud as the other records already (-15 LUFS).
 
+- **Nothing sounds over it by itself.** Moving down the page is silent (no
+  spool, tuner blip or channel hiss), the numbers station waits, and Side B's
+  car, road and sea stay shut. A key somebody presses still clicks.
+- **The tour and hands-free.** `ACI.desk.hush(true)` shuts the key and effects
+  buses for the length of the tour.
+- **Off and on** goes on from where it was. Picking it on the deck starts it
+  from the top.
+- **Turning the tape over.** It plays to the last moment the page has
+  (`song.turn`), the place is stored, and the other side goes on from there as
+  soon as its script runs, under the flip. The flip makes no noises of its own
+  while the song is on.
 - **When it is fetched.** `song.load()`, from a sound door or the radio going
-  on, and at load on a page whose visitor chose sound earlier in the session.
-  Never before a sound choice, and not with Data Saver on or under 2 GB of
-  memory. Whole, it decodes to about 60 MB.
-- **It starts before it has arrived.** The first 25 s are decoded and played as
-  soon as they are here (400 KB), then 75 s, then all of it. Each longer decode
-  takes over in a 20 ms crossfade: the decodes of a part and of the whole are
-  the same samples, so the seam is silent. If the download falls behind, a
-  stand-in plays and the song picks up where it was.
-- **How it comes in.** From the cold open, on the film's own downbeat, which is
-  the song's drop. From a press, at once if it is here; if not, a held chord in
-  its key covers the wait and a riser leads into it. After 3.5 s a stand-in
-  goes on (Chrome Horizon on Side A, the Night Drive band on Side B) and the
-  song enters on the next bar line at least 1.2 s away, under a one-bar riser.
-- **The grid.** It was not cut to a machine's clock: it runs from about 128 to
-  130 bpm. `grid` holds the time of every sixteenth beat, measured from the
-  audio, and `when()` reads it, so everything timed to the record uses its real
-  beats. A new file needs a new grid, and `SONG_SECS` below set again.
-- **Turning the tape over.** The side being left stores where the song was
-  (`song.keep`), the other takes it once (`song.take`, good for two minutes)
-  and starts on the nearest bar. The whole tour is one play of the song.
-- **Side B drives to it.** The band can lean on its tempo to meet a border; a
-  recording cannot, so the car leans instead. Under the song the cruise takes
-  97 s (`SONG_SECS`), which makes a place eight bars, and `paced()` trims the
-  speed so each border falls on a phrase line. On the whole tour the second
-  drop is the way out of the tunnel. At the end of the tape: a cymbal on the
-  beat, a bar more, and the reels stop. When the song is over the band has the
-  drive.
-- `node build.js --check` allows this one `fetch` by name, and holds the file
-  to 3000 KB.
+  on. Never before a sound choice. If it cannot be had, Chrome Horizon stands
+  in on Side A and the band on Side B, as they do when it is over.
+- **The picture follows it.** `grid` holds the time of every sixteenth beat,
+  measured from the audio; `song.tick()` reads the element's clock and gives
+  the next sixteenth, so the tour cuts on its real beats. Side B's cruise takes
+  96 s under it (`SONG_SECS`, eight bars to a place) and `paced()` trims the
+  car's speed so borders fall on phrase lines. A new file needs a new grid.
+- `node build.js --check` allows this one media file by name, and holds it to
+  6000 KB.
 
 A record plays its whole form once and the station puts the next one on at
 the following sixteenth, under the ident. Titles and artists are fictional.

@@ -1442,31 +1442,15 @@
     }
   }
   /* ---------- the song ----------
-     The recording plays first on this side too, from where the other side
-     left it if the tape was turned over; the band has the drive when it is
-     over or cannot be had. want: it is due and has yet to come in. lead: a
-     held chord is covering for it until then. It comes in on a bar line. */
-  var SONG = DESK && DESK.song, song = null, want = false, songAt = 0, mixN = -1, lead = 0;
-  function bandOn() { song = null; lead = 0; mixN = -1; scene = -1; sIB = 0; hand = false; spb = SPB; npUpdate(); }
-  function songOn(t) {
-    strip.kill(t); newStrip(60 / SONG.def.bpm / 4, SONG.def.level);
-    song = SONG.player(desk, strip, songAt); songAt = 0; want = false; lead = 0; mixN = -1; scene = -1; npUpdate();
-  }
-  function songStep(t) {
-    if (song.n >= song.total) { strip.end(); newStrip(); bandOn(); return false; }
-    if (song.dry()) { songAt = song.pos(t); want = !SONG.lost(); strip.end(); newStrip(); bandOn(); return false; }
-    if (song.n % 4 === 0 && curT >= RUNOUT) { songOut(t); return true; }
-    song.book(t); radioNextT = song.when(); spb = song.spb; steps = song.n;
-    return true;
-  }
-  /* the tape runs out under the song: a cymbal on the beat, a bar more, and the reels stop */
-  function songOut(t) { runout = true; endAt = t + spb * 16; strip.crash(t, 1); leader(endAt); }
-  function arm(now) {
-    var bar = lead ? 2 : 16, k = lead ? 0 : (16 - sIB) % 16;
-    while (radioNextT + k * spb - now < (lead ? 0.5 : 1.2)) k += bar;
-    mixN = steps + k;
-    var T = radioNextT + k * spb, d = Math.min(lead ? 0.5 : spb * 16, T - now - 0.03);
-    if (d > 0.2) strip.rise(T - d, d, 1);
+     It plays first on this side too, and while it does it is the only thing
+     that sounds: the car, the road and the sea keep quiet (sfxBus stays
+     shut) and the tunnel leaves it alone. It is not wound down at the end of
+     the tape either. When it is over, or can not be had, the band and the
+     car have the drive. */
+  var SONG = DESK && DESK.song, song = false;
+  function bandOn() {
+    song = false; scene = -1; sIB = 0; hand = false; spb = SPB; radioNextT = audioCtx.currentTime + 0.12;
+    desk.hiss(true); sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.5); npUpdate();
   }
   /* The tape runs out: the tune's last note lands on a major chord, bells
      go up it like the sun does, and a bar later the reels stop. What winds
@@ -1496,25 +1480,23 @@
   function schedule() {
     if (!strip || flipping) return;
     var now = audioCtx.currentTime;
-    if (song && song.on() && !runout) { while (song.when() < now && song.n < song.total) song.n++; radioNextT = song.when(); } /* it does not wait for a stalled page */
-    if (want && SONG.lost() && !SONG.ready(songAt)) want = false;
+    if (song) {
+      if (SONG.bad() || SONG.over()) bandOn();
+      else { var k = SONG.tick(); steps = k.n; radioNextT = k.t; spb = k.spb; return; }
+    }
     if (radioNextT < now) radioNextT = now + 0.03; /* re-anchor a late grid: never flam */
     if (runout) {
       if (endAt && now >= endAt) { endAt = 0; desk.tapeStop(2); }
       /* scrolled back from the end: the tape picks up again where the road is */
       if (!endAt && curT < RUNOUT - 0.04) {
-        runout = false; desk.tapeBack(); desk.hiss(true); radioNextT = now + 0.12;
-        if (song) { songAt = song.pos(now); if (songAt > 158) songAt = 0; songOn(now); }
-        else { strip.kill(now); newStrip(); scene = -1; sIB = 0; hand = false; }
+        runout = false; strip.kill(now); desk.tapeBack(); desk.hiss(true);
+        newStrip();
+        scene = -1; sIB = 0; hand = false; radioNextT = now + 0.12;
       }
       return;
     }
     while (!runout && radioNextT < now + LOOK) {
-      if (want && mixN < 0 && SONG.ready(songAt)) arm(now);
-      if (mixN >= 0 && steps >= mixN) songOn(radioNextT);
-      if (song) { if (songStep(radioNextT)) continue; }
-      if (lead && mixN < 0 && (now > lead || !want)) { strip.end(); newStrip(); bandOn(); }
-      if (!lead) playStep(radioNextT);
+      playStep(radioNextT);
       radioNextT += spb; steps++;
       sIB = (sIB + 1) % 16;
     }
@@ -1567,28 +1549,28 @@
 
   function npUpdate() {
     if (!npText) return;
-    var s = 'NOW PLAYING: ' + (song || lead ? SONG.def : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
+    var s = 'NOW PLAYING: ' + (song ? SONG.def : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
     npText.textContent = s;
     if (npTicker) npTicker.title = s; /* full string for the RM-clipped ticker */
   }
-  function newStrip(s, lv) {
-    strip = desk.strip(s || SPB, lv);
+  function newStrip() {
+    strip = desk.strip(SPB);
     /* the tunnel's long room is a second send off this record's channel */
     strip.drums.connect(tunSend); strip.pump.connect(tunSend);
   }
   function radioOn() {
     if (radioTimer || radioPaused) return;
     var now = audioCtx.currentTime;
-    bandOn(); runout = false; endAt = 0; steps = 0; tDot = 0;
-    SONG.load(); songAt = SONG.take(); want = !SONG.lost();
-    if (want && !SONG.ready(songAt)) { strip = SONG.lead(desk, now + 0.1); lead = now + 3.5; spb = 15 / SONG.def.bpm; }
-    else { newStrip(); if (want) { mixN = 0; } }
+    newStrip(); song = false;
+    scene = -1; sIB = 0; hand = false; runout = false; endAt = 0; steps = 0; tDot = 0; spb = SPB;
     lastSea = lastRoom = -1;
     radioNextT = now + 0.12;
-    desk.tapeBack(); desk.hiss(true);
+    var from = SONG.take();
+    if (!SONG.bad()) { song = true; SONG.start(from < 0 ? undefined : from); } /* where it was: after an off, or on the other side */
+    desk.tapeBack(); desk.hiss(!song);
     /* asked for by a press on the radio: there at once. Brought back by the page: faded up */
     desk.fade(LEVEL, now, radioAuto ? 0.5 : 0.08);
-    sfxBus.gain.setTargetAtTime(SFX, now, radioAuto ? 0.5 : 0.15);
+    sfxBus.gain.setTargetAtTime(song ? 0 : SFX, now, radioAuto ? 0.5 : 0.15);
     radioAuto = false;
     radioTimer = setInterval(schedule, 25);
     schedule();
@@ -1601,7 +1583,8 @@
       desk.fade(0, now, 0.1); desk.hiss(false);
       sfxBus.gain.setTargetAtTime(0, now, 0.1);
       /* whatever was booked ahead goes with its strip, or it would all sound at once when the context wakes */
-      if (strip) { strip.kill(now + 0.25); strip = song = null; }
+      if (song) { SONG.stop(); song = false; }
+      if (strip) { strip.kill(now + 0.25); strip = null; }
     }
     runout = false;
     /* then suspend, so "off" really stops rendering (battery, the phone's audio session) */
@@ -1817,15 +1800,16 @@
     var d = e.detail;
     if (d.phase === 'out') setCruise(false, true); /* the picture is being carried off: stop driving it */
     if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
-      if (song && !runout) SONG.keep(song.pos(audioCtx.currentTime)); /* the other side picks the song up from here */
-      if (runout || desk.tapeStop(0.62)) e.preventDefault(); /* (a tape that has run out has nothing left to wind down) */
+      if (song) SONG.turn(true); /* the song plays on, and goes on over there */
+      if (song || runout || desk.tapeStop(0.62)) e.preventDefault(); /* (a tape that has run out has nothing left to wind down) */
       flipping = true;
       sfxBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);
     } else if (d.phase === 'back') {
+      SONG.turn(false);
       if (desk) {
         flipping = false;
-        if (!runout && desk.tapeBack() && AE.on) desk.hiss(true); /* (a tape that had run out stays run out) */
-        if (AE.on) sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.2);
+        if (!song && !runout && desk.tapeBack() && AE.on) desk.hiss(true); /* (a tape that had run out stays run out) */
+        if (AE.on) sfxBus.gain.setTargetAtTime(song ? 0 : SFX, audioCtx.currentTime, 0.2);
       }
       retune();
     } else if (d.phase === 'in' && !d.snd) retune();
@@ -1855,11 +1839,18 @@
       on: AE.on, wanted: audioWanted, asking: AE.asking, T: +curT.toFixed(3), target: +targetT.toFixed(3),
       scene: sceneIx, lift: lift, runout: runout, rm: RM,
       gl: use3d, v: +st3.v.toFixed(1), bass: +st3.bass.toFixed(2), parked: parked,
-      song: song ? +song.pos(audioCtx.currentTime).toFixed(2) : lead ? 'lead' : '',
+      song: song ? +SONG.pos().toFixed(2) : '',
       band: scene, bar: sb, hand: hand, bpm: +(15 / spb).toFixed(1), barAt: +barT.toFixed(3),
       mph: eng ? Math.round(eng.mph) : 0, gear: eng ? eng.g + 1 : 0, passes: passes
     };
   }, '__ndState');
+
+  /* Over from the other side with the song on: it goes on now, under the
+     flip, where the browser allows. Where it does not, the key asks. */
+  if (DESK && store.get('aci_song')) (function go() {
+    if (document.prerendering) { document.addEventListener('prerenderingchange', go, { once: true }); return; }
+    if (store.get('aci_audio') === '1') { audioWanted = true; setAudio(true, true); }
+  })();
 
   /* ---------- SFX ---------- */
   /* SFX gate on a live clock: taps during an iOS interruption must be
@@ -1867,11 +1858,11 @@
   function hot() { return !!(audioCtx && AE.on && audioCtx.state === 'running'); }
   /* a finished one-shot is unplugged, or the browser keeps walking its wires (docs/sound.md, "What it costs") */
   function done(src, last) { src.onended = function () { try { last.disconnect(); } catch (e) {} }; }
-  AE.blip = function () { if (hot()) DESK.ui('tick'); }; /* a tick on the counter, not a cut: the band marks the border itself */
+  AE.blip = function () { if (hot() && !song) DESK.ui('tick'); }; /* a tick on the counter, not a cut: the band marks the border itself */
   AE.horn = function () {
     if (!hot()) return;
     var t = audioCtx.currentTime, out = G(HORN), bp = BQ('bandpass', 1200, 1);
-    chain(bp, out, sfxBus); out.connect(tunIn);
+    if (song) chain(bp, out, G(SFX), desk.sfx); else { chain(bp, out, sfxBus); out.connect(tunIn); } /* asked for: heard over the song too */
     [[t, 0.12, ['A4', 'E5']], [t + 0.18, 0.28, ['C5', 'G5']]].forEach(function (n, j) {
       n[2].forEach(function (note, k) {
         var o = audioCtx.createOscillator(), g = G(0); o.type = 'square'; o.frequency.value = freq(note);
@@ -2142,12 +2133,12 @@
      music, capture rig) is untouched. Any real input — wheel,
      touch, scroll keys, grabbing the scrollbar — hands the wheel
      back instantly: the no-hijack law, inverted but intact.
-     The pace: the full journey in ~85s (~97 under the song, whose
+     The pace: the full journey in ~85s (~96 under the song, whose
      phrases are longer: paced). Each band is ~12-15s of
      reading time and the finale linger gets ~25s — enough to read
      every card, never enough to drag.
      ============================================================ */
-  var CRUISE_SECS = 85, SONG_SECS = 97;
+  var CRUISE_SECS = 85, SONG_SECS = 96;
   function cruiseTop() { return (trackH - vh) / (song ? SONG_SECS : CRUISE_SECS); }
   /* The band can lean on its tempo to meet a border; a recording can not, so
      under the song it is the car that leans. A place at this pace is eight
@@ -2157,8 +2148,8 @@
   var lockTo = -1, lockAt = 0, lean = 1;
   function paced() {
     var top = cruiseTop();
-    if (!song || !song.on() || !cruising || runout || !audioCtx) { lockTo = -1; return top; }
-    var i = clamp(Math.floor(curT + 0.0001), 0, 5), e = eta(border(i)), p = song.pos(audioCtx.currentTime);
+    if (!song || !cruising) { lockTo = -1; return top; }
+    var i = clamp(Math.floor(curT + 0.0001), 0, 5), e = eta(border(i)), p = SONG.pos();
     if (lockTo !== i) {
       lockTo = i; lean = 1;
       lockAt = SONG.def.grid.reduce(function (a, b) { return Math.abs(b - p - e) < Math.abs(a - p - e) ? b : a; });
