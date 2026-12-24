@@ -552,7 +552,7 @@ function fetches(html) {
   // attributes that fetch or send by themselves: a poster frame, a click ping, a form that posts somewhere
   for (const m of html.matchAll(/<(video|a|area|form|button|input|body|table|td|th)\b[^>]*?\s((?:poster|ping|action|formaction|background)=(?!["']?(?:data:|mailto:))["']?[^"'\s>]{0,40})/g)) bad.push(`<${m[1]} ${m[2]}`);
   // The one declared request: the station's recording, sent for once sound has been chosen.
-  html = html.split(`fetch('${RECORDING}')`).join('');
+  html = html.split(`fetch((/\\/drive\\//.test(location.pathname) ? '../' : '') + '${RECORDING}')`).join('');
   for (const re of code) for (const m of html.matchAll(re)) bad.push(m[0]);
   return bad;
 }

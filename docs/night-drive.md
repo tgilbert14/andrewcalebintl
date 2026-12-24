@@ -163,6 +163,8 @@ are untouched.
 - **Pace.** Top speed covers the track's scroll length in `CRUISE_SECS`
   (85 s). At that speed a track takes 13 to 15 s and the finale 20, so the
   six tracks take just under a minute and a half, and the end card follows.
+  Under the recording it is 97 s, trimmed to the song's phrases
+  (`docs/sound.md`, The recording).
   The car pulls away over a second and a bit and brakes for the end of the
   tape. It stops and switches itself off at `tapeEnd`, the page's true end,
   with the end card up, and that holds after a rotation or a resize

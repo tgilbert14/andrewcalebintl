@@ -208,25 +208,40 @@ The four synthesized records:
 
 #### The recording
 
-The fifth record, The Long Way West, is an MP3 (2:58, 128 kbit/s) and the
-tour's soundtrack. `reelPlayer()` in `src/05-app.html` puts it behind the same
-handle as `desk.player`, so the clock, the deck and the tour do not know the
-difference. It plays through a strip with the desk's air and presence curves
-taken off first, because it is mastered already; its `level` puts it at
-Chrome Horizon's loudness.
+The Long Way West is an MP3 (2:58, 128 kbit/s) and the record both sides of
+the tape start with. `ACI.desk.song` in `src/shared/desk.js` fetches it and
+puts it behind the same handle as `desk.player`. It plays through a strip with
+the desk's air and presence curves taken off first, because it is mastered
+already; its `level` puts it at Chrome Horizon's loudness.
 
+- **When it is fetched.** `song.load()`, from a sound door or the radio going
+  on, and at load on a page whose visitor chose sound earlier in the session.
+  Never before a sound choice, and not with Data Saver on or under 2 GB of
+  memory. Whole, it decodes to about 60 MB.
+- **It starts before it has arrived.** The first 25 s are decoded and played as
+  soon as they are here (400 KB), then 75 s, then all of it. Each longer decode
+  takes over in a 20 ms crossfade: the decodes of a part and of the whole are
+  the same samples, so the seam is silent. If the download falls behind, a
+  stand-in plays and the song picks up where it was.
+- **How it comes in.** From the cold open, on the film's own downbeat, which is
+  the song's drop. From a press, at once if it is here; if not, a held chord in
+  its key covers the wait and a riser leads into it. After 3.5 s a stand-in
+  goes on (Chrome Horizon on Side A, the Night Drive band on Side B) and the
+  song enters on the next bar line at least 1.2 s away, under a one-bar riser.
 - **The grid.** It was not cut to a machine's clock: it runs from about 128 to
-  130 bpm. `grid` holds the time of every sixteenth beat, in seconds into the
-  file, measured from the audio, and `Pl.when()` reads it, so `beatIn` cuts on
-  its real beats. A new file needs a new grid. `book()` starts it once and then
-  only counts; after a stall the count catches up with the recording.
-- **When it is fetched.** `ACI.radio.reel()`, from the cold open's sound door,
-  the radio going on, or the deck's fifth key. Never before a sound choice, and
-  not with Data Saver on or under 2 GB of memory. It is decoded whole, about
-  60 MB, and kept.
-- **Not here yet.** What is on stays on. The deck's pick waits for it; the tour
-  puts it on at the first change of stop after it lands (`ACI.radio.feature()`).
-  If it never comes, the four other records are the station.
+  130 bpm. `grid` holds the time of every sixteenth beat, measured from the
+  audio, and `when()` reads it, so everything timed to the record uses its real
+  beats. A new file needs a new grid, and `SONG_SECS` below set again.
+- **Turning the tape over.** The side being left stores where the song was
+  (`song.keep`), the other takes it once (`song.take`, good for two minutes)
+  and starts on the nearest bar. The whole tour is one play of the song.
+- **Side B drives to it.** The band can lean on its tempo to meet a border; a
+  recording cannot, so the car leans instead. Under the song the cruise takes
+  97 s (`SONG_SECS`), which makes a place eight bars, and `paced()` trims the
+  speed so each border falls on a phrase line. On the whole tour the second
+  drop is the way out of the tunnel. At the end of the tape: a cymbal on the
+  beat, a bar more, and the reels stop. When the song is over the band has the
+  drive.
 - `node build.js --check` allows this one `fetch` by name, and holds the file
   to 3000 KB.
 
