@@ -2,8 +2,8 @@
    THE SCORE (ACI.score). One cue sheet for the cold open: the picture reads
    its times from the same table the sound does, so a clunk can not drift off
    its slam. Everything is counted in beats at 102 bpm, because beat zero of
-   the station's first record ("Chrome Horizon", Am7) lands on `arr`, the
-   moment we go through the glass.
+   the station's first record ("The Long Way West", A minor) lands on `arr`,
+   the moment we go through the glass.
 
    build() writes the cues onto a desk (ACI.desk, src/shared/desk.js). The
    show renders it once, offline, while the visitor is still looking at
@@ -1041,7 +1041,7 @@
     if (!want) wantT = performance.now();
     ACI.store.set('aci_audio', '1');
     arm();
-    if (ACI.radio && ACI.radio.reel) ACI.radio.reel(); /* the recording has the length of the film to arrive */
+    if (ACI.desk) ACI.desk.song.load(); /* it has the length of the film to arrive */
     if (ACI.desk) ACI.desk.sound(true); /* said outright: where storage is blocked the desk has nothing else to go by */
     answer();
   }

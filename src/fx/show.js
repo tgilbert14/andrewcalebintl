@@ -136,7 +136,7 @@
 
       { to: '#dkStage', as: 'Radio', run: go('#dkStage'), d: 0.2 },
       { d: 2.8, k: 'Skywave 99.9', cap: 'The station\'s own records, all night.' },
-      { run: function () { if (scored || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
+      { run: function () { if (!ACI.radio.index() || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
 
       { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
       { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
@@ -205,7 +205,7 @@
      the show was on. Continue goes to the first stop they have not had yet:
      past the one it was stopped at, and past anything they have scrolled down
      to by themselves. The key says which, so it is never a surprise. */
-  var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, scored = false, scorable = false, stoppedAt = 0, lookT = 0;
+  var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
   function look() {
     lookT = 0;
     if (heldAt < 0) return;
@@ -248,12 +248,11 @@
     var trip = 0, left = est(c);
     for (var j = at; j < cues.length; j++) if (lit[cues[j].gl || 0]) left += est(cues[j]);
     endAt = performance.now() + left * 1000; tick();
-    if (c.to && scorable && !scored && at > 1 && ACI.radio.on() && ACI.radio.index() === rec) scored = ACI.radio.feature();
     try { trip = c.run && c.run() || 0; } catch (e) { if (ACI.GL) ACI.GL.oops('show', e); } /* a cue that fails is in the logbook; the show goes on to the next */
     if (!on) return; /* the last cue leaves the building */
     asking = !!c.ask;
     if (c.cap) say(c.k, c.cap);
-    var ms = ACI.radio.beatIn(trip + c.d * 1000, c.grid || 8);
+    var ms = ACI.radio.beatIn(trip + c.d * 1000, c.grid || (cues[at] && cues[at].to ? 16 : 8)); /* a move to the next stop leaves on a bar line, a cut within one on the half */
     done += c.d + (c.cap || !trip ? 0 : 1.2);
     bar.style.transitionDuration = Math.round(ms) + 'ms';
     bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(4) + ')';
@@ -264,12 +263,10 @@
     from = from > 0 ? from : 0;
     hold(-1);
     on = true; at = from; done = 0; t0 = performance.now(); owed = null;
-    /* The tour has a soundtrack, the station's recording: on from the first
-       frame if it is here, else from the first cut after it lands. Continue
-       never changes the record. */
-    if (!from) scored = ACI.radio.feature();
-    scorable = !from;
-    if (!from) rec = ACI.radio.index(); /* the deck stop changes the record once a tour, and not if they already have */
+    /* The tour's soundtrack is the station's first record, the recording.
+       Continue never changes the record; the deck stop puts the next one on
+       once a tour, and only when the recording could not be had. */
+    if (!from) { ACI.radio.feature(); rec = ACI.radio.index(); }
     /* the key stays down for as long as what it started lasts; it is seen
        to land, then clears the title shot. The small one leaves the chrome. */
     if (PK && key) { PK.latch(key, true); PK.gone(key, true); }

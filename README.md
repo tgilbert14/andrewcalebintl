@@ -21,14 +21,14 @@ All of it falls back to the original CSS/SVG/2D site where WebGL2 isn't availabl
 
 - CRT boot screen, scanlines, channel-change static
 - CH 02 &middot; Fleet Simulation: a real world map (Natural Earth data) with simulated planes, boats and a satellite, hub tooltips, and a transmission log
-- ACI Skywave 99.9 FM: four original synthwave tracks synthesized in WebAudio (own tempo, key, drums, and lead per track), plus one recording, The Long Way West, which scores the tour; all rotating under a station-ident sting (toggle in the corner HUD)
+- ACI Skywave 99.9 FM: four original synthwave tracks synthesized in WebAudio (own tempo, key, drums, and lead per track), plus one recording, The Long Way West, which both sides start with; all rotating under a station-ident sting (toggle in the corner HUD)
 - CH 07 &middot; ACI TEXT: a working Ceefax-style teletext service — the company pages (capabilities, engagement terms, the operator) dialed by page number, colour keys, or keyboard, with a date-seeded HUBS TODAY page and a certain page that isn't in the index
 - CH 06 &middot; The Traffic Desk: contact as a working answering machine. The message is the tape, with a TAPE REM counter, spinning reels and a VU meter; a subject, a name and the radio's codeword fold away as optional; Press Rec is a live-composed mailto carrying the day's REF number, with Open in Gmail, Open in Outlook and Copy Message beside it for a machine with no mail app, and a vCard contact card to save
 - Skywave Intercept: leave the radio on long enough and a numbers station cuts in — five two-figure groups that decode against TEXT P888 into the broadcast day's codeword (the desk knows the word)
 - The Remote: a Popover-API VCR remote in the HUD (`Remote` chip) — punch channels 1–9, transport keys, FX/FM, share-a-channel, and the cheat index
 - Tape Remaining: a zero-JS CSS scroll-driven reel gauge in the HUD — scroll position is tape position (`animation-timeline: scroll()`)
 - The flip: a link to the other side pulls the page back into a cassette window, turns the tape over and seats it, and the other page opens out of the window. Same in every browser (no View Transition); Speculation Rules bring the other side up in the background where the browser has them. FX off: a short dissolve. See `docs/immersion.md`, The flip
-- Side B cruise control: a Play key on the Night Drive title card (Press Play: sound on, hands off) and an Auto Drive key on the dash. Either one has the deck drive the whole journey itself, just under a minute and a half across the six tracks and then the end card; Press Play also turns the radio on, Auto Drive leaves the radio as it is; touching anything hands the wheel straight back
+- Side B cruise control: a Play key on the Night Drive title card (Press Play: sound on, hands off) and an Auto Drive key on the dash. Either one has the deck drive the whole journey itself, about a minute and a half across the six tracks and then the end card; Press Play also turns the radio on, Auto Drive leaves the radio as it is; touching anything hands the wheel straight back
 - Cheat code, and a certain car: the footer tells you; the Remote's CODES card tells you more
 
 See `docs/broadcast-day.md` for how the daily seed, the teletext service, the desk, and the numbers station interlock.

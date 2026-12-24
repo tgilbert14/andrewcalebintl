@@ -4565,12 +4565,12 @@ document.documentElement.classList.add('js');
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
   <h2 class="section-title">ACI Skywave 99.9 FM</h2>
-  <p class="section-kicker">Four records synthesized live on this machine while you listen, and one cut on tape. No label, no request line.</p>
+  <p class="section-kicker">One record cut on tape, and four synthesized live on this machine while you listen. No label, no request line.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
     <div class="dk-tape" id="dkTape" aria-hidden="true">
-      <div class="dk-label"><b id="dkTapeTitle">Chrome Horizon</b><i id="dkTapeArtist">Vela Nova</i></div>
+      <div class="dk-label"><b id="dkTapeTitle">The Long Way West</b><i id="dkTapeArtist">Night Drive</i></div>
       <div class="dk-window">
         <span class="dk-reel dk-l"><span class="dk-hub"></span></span>
         <span class="dk-reel dk-r"><span class="dk-hub"></span></span>
@@ -4581,8 +4581,8 @@ document.documentElement.classList.add('js');
   <div class="dk-panel" id="dkPanel" role="group" aria-label="Skywave Deck controls">
     <div class="dk-now">
       <span class="dk-state osd" id="dkState" aria-hidden="true">Standby</span>
-      <p class="dk-title" id="dkTitle">Chrome Horizon</p>
-      <p class="dk-artist" id="dkArtist">Vela Nova</p>
+      <p class="dk-title" id="dkTitle">The Long Way West</p>
+      <p class="dk-artist" id="dkArtist">Night Drive</p>
     </div>
     <div class="dk-transport">
       <button type="button" class="dk-key" id="dkPrev" aria-label="Previous record"><span aria-hidden="true">&#9664;&#9664;</span><i>Prev</i></button>
@@ -5266,7 +5266,106 @@ setTimeout(give, 1500);
 };
 }
 function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
+var SONG = (function () {
+var def = { title: '"The Long Way West" \u00b7 Night Drive', bpm: 128, ident: ['E5', 'A5', 'C6'], reel: 1, level: 1.75, beats: 374,
+grid: [0.03, 7.542, 15.059, 22.545, 30.045, 37.53, 45.024, 52.504, 59.987, 67.475, 74.938, 82.397, 89.938, 97.368, 104.665, 112.072, 119.488, 126.924, 134.279, 141.695, 149.05, 156.451, 163.879, 171.208, 173.985] };
+var CUTS = [4e5, 12e5], RATE = 16000, KEEP = 'aci_song';
+var state = 0, never = false, parts = [], got = 0, had = 0, busy = false, buf = null, secs = 0, full = false, now = null;
+function fail() { state = 3; parts = []; got = had = 0; }
+function load() {
+if (state === 1 || state === 2) return decode();
+var nc = navigator.connection;
+if (never || nc && nc.saveData || navigator.deviceMemory && navigator.deviceMemory < 2) { never = true; state = 3; return; }
+state = 1;
+fetch((/\/drive\//.test(location.pathname) ? '../' : '') + 'audio/the-long-way-west.mp3').then(function (r) {
+if (!r.ok) throw r.status;
+function add(b) { parts.push(b); got += b.length; }
+function all() { state = 2; decode(); }
+if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b) { add(new Uint8Array(b)); all(); });
+var rd = r.body.getReader();
+return (function more() { return rd.read().then(function (x) { if (x.done) return all(); add(x.value); decode(); return more(); }); })();
+}).catch(fail);
+}
+function decode() {
+if (busy || !got) return;
+var whole = state === 2, n = whole ? got : got >= CUTS[1] ? CUTS[1] : got >= CUTS[0] ? CUTS[0] : 0;
+if (n <= had) return;
+var a = new Uint8Array(n), k = 0, i, p;
+for (i = 0; k < n; i++) { p = parts[i].subarray(0, n - k); a.set(p, k); k += p.length; }
+busy = true;
+function bad() { busy = false; had = n; if (whole) fail(); else decode(); }
+try {
+(LIVE ? LIVE.ctx : new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000)).decodeAudioData(a.buffer, function (b) {
+busy = false; had = n; buf = b; full = whole; secs = whole ? b.duration : Math.min(b.duration, n / RATE - 0.3);
+if (whole) parts = []; else decode();
+if (now) now.grow();
+}, bad);
+} catch (e) { bad(); }
+}
+function early() { if (stored()) load(); }
+if (document.prerendering) document.addEventListener('prerenderingchange', early, { once: true }); else setTimeout(early, 0);
+return {
+def: def, load: load,
+ready: function (at) { return !!buf && secs > (at || 0) + 8; },
+lost: function () { return state === 3; },
+lead: function (D, t) {
+var S = D.strip(60 / def.bpm / 4);
+S.pad(t, ['A2', 'E3', 'A3', 'C4', 'E4'].map(freq), 4.5, 1500, 1.1);
+return S;
+},
+keep: function (s) { try { sessionStorage.setItem(KEEP, s.toFixed(2) + ' ' + Date.now()); } catch (e) {} },
+take: function () {
+try {
+var v = (sessionStorage.getItem(KEEP) || '0 0').split(' '); sessionStorage.removeItem(KEEP);
+return Date.now() - v[1] < 12e4 && +v[0] < def.grid[def.grid.length - 1] - 15 ? +v[0] : 0;
+} catch (e) { return 0; }
+},
+player: function (D, S, at) {
+var c = D.ctx, g = def.grid, from = 0, src = null, vol = null, kill, end = false;
+S = S || D.strip(60 / def.bpm / 4, def.level); kill = S.kill;
+var air = c.createBiquadFilter(), pres = c.createBiquadFilter();
+air.type = 'highshelf'; air.frequency.value = 7000; air.gain.value = -3.5;
+pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.8; pres.gain.value = -3;
+air.connect(pres); pres.connect(S.drums);
+var Pl = { def: def, strip: S, n: 0, spb: 0, total: def.beats * 4 };
+function time(n) {
+var i = Math.min(n >> 6, g.length - 2);
+Pl.spb = (g[i + 1] - g[i]) / (i === g.length - 2 ? Pl.total - i * 64 : 64);
+return g[i] + (n - i * 64) * Pl.spb;
+}
+function needle(t, off, ramp) {
+var s = c.createBufferSource(), v = c.createGain();
+s.buffer = buf; s.connect(v); v.connect(air);
+v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + ramp);
+s.start(t, off);
+if (src) { vol.gain.setValueAtTime(1, t); vol.gain.linearRampToValueAtTime(0, t + ramp); src.stop(t + ramp + 0.01); }
+src = s; vol = v;
+}
+if (at > g[0]) { var i = 0; while (g[i + 1] <= at) i++; time(i * 64); Pl.n = Math.round((i * 64 + (at - g[i]) / Pl.spb) / 16) * 16; }
+S.kill = function (t) { kill(t); end = true; if (now === Pl) now = null; try { src.stop(t + 0.5); } catch (e) {} };
+Pl.on = function () { return !!src; };
+Pl.when = function () { return from + time(Pl.n); };
+Pl.pos = function (t) { return src ? Math.max(0, t - from) : 0; };
+Pl.progress = function () { return Pl.n / Pl.total; };
+Pl.dry = function () { return !!src && !full && time(Pl.n) > secs - 1; };
+Pl.grow = function () { var t = c.currentTime + 0.12; if (src && !end && t - from < secs) needle(t, t - from, 0.02); };
+Pl.book = function (t) {
+if (!src) {
+var a = time(Pl.n); from = t - a;
+t = Math.max(c.currentTime, Pl.n ? t : t - g[0]);
+needle(t, Math.max(0, t - from), 0.004);
+if (D === LIVE) now = Pl;
+}
+Pl.n++;
+return Pl.n < Pl.total;
+};
+time(Pl.n);
+return Pl;
+}
+};
+})();
 ACI.desk = {
+song: SONG,
 create: make, freq: freq,
 live: function () { return LIVE; },
 open: function (o) {
@@ -6020,7 +6119,10 @@ var OW_C = {
 kick: ['x......x..x.....', 'x......x..x...o.'], snare: '....x.......x...', clap: 1, hat: 'x.ocx.ocx.ocx.oc',
 bass: 'r__r..R.r.r...Rf', arp: 1, open: 0.85, pad: 3400, lead: 'hook', crash: 1
 };
+var SONG = DESK ? DESK.song : { def: { title: '', bpm: 128, ident: [] }, load: function () {}, ready: function () { return false; }, lost: function () { return true; }, take: function () { return 0; } };
+var REEL = 0;
 var TRACK_DEFS = [
+SONG.def,
 { title: '"Chrome Horizon" · Vela Nova', bpm: 102, ident: ['E5', 'A5', 'C6'],
 form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3,
 kit: { bass: 'saw', arp: 'pluck', lead: 'saw' },
@@ -6154,9 +6256,7 @@ V: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xcx.xcx.xcx.xc
 C: OW_C,
 B: { prog: ['A#add9', 'A#add9', 'Fadd9', 'Fadd9'], pad: 1500, arp: 0.6, open: [0.3, 1], bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'c.c.c.c.c.c.c.c.'] },
 D: also(OW_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-} },
-{ title: '"The Long Way West" · Night Drive', bpm: 128, ident: ['E5', 'A5', 'C6'], reel: 1, level: 1.75, beats: 374,
-grid: [0.03, 7.542, 15.059, 22.545, 30.045, 37.53, 45.024, 52.504, 59.987, 67.475, 74.938, 82.397, 89.938, 97.368, 104.665, 112.072, 119.488, 126.924, 134.279, 141.695, 149.05, 156.451, 163.879, 171.208, 173.985] }
+} }
 ];
 var curTrack = TRACK_DEFS[0];
 var SPB = 60 / curTrack.bpm / 4;
@@ -6186,58 +6286,29 @@ g.gain.exponentialRampToValueAtTime(0.001, t + dur);
 src.connect(f); f.connect(g); g.connect(dest || sfxBus);
 src.start(t); src.stop(t + dur + 0.02);
 }
-var REEL = TRACK_DEFS.length - 1, reelBytes = null, reelBuf = null, reelState = 0;
-function reel() {
-if (!reelState) {
-var nc = navigator.connection;
-if (nc && nc.saveData || navigator.deviceMemory && navigator.deviceMemory < 2) { reelState = 3; reelLost(); return; }
-reelState = 1;
-fetch('audio/the-long-way-west.mp3').then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); })
-.then(function (b) { reelBytes = b; reel(); }).catch(function () { reelState = 0; reelLost(); });
-return;
+var want = false, songAt = 0, mixN = -1, LEAD = 3.5;
+function lead(at) {
+var S = SONG.lead(desk, at);
+setTrack(REEL); want = true; mixN = -1; radioNextT = at;
+player = { lead: at + LEAD, def: curTrack, strip: S, n: 0, total: Infinity, progress: function () { return 0; }, book: function () { player.n++; } };
+npUpdate();
 }
-if (!reelBytes || !audioCtx) return;
-var b = reelBytes; reelBytes = null;
-try {
-audioCtx.decodeAudioData(b, function (buf) {
-reelBuf = buf; reelState = 2;
-if (pendingTrack === REEL) { if (radioTimer) spin(REEL, audioCtx.currentTime + 0.18, { cut: true }); else { setTrack(REEL); pendingTrack = -1; emit('track'); } }
-emit('reel');
-}, function () { reelState = 3; reelLost(); });
-} catch (e) { reelState = 3; reelLost(); }
-}
-function reelLost() { if (pendingTrack === REEL) { pendingTrack = -1; emit('track'); } }
-function reelPlayer(d, buf, def) {
-var c = d.ctx || audioCtx, S = d.strip(60 / def.bpm / 4, def.level), src = c.createBufferSource(), a = c.createBiquadFilter(), p = c.createBiquadFilter();
-a.type = 'highshelf'; a.frequency.value = 7000; a.gain.value = -3.5;
-p.type = 'peaking'; p.frequency.value = 3200; p.Q.value = 0.8; p.gain.value = -3;
-src.buffer = buf; src.connect(a); a.connect(p); p.connect(S.drums);
-var g = def.grid, from = 0, kill = S.kill, Pl = { def: def, strip: S, n: 0, total: def.beats * 4 };
-function time(n) {
-var i = Math.min(n >> 6, g.length - 2), span = i === g.length - 2 ? Pl.total - i * 64 : 64;
-Pl.spb = (g[i + 1] - g[i]) / span;
-return g[i] + (n - i * 64) * Pl.spb;
-}
-S.kill = function (t) { kill(t); try { src.stop(t + 0.5); } catch (e) {} };
-Pl.when = function () { return from + time(Pl.n); };
-Pl.progress = function () { return Pl.n / Pl.total; };
-Pl.book = function (t) {
-if (!Pl.n) { from = Math.max(c.currentTime, t - g[0]); src.start(from); }
-Pl.n++;
-return Pl.n < Pl.total;
-};
-time(0);
-return Pl;
+function arm(now) {
+var bar = player.lead ? 2 : 16, room = player.lead ? 0.5 : 1.2, k = player.n;
+mixN = Math.ceil(k / bar) * bar;
+while (radioNextT + (mixN - k) * SPB - now < room) mixN += bar;
+mixN = Math.min(mixN, player.total);
+var T = radioNextT + (mixN - k) * SPB, d = Math.min(player.lead ? 0.5 : SPB * 16, T - now - 0.03);
+if (d > 0.2) player.strip.rise(T - d, d, 1);
 }
 function spin(i, at, o) {
 o = o || {};
-if (i === REEL && !reelBuf) {
-if (reelState === 3) i = 0;
-else { reel(); o.wait = 1; i = trackIdx === REEL ? 0 : (trackIdx + 1) % REEL; }
-}
-if (player) { if (o.cut) player.strip.kill(audioCtx.currentTime); else player.strip.end(); }
-setTrack(i); pendingTrack = o.wait ? REEL : -1;
-player = i === REEL ? reelPlayer(desk, reelBuf, curTrack) : desk.player(curTrack, { block: o.block || 0 });
+want = false;
+if (i === REEL && !SONG.ready(songAt)) { SONG.load(); want = !SONG.lost(); i = 1; }
+if (player) { if (o.cut || o.mix) player.strip.kill(o.mix ? at : audioCtx.currentTime); else player.strip.end(); }
+setTrack(i); pendingTrack = mixN = -1;
+if (i === REEL) { player = SONG.player(desk, null, songAt); songAt = 0; }
+else player = desk.player(curTrack, { block: o.block || 0 });
 radioNextT = at;
 if (!o.quiet) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
 npUpdate();
@@ -6246,13 +6317,18 @@ var LOOK = 0.3;
 function schedule() {
 if (!player) return;
 var now = audioCtx.currentTime;
-if (player.when && player.n) {
+if (want && !SONG.ready(songAt) && SONG.lost()) { want = false; pendingTrack = -1; emit('track'); }
+if (player.when && player.on()) {
 while (player.when() < now && player.n < player.total) player.n++;
 radioNextT = player.when();
 }
 if (radioNextT < now) radioNextT = now + 0.03;
 var ahead = now < radioFarT ? 2 : LOOK;
 while (radioNextT < now + ahead) {
+if (want && mixN < 0 && SONG.ready(songAt)) arm(now);
+if (mixN >= 0 && player.n >= mixN) spin(REEL, radioNextT, { mix: true, quiet: true });
+else if (player.lead && mixN < 0 && (now > player.lead || !want)) spin(REEL, radioNextT);
+else if (player.dry && player.dry()) { songAt = player.pos(radioNextT); spin(REEL, radioNextT); }
 if (player.n >= player.total) spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT);
 player.book(radioNextT);
 if (player.when) { radioNextT = player.when(); SPB = player.spb; } else radioNextT += SPB;
@@ -6269,14 +6345,16 @@ var radioAuto = false;
 var radioPaused = false;
 function radioOn() {
 if (radioTimer || radioPaused) return;
-reel();
+SONG.load();
+if (trackIdx === REEL) songAt = SONG.take();
 var now = audioCtx.currentTime, cued = !!radioCueT;
 if (cued) {
-spin(0, radioCueT, { block: TRACK_DEFS[0].cue, quiet: true });
+spin(REEL, radioCueT, { block: TRACK_DEFS[1].cue, quiet: true });
 while (radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
 radioCueT = 0;
 radioFarT = radioNextT + 4;
-} else { var wish = pendingTrack; spin(trackIdx, now + 0.25); if (wish === REEL && !reelBuf && reelState !== 3) pendingTrack = REEL; }
+} else if (trackIdx === REEL && !SONG.ready(songAt) && !SONG.lost()) lead(now + 0.12);
+else spin(trackIdx, now + 0.25, { quiet: radioAuto });
 desk.hiss(true);
 desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
 radioAuto = false;
@@ -6439,6 +6517,7 @@ else if (w === '1' && !audioWanted) { audioWanted = true; armPrimers(); }
 window.addEventListener('aci:flip', function (e) {
 var d = e.detail;
 if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
+if (player && player.pos) SONG.keep(player.pos(audioCtx.currentTime));
 if (desk.tapeStop(0.62)) e.preventDefault();
 } else if (d.phase === 'back') {
 if (desk && desk.tapeBack() && AE.on) desk.hiss(true);
@@ -7839,20 +7918,17 @@ tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
 index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
 tune: function (i) {
 i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
-if (i === REEL && !reelBuf) {
-if (reelState === 3) return;
-pendingTrack = REEL; reel(); emit('track'); return;
+if (radioTimer && player && i === REEL && !SONG.ready()) {
+if (player.lead) return;
+SONG.load();
+if (!SONG.lost()) { want = true; pendingTrack = REEL; emit('track'); }
+return;
 }
 pendingTrack = -1;
 if (!radioTimer || !player) { trackIdx = i; emit('track'); return; }
 spin(i, audioCtx.currentTime + 0.18, { cut: true });
 },
-reel: reel,
-feature: function () {
-if (!reelBuf) return false;
-if (!radioTimer) setTrack(REEL); else if (trackIdx !== REEL) ACI.radio.tune(REEL);
-return true;
-},
+feature: function () { if (ACI.radio.index() !== REEL) ACI.radio.tune(REEL); },
 progress: function () { return player ? player.progress() : 0; },
 vol: function (v) { return DESK ? DESK.vol(v) : 0.8; },
 tone: function (b, t) { return DESK ? DESK.tone(b, t) : [0, 0]; },
@@ -7860,9 +7936,9 @@ bounce: function (i, cb, o) {
 o = o || {};
 var def = TRACK_DEFS[i], spb = 60 / def.bpm / 4, first = o.block || 0;
 if (def.reel) {
-var ro = reelBuf && DESK.offline(reelBuf.duration + 1, { rate: o.rate });
+var ro = SONG.ready() && DESK.offline(180, { rate: o.rate });
 if (!ro) { cb(null); return; }
-reelPlayer(ro.desk, reelBuf, def).book(0.1); ro.render(cb); return;
+SONG.player(ro.desk).book(0.1); ro.render(cb); return;
 }
 var off = DESK && DESK.offline((def.form.length - first) * 64 * spb + 4, { rate: o.rate });
 if (!off) { cb(null); return; }
@@ -9462,7 +9538,7 @@ function sound() {
 if (!want) wantT = performance.now();
 ACI.store.set('aci_audio', '1');
 arm();
-if (ACI.radio && ACI.radio.reel) ACI.radio.reel();
+if (ACI.desk) ACI.desk.song.load();
 if (ACI.desk) ACI.desk.sound(true);
 answer();
 }
@@ -14078,7 +14154,7 @@ return [
 { run: dial('0'), d: 4.2, k: 'Page 200', cap: 'Capabilities. These pages are the paperwork.' },
 { to: '#dkStage', as: 'Radio', run: go('#dkStage'), d: 0.2 },
 { d: 2.8, k: 'Skywave 99.9', cap: 'The station\'s own records, all night.' },
-{ run: function () { if (scored || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
+{ run: function () { if (!ACI.radio.index() || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
 { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
 { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
 { to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
@@ -14119,7 +14195,7 @@ root.classList.toggle('sw-dock', want);
 }
 function inFrame() { var r = key.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
 function door() { if (ACI.rm()) ACI.radio.set(true); else start(); }
-var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, scored = false, scorable = false, stoppedAt = 0, lookT = 0;
+var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
 function look() {
 lookT = 0;
 if (heldAt < 0) return;
@@ -14160,12 +14236,11 @@ if (c.when && !c.when()) { done += c.d; next(); return; }
 var trip = 0, left = est(c);
 for (var j = at; j < cues.length; j++) if (lit[cues[j].gl || 0]) left += est(cues[j]);
 endAt = performance.now() + left * 1000; tick();
-if (c.to && scorable && !scored && at > 1 && ACI.radio.on() && ACI.radio.index() === rec) scored = ACI.radio.feature();
 try { trip = c.run && c.run() || 0; } catch (e) { if (ACI.GL) ACI.GL.oops('show', e); }
 if (!on) return;
 asking = !!c.ask;
 if (c.cap) say(c.k, c.cap);
-var ms = ACI.radio.beatIn(trip + c.d * 1000, c.grid || 8);
+var ms = ACI.radio.beatIn(trip + c.d * 1000, c.grid || (cues[at] && cues[at].to ? 16 : 8));
 done += c.d + (c.cap || !trip ? 0 : 1.2);
 bar.style.transitionDuration = Math.round(ms) + 'ms';
 bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(4) + ')';
@@ -14176,9 +14251,7 @@ if (on || ACI.rm()) return;
 from = from > 0 ? from : 0;
 hold(-1);
 on = true; at = from; done = 0; t0 = performance.now(); owed = null;
-if (!from) scored = ACI.radio.feature();
-scorable = !from;
-if (!from) rec = ACI.radio.index();
+if (!from) { ACI.radio.feature(); rec = ACI.radio.index(); }
 if (PK && key) { PK.latch(key, true); PK.gone(key, true); }
 dock();
 cues = write();
