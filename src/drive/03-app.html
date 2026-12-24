@@ -1481,7 +1481,8 @@
     if (!strip || flipping) return;
     var now = audioCtx.currentTime;
     if (song) {
-      if (SONG.bad() || SONG.over()) bandOn();
+      if (SONG.bad()) bandOn();
+      else if (SONG.over()) { SONG.start((SONG.at() + 1) % SONG.defs.length, 0); lockTo = -1; npUpdate(); return; }
       else { var k = SONG.tick(); steps = k.n; radioNextT = k.t; spb = k.spb; return; }
     }
     if (radioNextT < now) radioNextT = now + 0.03; /* re-anchor a late grid: never flam */
@@ -1549,7 +1550,7 @@
 
   function npUpdate() {
     if (!npText) return;
-    var s = 'NOW PLAYING: ' + (song ? SONG.def : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
+    var s = 'NOW PLAYING: ' + (song ? SONG.def() : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
     npText.textContent = s;
     if (npTicker) npTicker.title = s; /* full string for the RM-clipped ticker */
   }
@@ -1566,7 +1567,7 @@
     lastSea = lastRoom = -1;
     radioNextT = now + 0.12;
     var from = SONG.take();
-    if (!SONG.bad()) { song = true; SONG.start(from < 0 ? undefined : from); } /* where it was: after an off, or on the other side */
+    song = true; SONG.start(from ? from.i : SONG.at(), from ? from.pos : undefined); /* where it was: after an off, or on the other side */
     desk.tapeBack(); desk.hiss(!song);
     /* asked for by a press on the radio: there at once. Brought back by the page: faded up */
     desk.fade(LEVEL, now, radioAuto ? 0.5 : 0.08);
@@ -2133,13 +2134,14 @@
      music, capture rig) is untouched. Any real input — wheel,
      touch, scroll keys, grabbing the scrollbar — hands the wheel
      back instantly: the no-hijack law, inverted but intact.
-     The pace: the full journey in ~85s (~96 under the song, whose
+     The pace: the full journey in ~85s (~96 under the first song, whose
      phrases are longer: paced). Each band is ~12-15s of
      reading time and the finale linger gets ~25s — enough to read
      every card, never enough to drag.
      ============================================================ */
-  var CRUISE_SECS = 85, SONG_SECS = 96;
-  function cruiseTop() { return (trackH - vh) / (song ? SONG_SECS : CRUISE_SECS); }
+  var CRUISE_SECS = 85;
+  function songSecs() { return 11520 / SONG.def().bpm; } /* eight bars to a place, six places: 96 s at 120 */
+  function cruiseTop() { return (trackH - vh) / (song ? songSecs() : CRUISE_SECS); }
   /* The band can lean on its tempo to meet a border; a recording can not, so
      under the song it is the car that leans. A place at this pace is eight
      bars. On entering one, take the phrase line of the song nearest to where
@@ -2152,7 +2154,7 @@
     var i = clamp(Math.floor(curT + 0.0001), 0, 5), e = eta(border(i)), p = SONG.pos();
     if (lockTo !== i) {
       lockTo = i; lean = 1;
-      lockAt = SONG.def.grid.reduce(function (a, b) { return Math.abs(b - p - e) < Math.abs(a - p - e) ? b : a; });
+      lockAt = SONG.def().grid.reduce(function (a, b) { return Math.abs(b - p - e) < Math.abs(a - p - e) ? b : a; });
     }
     if (e > 1) lean = clamp(e / Math.max(0.5, lockAt - p), 0.86, 1.14);
     return top * lean;

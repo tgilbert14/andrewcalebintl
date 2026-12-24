@@ -3066,7 +3066,7 @@ position: absolute; left: 16px; right: 16px; top: 0; width: calc(100% - 32px); h
 .dk-band input::-moz-range-thumb { width: 4px; height: 36px; translate: 0 12px; border: 0; border-radius: 2px; background: #ff3b62; box-shadow: 0 0 12px #ff2d78, 0 0 30px 5px rgba(255,45,120,.5); }
 .dk-band input:focus { outline: none; }
 .dk-band:has(input:focus-visible) { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
-.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .dk-rec {
 display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; cursor: pointer;
 min-height: 76px; padding: 10px 14px 8px; border-radius: 7px; color: var(--chrome);
@@ -3080,8 +3080,6 @@ font-family: var(--font-osd); font-size: var(--fs-osd); line-height: 1.1; transi
 .dk-rec:hover { border-color: var(--neon-pink); background: rgba(106,0,168,.45); }
 .dk-rec.cur { border-color: var(--signal-cyan); background: linear-gradient(90deg, rgba(0,242,255,.16), rgba(176,38,255,.20)); box-shadow: 0 0 20px rgba(0,242,255,.22), inset 0 0 20px rgba(0,242,255,.08); }
 .dk-rec.cur .dk-n { color: var(--signal-cyan); text-shadow: 0 0 14px rgba(0,242,255,.8); }
-.dk-hint { grid-column: 1 / -1; font-family: var(--font-osd); font-size: var(--fs-osd-l); line-height: 1.3; color: rgba(233,237,245,.84); border-top: 1px dashed rgba(233,237,245,.22); padding-top: 14px; }
-.dk-hint b { font-weight: 400; color: var(--c-info); letter-spacing: .06em; text-transform: uppercase; }
 .dk-tone { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 26px; }
 .dk-knob {
 display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 3.6em; align-items: center; column-gap: 10px; min-height: 44px;
@@ -3102,7 +3100,6 @@ html.rm .dk-key { transition: none; }
 .dk-panel { grid-template-columns: minmax(0, 1fr) auto; }
 .dk-dial { grid-column: 1 / -1; }
 .dk-recs { grid-template-columns: 1fr 1fr; }
-.dk-rec:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
 .dk-stage { height: clamp(400px, 158vw, 86vh); height: clamp(400px, min(158vw, calc(100svh - 300px)), 86svh); }
@@ -4566,12 +4563,12 @@ document.documentElement.classList.add('js');
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
   <h2 class="section-title">ACI Skywave 99.9 FM</h2>
-  <p class="section-kicker">One record cut on tape, and four synthesized live on this machine while you listen. No label, no request line.</p>
+  <p class="section-kicker">Eight songs, one night. They follow each other until you stop them. No label, no request line.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
     <div class="dk-tape" id="dkTape" aria-hidden="true">
-      <div class="dk-label"><b id="dkTapeTitle">The Long Way West</b><i id="dkTapeArtist">Night Drive</i></div>
+      <div class="dk-label"><b id="dkTapeTitle">Wherever You're Calling From</b><i id="dkTapeArtist">Up Anyway</i></div>
       <div class="dk-window">
         <span class="dk-reel dk-l"><span class="dk-hub"></span></span>
         <span class="dk-reel dk-r"><span class="dk-hub"></span></span>
@@ -4582,19 +4579,19 @@ document.documentElement.classList.add('js');
   <div class="dk-panel" id="dkPanel" role="group" aria-label="Skywave Deck controls">
     <div class="dk-now">
       <span class="dk-state osd" id="dkState" aria-hidden="true">Standby</span>
-      <p class="dk-title" id="dkTitle">The Long Way West</p>
-      <p class="dk-artist" id="dkArtist">Night Drive</p>
+      <p class="dk-title" id="dkTitle">Wherever You're Calling From</p>
+      <p class="dk-artist" id="dkArtist">Up Anyway</p>
     </div>
     <div class="dk-transport">
-      <button type="button" class="dk-key" id="dkPrev" aria-label="Previous record"><span aria-hidden="true">&#9664;&#9664;</span><i>Prev</i></button>
+      <button type="button" class="dk-key" id="dkPrev" aria-label="Previous song"><span aria-hidden="true">&#9664;&#9664;</span><i>Prev</i></button>
       <button type="button" class="dk-key dk-play" id="dkPlay" aria-label="Play Skywave radio"><span aria-hidden="true" class="dk-glyph"></span><i id="dkPlayT">Play</i></button>
-      <button type="button" class="dk-key" id="dkNext" aria-label="Next record"><span aria-hidden="true">&#9654;&#9654;</span><i>Next</i></button>
+      <button type="button" class="dk-key" id="dkNext" aria-label="Next song"><span aria-hidden="true">&#9654;&#9654;</span><i>Next</i></button>
     </div>
     <div class="dk-dial">
-      <label class="dk-dial-l" for="dkTune">Tuning <span>dial marked in beats per minute</span></label>
+      <label class="dk-dial-l" for="dkTune">Tuning <span>one number to a song</span></label>
       <div class="dk-band">
         <div class="dk-marks" id="dkMarks" aria-hidden="true"></div>
-        <input type="range" id="dkTune" min="80" max="132" step="0.1" value="102">
+        <input type="range" id="dkTune" min="0.5" max="8.5" step="0.02" value="1">
       </div>
     </div>
     <div class="dk-tone" role="group" aria-label="Volume and tone">
@@ -4602,8 +4599,7 @@ document.documentElement.classList.add('js');
       <label class="dk-knob">Bass <input type="range" id="dkBass" min="-8" max="8" step="1" value="0"><output for="dkBass">0 dB</output></label>
       <label class="dk-knob">Treble <input type="range" id="dkTreble" min="-8" max="8" step="1" value="0"><output for="dkTreble">0 dB</output></label>
     </div>
-    <div class="dk-recs" id="dkRecs" role="group" aria-label="Records"></div>
-    <p class="dk-hint"><b>Stay tuned.</b> Now and then the record drops back and somebody starts reading numbers. We do not announce it and we do not repeat it. Keep a pencil by the set.</p>
+    <div class="dk-recs" id="dkRecs" role="group" aria-label="Songs"></div>
   </div>
   <noscript><p class="section-kicker">The deck needs JavaScript to make a sound. The rest of the tape plays without it.</p></noscript>
 </section>
@@ -5268,21 +5264,38 @@ setTimeout(give, 1500);
 }
 function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
 var SONG = (function () {
-var def = { title: '"The Long Way West" \u00b7 Night Drive', bpm: 130, reel: 1, beats: 526,
-grid: [0.459, 7.927, 15.372, 22.831, 30.16, 37.407, 44.817, 52.227, 59.64, 67.048, 74.455, 81.891, 89.252, 96.882, 104.272, 111.523, 118.799, 126.192, 133.529, 140.89, 148.248, 155.571, 162.987, 170.365, 177.694, 184.892, 192.215, 199.532, 206.852, 214.152, 221.475, 228.827, 236.083, 242.567] };
+var defs = [
+{ title: "\"Wherever You're Calling From\" \u00b7 Up Anyway", bpm: 120, src: 'audio/wherever-youre-calling-from.mp3', beats: 484,
+grid: [0.19, 8.24, 16.24, 24.29, 32.29, 40.32, 48.33, 56.36, 64.39, 72.4, 80.41, 88.42, 96.41, 104.44, 112.42, 120.42, 128.43, 136.43, 144.41, 152.38, 160.38, 168.38, 176.37, 184.4, 192.4, 200.37, 208.38, 216.32, 224.32, 232.28, 240.22, 242.24] },
+{ title: "\"Left the Lights On\" \u00b7 Last Bus", bpm: 122, src: 'audio/left-the-lights-on.mp3', beats: 376,
+grid: [0.29, 8.16, 16.03, 23.9, 31.76, 39.66, 47.5, 55.38, 63.24, 71.11, 78.98, 86.84, 94.71, 102.58, 110.45, 118.32, 126.19, 134.06, 141.92, 149.79, 157.66, 165.53, 173.41, 181.27, 185.15] },
+{ title: "\"I Stole the Sunrise\" \u00b7 Ocean Drive", bpm: 114, src: 'audio/i-stole-the-sunrise.mp3', beats: 505,
+grid: [0.19, 8.68, 17.19, 25.67, 34.15, 42.63, 51.07, 59.53, 67.96, 76.39, 84.79, 93.18, 101.58, 109.99, 118.38, 126.78, 135.16, 143.55, 151.94, 160.32, 168.7, 177.06, 185.44, 193.83, 202.23, 210.63, 219.03, 227.43, 235.82, 244.22, 252.62, 261.05, 265.78] },
+{ title: "\"The Long Way West\" \u00b7 Night Drive Remix", bpm: 132, src: 'audio/long-way-west-remix.mp3', beats: 504,
+grid: [0.67, 7.95, 15.16, 22.27, 29.54, 36.8, 44.07, 51.36, 58.62, 65.9, 73.15, 80.42, 87.65, 94.94, 102.15, 109.43, 116.67, 123.9, 131.11, 138.36, 145.56, 152.74, 159.95, 167.27, 174.49, 181.56, 188.76, 195.94, 203.12, 210.31, 217.49, 224.63, 228.15] },
+{ title: "\"Call Me From Tokyo\" \u00b7 Gate Eleven", bpm: 136, src: 'audio/call-me-from-tokyo.mp3', beats: 426,
+grid: [0.19, 7.32, 14.41, 21.5, 28.58, 35.7, 42.78, 49.84, 56.93, 64.02, 71.1, 78.21, 85.44, 92.51, 99.37, 106.45, 113.48, 120.69, 127.77, 134.81, 141.85, 148.89, 155.91, 162.92, 169.74, 176.78, 183.81, 188.12] },
+{ title: "\"Goes Back Monday\" \u00b7 Mind the Wine", bpm: 117, src: 'audio/goes-back-monday.mp3', beats: 443,
+grid: [1.19, 9.42, 17.65, 25.87, 34.1, 42.31, 50.53, 58.75, 66.85, 74.89, 83.1, 91.3, 99.51, 107.7, 115.9, 124.11, 132.3, 140.68, 148.95, 157.15, 165.35, 173.54, 181.69, 189.68, 197.88, 206.09, 214.26, 222.49, 228.1] },
+{ title: "\"Nobody Turned Me Off\" \u00b7 Live Transmission", bpm: 135, src: 'audio/nobody-turned-me-off.mp3', beats: 441,
+grid: [0.15, 7.29, 14.37, 21.53, 28.63, 35.76, 42.88, 50.01, 57.16, 64.28, 71.39, 78.51, 85.64, 92.77, 99.87, 107, 114.08, 121.19, 128.26, 135.34, 142.42, 149.48, 156.57, 163.65, 170.72, 177.79, 184.84, 191.81, 195.72] },
+{ title: "\"Leave the Summer On\" \u00b7 Last Song", bpm: 134, src: 'audio/leave-the-summer-on.mp3', beats: 628,
+grid: [0.19, 7.35, 14.53, 21.75, 28.99, 36.16, 43.4, 50.61, 57.81, 65.02, 72.2, 79.42, 86.62, 93.81, 101.02, 108.22, 115.42, 122.61, 129.81, 137, 144.21, 151.39, 158.58, 165.77, 172.97, 180.16, 187.32, 194.53, 201.71, 208.89, 216.08, 223.27, 230.45, 237.63, 244.82, 252.01, 259.17, 266.36, 273.59, 280.69, 282.54] }
+];
 var KEEP = 'aci_song', el = null, vol = null, on = false, bad = false, waitT = 0, tried = 0, turning = false;
+var cur = 0, inEl = -1, wants;
 function load() {
-if (bad) { el = vol = null; bad = false; }
 if (!el) {
 el = new Audio(); el.preload = 'auto';
-el.onerror = function () { bad = true; };
-el.src = (/\/drive\//.test(location.pathname) ? '../' : '') + 'audio/long-way-west.mp3';
+el.onerror = function () { if (inEl === cur) bad = true; };
 }
+if ((bad || inEl !== cur) && !waitT) fetchIt();
 if (vol || !LIVE) return;
 vol = LIVE.ctx.createGain(); vol.gain.value = 0;
 LIVE.ctx.createMediaElementSource(el).connect(vol); vol.connect(LIVE.tape); vol.connect(LIVE.tap);
 go();
 }
+function fetchIt() { inEl = cur; bad = false; el.src = (/\/drive\//.test(location.pathname) ? '../' : '') + defs[cur].src; }
 function go() {
 tried = performance.now();
 var p = el.play();
@@ -5293,43 +5306,51 @@ if (on && e && e.name === 'NotAllowedError' && LIVE && LIVE.lost) LIVE.lost();
 function level(v, tau) { var t = LIVE.ctx.currentTime; vol.gain.cancelScheduledValues(t); vol.gain.setTargetAtTime(v, t, tau); }
 function begin() { on = true; level(1, 0.015); go(); }
 function time(n) {
-var g = def.grid, i = Math.min(n >> 6, g.length - 2), d = (g[i + 1] - g[i]) / (i === g.length - 2 ? def.beats * 4 - i * 64 : 64);
+var def = defs[cur], g = def.grid, i = Math.min(n >> 6, g.length - 2), d = (g[i + 1] - g[i]) / (i === g.length - 2 ? def.beats * 4 - i * 64 : 64);
 return [g[i] + (n - i * 64) * d, d];
 }
-function pos() { return el ? el.currentTime : 0; }
-function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now()); } catch (e) {} }
+function pos() { return waitT ? wants || 0 : el ? el.currentTime : 0; }
+function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now() + ' ' + cur); } catch (e) {} }
 function take() {
 try {
-var v = (sessionStorage.getItem(KEEP) || '-1 0').split(' '); sessionStorage.removeItem(KEEP);
-return Date.now() - v[1] < 12e4 ? +v[0] : -1;
-} catch (e) { return -1; }
+var v = (sessionStorage.getItem(KEEP) || '-1 0 0').split(' '); sessionStorage.removeItem(KEEP);
+return Date.now() - v[1] < 12e4 && defs[+v[2]] ? { i: +v[2], pos: +v[0] } : null;
+} catch (e) { return null; }
 }
 document.addEventListener('visibilitychange', function () { if (on && !turning) { if (document.hidden) el.pause(); else go(); } });
 addEventListener('pagehide', function () { if (on && turning) { keep(); el.pause(); } turning = false; });
-addEventListener('pageshow', function (e) { var s; if (e.persisted && on) { s = take(); if (s >= 0) el.currentTime = s; go(); } });
+addEventListener('pageshow', function (e) { var s, this_ = ACI.desk.song; if (e.persisted && on) { s = take(); if (s) this_.start(s.i, s.pos); else go(); } });
 return {
-def: def, load: load, pos: pos, take: take,
+defs: defs, load: load, pos: pos, take: take,
+def: function () { return defs[cur]; },
+at: function () { return cur; },
 on: function () { return on; },
 bad: function () { return bad; },
 over: function () { return !!el && el.ended; },
-rewind: function () { if (el) el.currentTime = 0; },
 turn: function (v) { turning = v; },
 progress: function () { return el && el.duration ? el.currentTime / el.duration : 0; },
-start: function (from, delay) {
-load(); clearTimeout(waitT);
-if (el.ended) from = from || 0;
-if (from !== undefined && Math.abs(el.currentTime - from) > 0.02) el.currentTime = from;
-on = true; waitT = 0;
-if (delay > 0.02) waitT = setTimeout(function () { waitT = 0; begin(); }, delay * 1000); else begin();
+start: function (i, from, delay) {
+clearTimeout(waitT); waitT = 0;
+if (i !== cur || bad || (el && el.ended)) from = from || 0;
+cur = i; wants = from;
+var busy = el && !el.paused && (inEl !== cur || (from !== undefined && Math.abs(el.currentTime - from) > 0.02));
+function set() {
+waitT = 0; load();
+if (wants !== undefined && Math.abs(el.currentTime - wants) > 0.02) el.currentTime = wants;
+}
+if (!busy) set();
+on = true;
+delay = Math.max(delay || 0, busy ? 0.09 : 0);
+if (delay > 0.02) { if (wants === undefined) wants = pos(); waitT = setTimeout(function () { set(); begin(); }, delay * 1000); } else begin();
 },
 stop: function () {
-clearTimeout(waitT); if (!on) return;
+clearTimeout(waitT); waitT = 0; if (!on) return;
 on = false; level(0, 0.02);
 setTimeout(function () { if (!on && el) el.pause(); }, 120);
 },
 tick: function () {
 if (el.paused && !el.ended && !waitT && performance.now() - tried > 1500) go();
-var g = def.grid, p = pos(), i = 0, n, x;
+var g = defs[cur].grid, p = pos(), i = 0, n, x;
 while (i < g.length - 2 && g[i + 1] <= p) i++;
 x = time(i * 64); n = Math.max(0, i * 64 + Math.floor((p - x[0]) / x[1]) + 1); x = time(n);
 return { n: n, t: LIVE.ctx.currentTime + x[0] - p, spb: x[1] };
@@ -6080,22 +6101,9 @@ var CH_C = {
 kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.xxx.xxx.xxx.o.',
 bass: 'rrRrrrRrrrRrrrRr', arp: 1, open: 1, pad: 2600, lead: 'hook', crash: 1
 };
-var CU_C = {
-kick: ['x.....x...o.....', 'x.....x..xo.....'], snare: '....r...x...r..g', clap: 1, hat: 'x.xcx.xcx.xcx.o.',
-bass: 'r____.r...R.f.s.', arp: 1, arpPat: '0.1.2.3.4.3.2.1.', open: 0.8, pad: 2400, lead: 'hook', crash: 1
-};
-var TR_C = {
-kick: ['x...x..xx...x...', 'x...x..xx...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.o.x.o.x.o.x.o.',
-bass: 'r.rrr.rrr.rrr.rR', arp: 0.9, pad: 3600, lead: 'hook', crash: 1
-};
-var OW_C = {
-kick: ['x......x..x.....', 'x......x..x...o.'], snare: '....x.......x...', clap: 1, hat: 'x.ocx.ocx.ocx.oc',
-bass: 'r__r..R.r.r...Rf', arp: 1, open: 0.85, pad: 3400, lead: 'hook', crash: 1
-};
-var SONG = DESK ? DESK.song : { def: { title: '', bpm: 130, beats: 0 } };
-var REEL = 0;
-var TRACK_DEFS = [
-SONG.def,
+var SONG = DESK ? DESK.song : { defs: [], at: function () { return 0; } };
+var SONGS = SONG.defs.length;
+var TRACK_DEFS = SONG.defs.concat([
 { title: '"Chrome Horizon" · Vela Nova', bpm: 102, ident: ['E5', 'A5', 'C6'],
 form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3,
 kit: { bass: 'saw', arp: 'pluck', lead: 'saw' },
@@ -6131,106 +6139,8 @@ V: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.o.
 C: CH_C,
 B: { prog: ['Fmaj7', 'Fmaj7', 'Gadd9', 'Gadd9'], pad: 1500, arp: 0.6, open: [0.25, 1], bass: 'r_______________', bassLv: 0.8, lead: 'theme', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'], kick: ['', '', '', 'x...x...x...x...'] },
 D: also(CH_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-} },
-{ title: '"Customs After Dark" · The Passport Club', bpm: 84, swing: 0.54, ident: ['A4', 'D5', 'F5'],
-form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
-kit: { bass: 'round', arp: 'bell', lead: 'reed' }, fill: '............a.bd', toms: [185, 185, 139, 139, 139, 92],
-prog: ['Dm7', 'Dm7', 'A#maj7', 'A#maj7', 'Gm7', 'Gm7', 'A7', 'A7'],
-chords: {
-'Dm7': { pad: ['D3', 'C4', 'F4', 'A4'], root: 'D2' },
-'A#maj7': { pad: ['A#2', 'A3', 'D4', 'F4'], root: 'A#1', sev: 11 },
-'Gm7': { pad: ['G2', 'F3', 'A#3', 'D4'], root: 'G1' },
-'A7': { pad: ['A2', 'G3', 'C#4', 'E4'], root: 'A1' }
-},
-arps: {
-'Dm7': ['D5', 'F5', 'A5', 'C6', 'D6', 'C6', 'A5', 'F5'],
-'A#maj7': ['A#4', 'D5', 'F5', 'A5', 'A#5', 'A5', 'F5', 'D5'],
-'Gm7': ['G4', 'A#4', 'D5', 'F5', 'G5', 'F5', 'D5', 'A#4'],
-'A7': ['A4', 'C#5', 'E5', 'G5', 'A5', 'G5', 'E5', 'C#5']
-},
-tunes: {
-hook: [
-[0, 0, 'A5', 10], [0, 12, 'G5', 2], [0, 14, 'F5', 2], [1, 0, 'E5', 6], [1, 6, 'D5', 8],
-[2, 0, 'F5', 10], [2, 12, 'E5', 2], [2, 14, 'D5', 2], [3, 0, 'C5', 6], [3, 6, 'A#4', 8],
-[4, 0, 'D5', 4], [4, 4, 'G5', 4], [4, 8, 'A#5', 6], [4, 14, 'A5', 2], [5, 0, 'G5', 10], [5, 12, 'F5', 2], [5, 14, 'E5', 2],
-[6, 0, 'E5', 4], [6, 4, 'C#5', 4], [6, 8, 'E5', 4], [6, 12, 'G5', 4], [7, 0, 'A5', 8], [7, 8, 'G5', 2], [7, 10, 'F5', 2], [7, 12, 'E5', 4]
-],
-lick: [[2, 8, 'D5', 4], [2, 12, 'F5', 4], [3, 0, 'A5', 6], [3, 6, 'G5', 2], [3, 8, 'F5', 6]],
-call: [[0, 0, 'D5', 12], [1, 0, 'A#5', 6], [1, 6, 'A5', 8], [2, 0, 'C#5', 12], [3, 0, 'E5', 8]]
-},
-sec: {
-I: { pad: 1200, snare: '....r.......r...', hat: 'c.c.c.c.c.c.c.c.', bass: 'r_______........', arp: 0.8, arpPat: '....0.....1.....', fill: 1 },
-V: { kick: 'x.....x...o.....', snare: '....r...x...r...', hat: 'x.xcx.xcx.xcx.o.', bass: 'r____.r.....f.s.', arp: 0.8, arpPat: '....0..1....2.1.', pad: 1600, lead: 'lick', crash: 0.6 },
-C: CU_C,
-B: { prog: ['Gm7', 'Gm7', 'A7', 'A7'], pad: 1700, arp: 0.9, arpPat: '0..1..2.3..2..1.', bass: 'r_______________', bassLv: 0.8, snare: '....r.......r...', lead: 'call', leadLv: 0.8, fill: 1 },
-D: also(CU_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-} },
-{ title: '"Tradewind Runner" · Lena Meridian', bpm: 118, level: 0.92, ident: ['B4', 'E5', 'G5'],
-form: ['I', 'V', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 3,
-kit: { bass: 'pluck', arp: 'bell', lead: 'pan' }, fill: '........s.s.ssss',
-prog: ['Em7', 'Em7', 'Cmaj7', 'Cmaj7', 'G6', 'G6', 'Dadd9', 'Dadd9'],
-chords: {
-'Em7': { pad: ['E3', 'B3', 'D4', 'G4'], root: 'E2' },
-'Cmaj7': { pad: ['C3', 'G3', 'B3', 'E4'], root: 'C2', sev: 11 },
-'G6': { pad: ['G2', 'B3', 'D4', 'E4'], root: 'G1' },
-'Dadd9': { pad: ['D3', 'A3', 'E4', 'F#4'], root: 'D2' }
-},
-arps: {
-'Em7': ['E5', 'B5', 'G5', 'B5', 'D6', 'B5', 'G5', 'B5'],
-'Cmaj7': ['E5', 'B5', 'G5', 'B5', 'C6', 'B5', 'G5', 'B5'],
-'G6': ['D5', 'B5', 'G5', 'B5', 'E6', 'B5', 'G5', 'B5'],
-'Dadd9': ['D5', 'A5', 'F#5', 'A5', 'E6', 'A5', 'F#5', 'A5']
-},
-tunes: {
-hook: [
-[0, 0, 'B5', 2], [0, 3, 'B5', 2], [0, 6, 'A5', 2], [0, 8, 'G5', 2], [0, 11, 'E5', 3], [0, 14, 'G5', 2], [1, 0, 'A5', 6], [1, 8, 'B5', 2], [1, 10, 'D6', 2], [1, 12, 'B5', 4],
-[2, 0, 'G5', 2], [2, 3, 'G5', 2], [2, 6, 'E5', 2], [2, 8, 'G5', 2], [2, 11, 'B5', 3], [2, 14, 'A5', 2], [3, 0, 'G5', 6], [3, 8, 'E5', 2], [3, 10, 'G5', 2], [3, 12, 'A5', 4],
-[4, 0, 'B5', 2], [4, 3, 'B5', 2], [4, 6, 'D6', 2], [4, 8, 'E6', 2], [4, 11, 'D6', 3], [4, 14, 'B5', 2], [5, 0, 'D6', 6], [5, 8, 'B5', 2], [5, 10, 'A5', 2], [5, 12, 'G5', 4],
-[6, 0, 'A5', 2], [6, 3, 'A5', 2], [6, 6, 'F#5', 2], [6, 8, 'A5', 2], [6, 11, 'D6', 3], [6, 14, 'E6', 2], [7, 0, 'E6', 5], [7, 6, 'D6', 2], [7, 8, 'B5', 2], [7, 10, 'A5', 2], [7, 12, 'F#5', 4]
-],
-lick: [[6, 8, 'A5', 2], [6, 11, 'B5', 3], [6, 14, 'D6', 2], [7, 0, 'E6', 6], [7, 8, 'D6', 2], [7, 10, 'B5', 2], [7, 12, 'A5', 4]],
-call: [[0, 0, 'G5', 4], [0, 6, 'B5', 4], [1, 0, 'E6', 8], [2, 0, 'F#5', 4], [2, 6, 'A5', 4], [3, 0, 'D6', 8]]
-},
-sec: {
-I: { pad: 1400, arp: 0.5, fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.xxx.xxx.xxx.xx'], kick: ['', '', 'x.......x.......', 'x...x...x...x...'] },
-V: { kick: 'x...x..xx...x...', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.o.', bass: 'r.r.r.r.r.r.r.rR', arp: 0.7, pad: 2500, lead: 'lick', crash: 0.7 },
-C: TR_C,
-B: { prog: ['Cmaj7', 'Cmaj7', 'Dadd9', 'Dadd9'], pad: 1700, arp: 0.7, bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.x.x.x.x.x.x.x.'] },
-D: also(TR_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-} },
-{ title: '"Open Water Drive" · Konvoy 86', bpm: 96, swing: 0.58, ident: ['D5', 'G5', 'A#5'],
-form: ['I', 'V', 'C', 'C', 'B', 'D', 'D'], cue: 2,
-kit: { bass: 'slap', arp: 'mute', lead: 'whistle' }, fill: '..........a.b.cd', toms: [196, 196, 147, 147, 117, 98],
-prog: ['D#maj7', 'D#maj7', 'Fadd9', 'Fadd9', 'Gm7', 'Gm7', 'A#add9', 'A#add9'],
-chords: {
-'D#maj7': { pad: ['D#3', 'A#3', 'D4', 'G4'], root: 'D#2', sev: 11 },
-'Fadd9': { pad: ['F3', 'A3', 'C4', 'G4'], root: 'F2' },
-'Gm7': { pad: ['G2', 'F3', 'A#3', 'D4'], root: 'G2' },
-'A#add9': { pad: ['A#2', 'F3', 'C4', 'D4'], root: 'A#1' }
-},
-arps: {
-'D#maj7': ['G4', 'A#4', 'D5', 'A#4', 'G5', 'D5', 'A#4', 'D5'],
-'Fadd9': ['F4', 'A4', 'C5', 'A4', 'G5', 'C5', 'A4', 'C5'],
-'Gm7': ['G4', 'A#4', 'D5', 'A#4', 'F5', 'D5', 'A#4', 'D5'],
-'A#add9': ['F4', 'A#4', 'D5', 'A#4', 'C5', 'D5', 'A#4', 'D5']
-},
-tunes: {
-hook: [
-[0, 0, 'D5', 6], [0, 6, 'F5', 2], [0, 8, 'G5', 8], [1, 0, 'F5', 4], [1, 4, 'D5', 4], [1, 8, 'A#4', 8],
-[2, 0, 'C5', 6], [2, 6, 'F5', 2], [2, 8, 'A5', 8], [3, 0, 'G5', 4], [3, 4, 'F5', 4], [3, 8, 'C5', 8],
-[4, 0, 'D5', 6], [4, 6, 'G5', 2], [4, 8, 'A#5', 8], [5, 0, 'A5', 4], [5, 4, 'G5', 4], [5, 8, 'D5', 8],
-[6, 0, 'F5', 6], [6, 6, 'D5', 2], [6, 8, 'C5', 8], [7, 0, 'A#4', 10], [7, 12, 'C5', 2], [7, 14, 'D5', 2]
-],
-call: [[0, 0, 'D5', 12], [1, 0, 'F5', 12], [2, 0, 'C5', 8], [2, 8, 'F5', 8], [3, 0, 'A5', 10]]
-},
-sec: {
-I: { pad: 1300, arp: 0.5, open: [0.1, 0.6], fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'x.xcx.xcx.xcx.xc'] },
-V: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xcx.xcx.xcx.xc', bass: 'r__r..R.r.r...Rf', arp: 0.8, open: 0.5, pad: 2400, crash: 0.7 },
-C: OW_C,
-B: { prog: ['A#add9', 'A#add9', 'Fadd9', 'Fadd9'], pad: 1500, arp: 0.6, open: [0.3, 1], bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'c.c.c.c.c.c.c.c.'] },
-D: also(OW_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
 } }
-];
+]);
 var curTrack = TRACK_DEFS[0];
 var SPB = 60 / curTrack.bpm / 4;
 function setTrack(i) {
@@ -6261,16 +6171,19 @@ src.start(t); src.stop(t + dur + 0.02);
 }
 function songPlayer() {
 function no() {}
-return { song: 1, def: SONG.def, n: 0, total: SONG.def.beats * 4, progress: SONG.progress, strip: { kill: SONG.stop, end: SONG.stop, arp: no } };
+return { song: 1, def: SONG.def(), n: 0, total: SONG.def().beats * 4, progress: SONG.progress, strip: { kill: SONG.stop, end: SONG.stop, arp: no } };
 }
 function songOn() { return !!(player && player.song); }
+var song = 0;
+function following() { return (song + 1) % SONGS; }
 function spin(i, at, o) {
 o = o || {};
-if (i === REEL && SONG.bad()) i = 1;
+var isSong = i < SONGS && !(o.cued && SONG.bad());
+if (isSong) song = i; else i = SONGS;
 if (player) { if (o.cut) player.strip.kill(audioCtx.currentTime); else player.strip.end(); }
 setTrack(i); radioNextT = at;
-desk.hiss(i !== REEL);
-if (i === REEL) { player = songPlayer(); SONG.start(o.from, o.cued ? at - audioCtx.currentTime : 0); }
+desk.hiss(!isSong);
+if (isSong) { SONG.start(i, o.from, o.cued ? at - audioCtx.currentTime : 0); player = songPlayer(); }
 else {
 player = desk.player(curTrack, { block: o.block || 0 });
 if (!o.cued) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
@@ -6282,13 +6195,14 @@ function schedule() {
 if (!player) return;
 var now = audioCtx.currentTime;
 if (player.song) {
-if (SONG.bad() || SONG.over()) spin(1, now + 0.1);
+if (SONG.bad()) spin(SONGS, now + 0.1);
+else if (SONG.over()) { spin(following(), now, { from: 0 }); return; }
 else { var k = SONG.tick(); player.n = k.n; radioNextT = k.t; SPB = k.spb; return; }
 }
 if (radioNextT < now) radioNextT = now + 0.03;
 var ahead = now < radioFarT ? 2 : LOOK;
 while (radioNextT < now + ahead) {
-if (player.n >= player.total) { spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT, { from: 0 }); if (player.song) return; }
+if (player.n >= player.total) { spin(following(), radioNextT, { from: 0 }); return; }
 player.book(radioNextT);
 radioNextT += SPB;
 }
@@ -6306,11 +6220,11 @@ function radioOn() {
 if (radioTimer || radioPaused) return;
 var now = audioCtx.currentTime, cued = !!radioCueT;
 if (cued) {
-spin(REEL, radioCueT, { block: TRACK_DEFS[1].cue, cued: true, from: 0 });
+spin(0, radioCueT, { block: TRACK_DEFS[SONGS].cue, cued: true, from: 0 });
 while (!player.song && radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
 radioCueT = 0;
 radioFarT = radioNextT + 4;
-} else { var s = SONG.take(); spin(trackIdx, now + 0.25, { from: s < 0 ? undefined : s }); }
+} else { var s = SONG.take(); if (s) spin(s.i, now, { from: s.pos }); else spin(trackIdx < SONGS ? trackIdx : song, now); }
 desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
 radioAuto = false;
 radioTimer = setInterval(schedule, 25);
@@ -6319,7 +6233,7 @@ itcArm();
 }
 dbg('skipTrack', function () {
 if (!radioTimer) return 'radio off';
-var i = (trackIdx + 1) % TRACK_DEFS.length;
+var i = following();
 spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
 return TRACK_DEFS[i].title;
 }, '__aciSkipTrack');
@@ -6508,7 +6422,7 @@ var b = e.target && e.target.closest ? e.target.closest('.rc-key') : null;
 if (b && b.id !== 'rcFm' && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key');
 }, true);
 AE.ping = function () {
-if (!AE.on || !player || !audioCtx || audioCtx.state !== 'running') return;
+if (!AE.on || !player || songOn() || !audioCtx || audioCtx.state !== 'running') return;
 var g = SPB * 2, at = radioNextT - (player.n % 2) * SPB, want = audioCtx.currentTime + 0.06;
 player.strip.arp(at + Math.ceil((want - at) / g) * g, freq(curTrack.ident[1]) * 2, 0.6, 0.35, 1, 'bell');
 };
@@ -7875,20 +7789,21 @@ on: function () { return AE.on; },
 set: function (v) { audioWanted = v; setAudio(v); },
 cue: function (when) { if (AE.on) return; radioCueT = when; audioWanted = true; setAudio(true, true); },
 tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
+songs: SONGS,
 index: function () { return trackIdx; },
 tune: function (i) {
-i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
-if (!radioTimer || !player) { if (i === REEL && trackIdx !== REEL) SONG.rewind(); trackIdx = i; emit('track'); return; }
+i = ((i % SONGS) + SONGS) % SONGS;
+if (!radioTimer || !player) { trackIdx = song = i; emit('track'); return; }
 spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
 },
-feature: function () { if (ACI.radio.index() !== REEL) ACI.radio.tune(REEL); },
+feature: function () { if (trackIdx) ACI.radio.tune(0); },
 progress: function () { return player ? player.progress() : 0; },
 vol: function (v) { return DESK ? DESK.vol(v) : 0.8; },
 tone: function (b, t) { return DESK ? DESK.tone(b, t) : [0, 0]; },
 bounce: function (i, cb, o) {
 o = o || {};
 var def = TRACK_DEFS[i], spb = 60 / def.bpm / 4, first = o.block || 0;
-if (def.reel) { cb(null); return; }
+if (i < SONGS) { cb(null); return; }
 var off = DESK && DESK.offline((def.form.length - first) * 64 * spb + 4, { rate: o.rate });
 if (!off) { cb(null); return; }
 var pl = off.desk.player(def, { block: first }), t = 0.1, more = true, c = off.ctx;
@@ -11309,21 +11224,19 @@ var ACI = window.ACI, sec = document.getElementById('deck');
 if (!ACI || !ACI.radio || !sec) return;
 var $ = function (id) { return document.getElementById(id); };
 var stage = $('dkStage'), R = ACI.radio, root = document.documentElement;
-var TR = R.tracks.map(function (t) {
+var NS = R.songs, TR = R.tracks.map(function (t, i) {
 var m = /^"?(.*?)"?\s*·\s*(.*)$/.exec(t.title) || [0, t.title, 'ACI Skywave'];
-return { title: m[1], artist: m[2], bpm: t.bpm };
+return { title: m[1], artist: m[2], bpm: t.bpm, at: i < NS ? i + 1 : 1 };
 });
-var LO = 80, HI = 132, LOCK = 1.1;
+var LO = 0.5, HI = NS + 0.5, LOCK = 0.2;
 var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
 var mix = function (a, b, t) { return a + (b - a) * t; };
 var smooth = function (a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 function nearest(v) {
-var b = 0;
-TR.forEach(function (t, i) { if (Math.abs(t.bpm - v) < Math.abs(TR[b].bpm - v)) b = i; });
-return b;
+return clamp(Math.round(v), 1, NS) - 1;
 }
 var S = {
-on: false, rec: R.index(), power: 0, dial: TR[R.index()].bpm, dialTo: TR[R.index()].bpm, hold: false,
+on: false, rec: R.index(), power: 0, dial: TR[R.index()].at, dialTo: TR[R.index()].at, hold: false,
 noise: 0, since: 0, prog: 0.12, reel: [0, 0], vu: [0.06, 0.05], vv: [0, 0],
 row: new Uint8Array(64), wave: new Uint8Array(256), kick: 9, cone: 0, swap: 0, press: [0, 0, 0, 0], tap: [0, 0, 0, 0],
 bass: 0, high: 0, beat: 0, level: 0, t: 0,
@@ -11331,7 +11244,7 @@ vol: R.vol(), tone: R.tone()
 };
 var T0 = 0;
 var elPlay = $('dkPlay'), elTune = $('dkTune'), recs = [];
-TR.forEach(function (t, i) {
+TR.slice(0, NS).forEach(function (t, i) {
 var b = document.createElement('button');
 b.type = 'button'; b.className = 'dk-rec';
 b.innerHTML = '<span class="dk-n" aria-hidden="true">' + (i + 1) + '</span><span class="dk-rt"></span><span class="dk-ra"></span><span class="dk-bpm">' + t.bpm + ' BPM</span>';
@@ -11340,16 +11253,22 @@ b.querySelector('.dk-ra').textContent = t.artist;
 b.addEventListener('click', function () { ACI.desk.ui('key'); pick(i, true); });
 $('dkRecs').appendChild(b); recs.push(b);
 var m = document.createElement('i');
-m.style.left = (t.bpm - LO) / (HI - LO) * 100 + '%';
-m.textContent = t.bpm;
+m.style.left = (t.at - LO) / (HI - LO) * 100 + '%';
+m.textContent = t.at;
 $('dkMarks').appendChild(m);
 });
+function fit(el) {
+el.style.fontSize = '';
+var c = getComputedStyle(el), room = el.clientWidth - 2, need = el.scrollWidth;
+if (room > 40 && need > room) el.style.fontSize = Math.floor(parseFloat(c.fontSize) * room / need * 10) / 10 + 'px';
+}
+function fitAll() { fit($('dkTitle')); fit($('dkTapeTitle')); }
 function sync() {
 var on = R.on(), i = R.index(), n = performance.now() / 1000, t = TR[i];
 if (on !== S.on) { S.on = on; if (on) { T0 = S.since = n; } }
 if (i !== S.rec) { S.rec = i; S.swap = 1; T0 = S.since = n; S.fresh = true; }
-if (!S.hold) { S.dialTo = t.bpm; elTune.value = t.bpm; }
-elTune.setAttribute('aria-valuetext', t.bpm + ' BPM, ' + t.title + ' by ' + t.artist);
+if (!S.hold) { S.dialTo = t.at; elTune.value = t.at; }
+elTune.setAttribute('aria-valuetext', t.at + ' of ' + NS + ', ' + t.title);
 elPlay.classList.toggle('on', on);
 $('dkPlayT').textContent = on ? 'Stop' : 'Play';
 elPlay.setAttribute('aria-label', on ? 'Stop Skywave radio' : 'Play Skywave radio');
@@ -11357,6 +11276,7 @@ $('dkState').textContent = on ? 'On air' : 'Standby';
 $('dkPanel').classList.toggle('on', on);
 $('dkTitle').textContent = $('dkTapeTitle').textContent = t.title;
 $('dkArtist').textContent = $('dkTapeArtist').textContent = t.artist;
+fitAll();
 recs.forEach(function (b, k) {
 b.classList.toggle('cur', k === i);
 if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
@@ -11365,7 +11285,7 @@ stage.classList.toggle('on', on);
 once();
 }
 function pick(i, play) {
-R.tune((i + TR.length) % TR.length);
+R.tune(i);
 if (play && !R.on()) R.set(true);
 sync();
 }
@@ -11380,8 +11300,8 @@ S.tap[R.on() ? 2 : 1] = 1; R.set(!R.on()); sync();
 if (R.on()) ACI.desk.ui('clunk');
 }
 elPlay.addEventListener('click', toggle);
-$('dkPrev').addEventListener('click', function () { S.tap[0] = 1; ACI.desk.ui('key'); pick(R.index() + TR.length - 1); });
-$('dkNext').addEventListener('click', function () { S.tap[3] = 1; ACI.desk.ui('key'); pick(R.index() + 1); });
+$('dkPrev').addEventListener('click', function () { S.tap[0] = 1; ACI.desk.ui('key'); pick((R.index() % NS) - 1); });
+$('dkNext').addEventListener('click', function () { S.tap[3] = 1; ACI.desk.ui('key'); pick((R.index() % NS) + 1); });
 var hiss = null;
 function hissTo(a) {
 if (!S.on) return;
@@ -11394,7 +11314,7 @@ hiss = { s: s, f: f, g: g, c: w.ctx };
 }
 if (hiss) {
 hiss.g.gain.setTargetAtTime(a * 0.16, hiss.c.currentTime, 0.04);
-hiss.f.frequency.setTargetAtTime(700 + (S.dialTo - LO) * 90, hiss.c.currentTime, 0.03);
+hiss.f.frequency.setTargetAtTime(700 + (S.dialTo - LO) * 580, hiss.c.currentTime, 0.03);
 }
 }
 function hissEnd() {
@@ -11404,9 +11324,9 @@ try { hiss.s.stop(hiss.c.currentTime + 0.5); } catch (e) {}
 hiss = null;
 }
 elTune.addEventListener('input', function () {
-var v = parseFloat(elTune.value), i = nearest(v), d = Math.abs(TR[i].bpm - v);
+var v = parseFloat(elTune.value), i = nearest(v), d = Math.abs(TR[i].at - v);
 S.hold = true; S.dialTo = v;
-hissTo(smooth(LOCK * 0.6, 2.4, d));
+hissTo(smooth(LOCK * 0.6, 0.45, d));
 if (d < LOCK && i !== R.index()) { R.tune(i); ACI.desk.ui('blip'); sync(); }
 once();
 });
@@ -11423,16 +11343,15 @@ elTune.addEventListener('keydown', function (e) {
 var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
 if (!d) return;
 e.preventDefault();
-var by = TR.map(function (t, i) { return i; }).sort(function (a, b) { return TR[a].bpm - TR[b].bpm; });
-pick(by[clamp(by.indexOf(R.index()) + d, 0, by.length - 1)]);
+pick(clamp((R.index() % NS) + d, 0, NS - 1));
 });
 function step(dt, still) {
 var A = ACI.audio(), i, k = function (r) { return still ? 1 : 1 - Math.exp(-dt * r); };
 S.t = still ? 3.2 : S.t + dt;
 S.power += ((S.on ? 1 : 0) - S.power) * k(5);
 S.dial += (S.dialTo - S.dial) * k(S.hold ? 22 : 6);
-var off = Math.abs(TR[nearest(S.dial)].bpm - S.dial);
-S.noise = smooth(LOCK * 0.6, 2.4, off);
+var off = Math.abs(TR[nearest(S.dial)].at - S.dial);
+S.noise = smooth(LOCK * 0.6, 0.45, off);
 S.bass = A.bass; S.high = A.high; S.level = A.level; S.beat = still ? 0 : A.beat;
 S.kick = A.beat > 0.97 ? 0 : S.kick + dt;
 if (still) S.kick = 9;
@@ -11857,16 +11776,16 @@ tx.dial = K.tex(gl, K.paper(2048, Math.round(2048 * L.dial[3] / L.dial[2]), func
 g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
 var X = function (b) { return w * (0.05 + 0.90 * (b - LO) / (HI - LO)); };
 g.textAlign = 'center'; g.textBaseline = 'middle';
-for (var b = LO; b <= HI; b++) {
-var big = b % 5 === 0;
+for (var b = LO; b <= HI; b += 0.125) {
+var big = b % 1 === 0;
 g.fillStyle = big ? '#cfefff' : '#7d8fd0'; g.fillRect(X(b) - 2, h * 0.55, 4, h * (big ? 0.26 : 0.14));
 if (big) { g.font = h * 0.36 + 'px VT323'; g.fillText(b, X(b), h * 0.30); }
 }
-TR.forEach(function (t) {
-g.fillStyle = '#ffcc55'; g.beginPath(); g.moveTo(X(t.bpm), h * 0.52); g.lineTo(X(t.bpm) - 15, h * 0.36); g.lineTo(X(t.bpm) + 15, h * 0.36); g.fill();
+TR.slice(0, NS).forEach(function (t) {
+g.fillStyle = '#ffcc55'; g.beginPath(); g.moveTo(X(t.at), h * 0.52); g.lineTo(X(t.at) - 15, h * 0.36); g.lineTo(X(t.at) + 15, h * 0.36); g.fill();
 });
 g.fillStyle = '#e8a0ff'; g.font = h * 0.24 + 'px VT323'; g.textAlign = 'left'; g.fillText('SKYWAVE', w * 0.008, h * 0.88);
-g.textAlign = 'right'; g.fillText('BPM', w * 0.992, h * 0.88);
+g.textAlign = 'right'; g.fillText('SONG', w * 0.992, h * 0.88);
 }), { into: tx.dial });
 tx.scope = K.tex(gl, K.paper(512, Math.round(512 * L.scope[3] / L.scope[2]), function (g, w, h) {
 g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = h * 0.25 + 'px VT323'; g.fillText('PRESS PLAY', w / 2, h * 0.27);
@@ -12139,8 +12058,9 @@ document.addEventListener('visibilitychange', go);
 ACI.on('fx', function () { if (ACI.rm()) once(); else go(); });
 ACI.on('radio', sync); ACI.on('track', sync);
 var rz = 0;
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
 addEventListener('resize', function () {
-clearTimeout(rz); rz = setTimeout(function () { flat.resize(); if (view !== flat) view.resize(); once(); }, 120);
+clearTimeout(rz); rz = setTimeout(function () { fitAll(); flat.resize(); if (view !== flat) view.resize(); once(); }, 120);
 });
 addEventListener('pointermove', function (e) {
 if (vis && e.pointerType === 'mouse') view.aim((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
@@ -14103,12 +14023,12 @@ return [
 { run: dial('0'), d: 4.2, k: 'Page 200', cap: 'Capabilities. These pages are the paperwork.' },
 { to: '#dkStage', as: 'Radio', run: go('#dkStage'), d: 0.2 },
 { d: 2.8, k: 'Skywave 99.9', cap: 'The station\'s own records, all night.' },
-{ run: function () { if (!ACI.radio.index() || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
+{ d: 5, k: 'On the air', cap: record() },
 { to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
 { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
 { to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
-{ d: 10, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
-{ d: 1.2, run: function () { say(); } },
+{ d: 9, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
+{ d: 2.2, grid: 64, run: function () { say(); } },
 { as: 'Side B', d: 0, run: flip }
 ];
 }
@@ -14144,7 +14064,7 @@ root.classList.toggle('sw-dock', want);
 }
 function inFrame() { var r = key.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
 function door() { if (ACI.rm()) ACI.radio.set(true); else start(); }
-var goOn = $('#goOn'), heldAt = -1, hushT = 0, upNext = -1, rec = -1, stoppedAt = 0, lookT = 0;
+var goOn = $('#goOn'), heldAt = -1, hushT = 0, upNext = -1, stoppedAt = 0, lookT = 0;
 function look() {
 lookT = 0;
 if (heldAt < 0) return;
@@ -14201,7 +14121,7 @@ if (on || ACI.rm()) return;
 from = from > 0 ? from : 0;
 hold(-1);
 on = true; at = from; done = 0; t0 = performance.now(); owed = null;
-if (!from) { ACI.radio.feature(); rec = ACI.radio.index(); }
+if (!from) ACI.radio.feature();
 if (PK && key) { PK.latch(key, true); PK.gone(key, true); }
 dock();
 cues = write();
