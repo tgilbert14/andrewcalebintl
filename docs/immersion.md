@@ -212,75 +212,43 @@ which trades resolution for frame rate and keeps what it learned for the visit.
 ## The cold open (`src/fx/boot.js`)
 
 Standby → the film on the audio clock → the hero, on the radio's first downbeat.
-Sound is a choice, and the curtain offers it as three keys. Amber is the Play
-key and nothing else; the two quiet controls are white, and what the visitor
-is told is cyan.
+Sound is a choice, and the picture itself is the Play key: there is no button
+on it, a line at its foot says so.
 
-- **Play with sound** (`#bootPlay`, a Play key, stacked bottom centre on the
-  television's axis; also any press on the picture, Enter and Space). Stores
-  the choice (`aci_audio` `'1'`), wakes the desk inside the press and rolls
-  the film with its score. The film is not delayed for the press; it waits
-  only for a score that is still developing, up to `HOLD` (2.5 s, 3.5 s on
-  touch), and past that it goes and the score joins it on a beat. The film
-  hands over to the first record on its downbeat (`ACI.radio.cue`) and the
-  radio stays on.
-- **Or play silent** (`#bootQuiet`, a white underlined line under the key).
-  Rolls the film without the score and tells the house "off"
-  (`ACI.radio.set(false)`), so the radio stays off behind it, on both sides,
-  whatever it was before.
+- **A press anywhere** (the picture, Enter, Space, or `#bootPlay`, the line
+  Click anywhere to play, Tap on touch). Stores the choice (`aci_audio`
+  `'1'`), wakes the desk inside the press and rolls the film with its score.
+  The film is not delayed for the press; it waits only for a score that is
+  still developing, up to `HOLD` (2.5 s, 3.5 s on touch), and past that it
+  goes and the score joins it on a beat. The film hands over to the visit's
+  first song on its downbeat (`ACI.radio.cue`) and the radio stays on.
+- **Or play silent** (`#bootQuiet`, the small line under it). Rolls the film
+  without the score and tells the house "off" (`ACI.radio.set(false)`), so the
+  radio stays off behind it, on both sides, whatever it was before.
 - **Skip intro** (`#bootSkip`, top right), Escape, a scroll key (Arrow Down,
   Page Down, End), or enough wheel or swipe travel towards the page: leave at
   once, from anywhere, and store no sound choice. The operators' code typed
   at the curtain opens it too.
 
-**What the key says.** Play with sound, and under it `N second intro · radio
-stays on`. `bill()` reads N off the score that will play, to the nearest
-second: 7 for the room's film (the FULL cut, 7.36 s), 4 for the blue screen's
-cut (3.63 s), 1 with motion off (the one bar that goes under the still card).
-The markup carries the 7 for the moment before the script runs, and the same
-number is in the key's spoken name.
+**The press.** `answer()`: the phone buzzes and the desk plays `play`. The
+status line (Cueing tape, then Tap to skip, or Any key to skip where there is
+a mouse) is written and read out. `bill()` writes the film's length into the
+line's spoken name, off the score that will play. During a film somebody chose
+to hear, a second press after a moment's grace leaves, and leaving early after
+a press for sound starts the song from its top.
 
-**The press.** Whichever way the sound door was chosen, the key itself
-answers. The gate lets no click through to the page, so it sends the key one
-of its own (`answer()`): the cap goes down, the phone buzzes and the desk
-plays `play`. Nothing is printed on the picture (`nostamp`). The curtain then
-keeps the pressed key up for `SEEN` (800 ms: down for a third of a second,
-then its fade) as `bt-seen`, with the silent door hidden in its place so the
-key does not drop under the finger. The status line (Cueing tape, then Tap
-to skip, or Any key to skip where there is a mouse) is written and read out
-at once and shown when the key has gone. During a film somebody chose to
-hear, a second press after a moment's grace leaves, and leaving early after
-the sound door starts the record from its top.
+**The silent film.** The line stays, smaller, as Click anywhere for sound
+(`bt-mute`). A press brings the score in on the next beat, or the song if the
+film is too far gone for the score.
 
-**The silent film.** For as long as a silent film runs the Play key stays,
-small and bottom centre (the compact form), as Turn sound on (`bt-mute`). A
-press brings the score in on the next beat, or the record if the film is too
-far gone for the score.
+**The wait.** The film never rolls by itself: it stands there until somebody
+presses, skips or scrolls. With motion off there is no film to roll: the still
+card leaves after `WAIT` (3.5 s), and focus on a door, a press and a hidden tab
+hold that clock (`reaching()`).
 
-**The wait.** Left alone, the film rolls silent by itself after `WAIT` (8 s
-of standby) and stores nothing. The last `COUNT` (5) of those seconds are
-counted: a lamp walks once round the key's ring (`ACI.playKey.count`) and a
-line under the silent door (`#bootCount`) reads Starts silent in 0:05, down
-to 0:01. That line is for the eye only (`aria-hidden`): read out, five
-numbers would be all anybody heard. `reaching()` stops the clock for anybody
-plainly on the way to a door: a mouse within the key's reach, a finger or a
-button held down (for ten seconds at most, in case the release is never
-heard), the keyboard's focus on one of the keys, a tab that is not showing.
-It runs again `AFTER` (1.5 s) after the last of them lets go. Focus may hold
-it for as long as it likes; a mouse parked by the key may not, and the film
-has it by `CAP` (20 s of standby) at the latest.
-
-**Small screens and motion off.** In a window under 520 px tall the key lies
-down and the two doors share one line; the count stays under the silent door.
-With motion off there is no film to roll: the still card leaves after 3.5 s,
-nothing is counted and a mouse nearby holds nothing, but focus on a gate key,
-a press and a hidden tab still hold the clock, and Play with sound plays the
-last bar of the score under the card.
-
-**The room.** The standby shot is framed from the key, not the other way
-round: `lay()` measures the top of the key's disc and whether it stands on
-the picture's axis, and `shot()` stands the set above it. Resize or move the
-key in `boot.css` and the camera follows; the canvas is never moved by CSS.
+**The room.** The standby shot is framed from the words at the foot, not
+the other way round: `lay()` measures their top and `shot()` stands the set
+above it. Resize or move them in `boot.css` and the camera follows; the canvas is never moved by CSS.
 
 It is a door for the first visit: seen once, it stays away for the session and
 for a week on that device (`aci_boot`), and Replay Intro in the footer brings
@@ -337,9 +305,8 @@ and past anything they have scrolled down to since. It names that stop, and
 after the last one it is Side B. A keyboard that was on Stop is handed to it.
 It is not a sound door: a record that is on plays straight through, a radio
 that was turned off stays off (Side B then rolls by Auto Drive, not Play), and it
-never changes the record. The tour's own music is the station's recording
-(`ACI.radio.feature()`, `docs/sound.md`); only without it does the deck stop
-put on the next record. Cues that open a stop
+never changes the record. The tour plays whatever song is on, and its
+strip carries the song key (`docs/sound.md`). Cues that open a stop
 carry `to` (where it lands) and `as` (its name on the key).
 
 **Motion off.** With FX off or reduced motion there is no tour. The hero's
@@ -471,7 +438,6 @@ Where it stands:
 
 | key | form and options | what it says | a press |
 |---|---|---|---|
-| `#bootPlay`, the cold open | `pk--stack`, `count floor nostamp`; compact while a silent film runs | Play with sound, `7 second intro · radio stays on`; then Turn sound on | the sound door (The cold open) |
 | `#heroPlay`, the hero | `pk--stack` | Play the whole tape, `80 seconds · sound on · hands free`; Play it again once played; Play the radio with motion off | Showtime, or the radio with motion off (Showtime) |
 | `#playMini`, the HUD | `pk--mini`, a tag below 1280 px, `data-pk-for="heroPlay"` | Play the tape, `80 sec · sound on` | presses the hero's key |
 | Play the Whole Tape, the Remote | not a `.pk`: a `.pk-dome` at its head and `data-pk-echo` | Play the Whole Tape, Sound on | Showtime |
@@ -578,6 +544,7 @@ to behave as a first visit then. New keys start with `aci_`.
 | key | written by | holds |
 |---|---|---|
 | `aci_fx` | both house scripts | `'0'` FX off, `'1'` on. Unset: follow the OS reduced-motion setting. One law for both sides |
+| `aci_first` (localStorage) | the first song of a visit | the file it opened with, so the next visit opens with another |
 | `aci_audio` | a sound door, on either side | the listener's sound choice, one radio for both sides: `'1'` on, `'0'` off, absent while nobody has chosen. See The sound rule |
 | `aci_boot` | the cold open | seen in this tab (see localStorage for the week) |
 | `aci_gl` | `GL.strike` | `'0@<ms>'`: 3D benched until that time (five minutes); `'0'`: for the rest of the visit |

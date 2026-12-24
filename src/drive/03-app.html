@@ -1482,7 +1482,7 @@
     var now = audioCtx.currentTime;
     if (song) {
       if (SONG.bad()) bandOn();
-      else if (SONG.over()) { SONG.start((SONG.at() + 1) % SONG.defs.length, 0); lockTo = -1; npUpdate(); return; }
+      else if (SONG.over()) { tune(SONG.next()); return; }
       else { var k = SONG.tick(); steps = k.n; radioNextT = k.t; spb = k.spb; return; }
     }
     if (radioNextT < now) radioNextT = now + 0.03; /* re-anchor a late grid: never flam */
@@ -1548,12 +1548,17 @@
     if (use3d === 2 && !RM) traffic(P);
   }
 
+  function tune(i) { SONG.start(i, 0); lockTo = -1; npUpdate(); }
   function npUpdate() {
+    if (songKeys) songKeys.sync();
     if (!npText) return;
     var s = 'NOW PLAYING: ' + (song ? SONG.def() : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
     npText.textContent = s;
     if (npTicker) npTicker.title = s; /* full string for the RM-clipped ticker */
   }
+  /* another song, from the dash: the car drives on (src/shared/songs.js) */
+  var songKeys = ACI.songKeys && ACI.songKeys({ on: function () { return AE.on && song; }, at: function () { return SONG.at(); }, tune: tune });
+  if (songKeys && audioBtn) songKeys.key(audioBtn.parentNode, audioBtn);
   function newStrip() {
     strip = desk.strip(SPB);
     /* the tunnel's long room is a second send off this record's channel */
@@ -1605,6 +1610,7 @@
       audioBtn.setAttribute('aria-label', on ? 'Stop radio: Night Drive FM, Skywave 99.9' : (AE.asking ? 'Tap for sound: Night Drive FM is waiting for a press' : 'Play radio: Night Drive FM, Skywave 99.9'));
     }
     if (npTicker) npTicker.hidden = !on;
+    if (songKeys) songKeys.sync();
     keyState(); /* the Play key does not promise sound that is already playing (CRUISE, below) */
   }
   /* "Tap for sound". The listener chose sound, and this page is not allowed
@@ -1771,7 +1777,7 @@
      tape click alike. Delegated: the keys live in other people's markup. */
   document.addEventListener('click', function (e) {
     if (!DESK || !e.target || !e.target.closest) return;
-    var a = e.target.closest('.rail a, #rewBtn'), b = e.target.closest('.dash button, #playCue');
+    var a = e.target.closest('.rail a, #rewBtn'), b = e.target.closest('.dash button:not(.sk *), #playCue');
     if (a) {
       /* a jump along the tracklist is the tape spooling there */
       var dy = (a.dataset && a.dataset.i ? yOf(stop(+a.dataset.i)) : 0) - scrollY;
@@ -2134,7 +2140,7 @@
      music, capture rig) is untouched. Any real input — wheel,
      touch, scroll keys, grabbing the scrollbar — hands the wheel
      back instantly: the no-hijack law, inverted but intact.
-     The pace: the full journey in ~85s (~96 under the first song, whose
+     The pace: the full journey in ~85s (~96 under a song at 120, whose
      phrases are longer: paced). Each band is ~12-15s of
      reading time and the finale linger gets ~25s — enough to read
      every card, never enough to drag.

@@ -21,7 +21,7 @@ All of it falls back to the original CSS/SVG/2D site where WebGL2 isn't availabl
 
 - CRT boot screen, scanlines, channel-change static
 - CH 02 &middot; Fleet Simulation: a real world map (Natural Earth data) with simulated planes, boats and a satellite, hub tooltips, and a transmission log
-- ACI Skywave 99.9 FM: eight songs (`audio/`), one after another on both sides, starting with Wherever You're Calling From; streamed only once sound is chosen (toggle in the corner HUD), with a synthesized record standing by if a file can't be had
+- ACI Skywave 99.9 FM: six songs (`audio/`) in a new order every visit, on both sides, with a small key beside the radio's to skip or pick one at any time; streamed only once sound is chosen (toggle in the corner HUD), with a synthesized record standing by if a file can't be had
 - CH 07 &middot; ACI TEXT: a working Ceefax-style teletext service — the company pages (capabilities, engagement terms, the operator) dialed by page number, colour keys, or keyboard, with a date-seeded HUBS TODAY page and a certain page that isn't in the index
 - CH 06 &middot; The Traffic Desk: contact as a working answering machine. The message is the tape, with a TAPE REM counter, spinning reels and a VU meter; a subject, a name and the radio's codeword fold away as optional; Press Rec is a live-composed mailto carrying the day's REF number, with Open in Gmail, Open in Outlook and Copy Message beside it for a machine with no mail app, and a vCard contact card to save
 - Skywave Intercept: leave the radio on long enough and a numbers station cuts in — five two-figure groups that decode against TEXT P888 into the broadcast day's codeword (the desk knows the word)

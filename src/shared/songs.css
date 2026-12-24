@@ -1,0 +1,42 @@
+/* ============================================================
+   THE SONG KEY (src/shared/songs.js): a key in the radio's own row, dressed
+   by the row it stands in, and the list it opens above itself. The list
+   hangs from the row (which is positioned), so it always ends on the
+   row's right edge and clears the glass on a phone.
+   ============================================================ */
+.sk { display: flex; pointer-events: auto; }
+.sk[hidden] { display: none; }
+.sk-key { gap: 8px; }
+.sk-key i { flex: none; width: 15px; height: 12px; translate: 0 -1px; background: currentColor; clip-path: polygon(0 0, 78% 50%, 78% 0, 100% 0, 100% 100%, 78% 100%, 78% 50%, 0 100%); }
+.sk-key span { font: inherit; }
+.sk-list {
+  position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 5;
+  display: grid; width: max-content; max-width: calc(100vw - 24px); padding: 6px;
+  background: rgba(10,2,28,.94); border: 1px solid rgba(0,242,255,.45); border-radius: 6px;
+  box-shadow: 0 10px 34px rgba(0,0,0,.5);
+  opacity: 0; visibility: hidden; translate: 0 8px;
+  transition: opacity .2s ease, translate .2s ease, visibility 0s .2s;
+}
+.sk.open .sk-list { opacity: 1; visibility: inherit; translate: none; transition: opacity .2s ease, translate .2s ease; }
+.sk-list button {
+  min-height: 38px; padding: 3px 16px 0 30px; position: relative; text-align: left; white-space: nowrap; cursor: pointer;
+  font-family: var(--font-osd); font-size: 18px; letter-spacing: .04em; color: #fff; background: none; border: 0; border-radius: 4px;
+}
+.sk-list button:hover { background: rgba(0,242,255,.14); }
+.sk-list button[aria-current] { color: #00f2ff; }
+.sk-list button[aria-current]::before {
+  content: ''; position: absolute; left: 12px; top: 50%; margin-top: -6px;
+  border: 5px solid transparent; border-left: 9px solid currentColor; border-right: 0;
+}
+.sk-key:focus-visible, .sk-list button:focus-visible { outline: 2px solid #00f2ff; outline-offset: 2px; }
+html.rm .sk-list { transition: none; }
+@media (max-width: 879px) { .sk-key span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Side A's row has the hero's own keys beside it: a bare icon until there is room */
+@media (max-width: 1499px) { .hud .sk-key span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.dash .sk-list { right: var(--edge-r); bottom: calc(100% - 4px); }
+@media (max-width: 480px) { .dash:has(.sk:not([hidden])) .speed { display: none; } } /* the speedo gives its room to the key */
+@media (pointer: coarse) { .sk-list button { min-height: 44px; } }
+@media (max-width: 640px) { .sk-key { min-width: 44px; } }
+@media (max-width: 350px) { html:has(.hud .sk:not([hidden])) .hud .tr { visibility: hidden; } }
+@media print { .sk { display: none; } }
+@media (forced-colors: active) { .sk-key i { background: ButtonText; forced-color-adjust: none; } }

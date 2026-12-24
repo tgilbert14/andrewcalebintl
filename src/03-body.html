@@ -4,30 +4,22 @@
 <div class="boot" id="boot" role="region" aria-label="Intro">
   <!-- The first words anybody reads here are who this is. -->
   <p class="bt-id"><b>Andrew Caleb International</b> <i aria-hidden="true">&middot;</i> <span>An International Prospecting Company</span></p>
-  <!-- The picture. For a pointer the whole of it is the sound door: a press
-       anywhere is the gesture that lets the browser make a sound. The real
-       controls are the three keys after it: with sound, silent, or skip. -->
+  <!-- The picture is the Play key: a press anywhere on it starts the film
+       and the music, and is the gesture that lets the browser make a sound.
+       The three controls after it say the same to a keyboard and a reader:
+       with sound, silent, or skip. -->
   <div class="bt-stage" id="bootStage">
     <span class="play" aria-hidden="true">Play</span>
     <span class="label">ACI &middot; Master Tape 001 &middot; Do Not Erase</span>
     <span class="sub">SP &middot; Stereo Hi-Fi</span>
-    <span class="bt-press" aria-hidden="true">Press Play</span>
+    <span class="bt-press" aria-hidden="true" id="bootSay">Click to play</span>
     <span class="sub" id="bootStatus">Tracking...</span>
     <span class="track" aria-hidden="true"></span>
   </div>
   <div class="bt-foot">
-    <!-- The sound door is the Play key (src/shared/playkey.js dresses it as
-         the medallion). The line under its title and the spoken name carry
-         the intro's length: the show (src/fx/boot.js) writes the number from
-         the score that will play, and this 7 is the room's cut, rounded. The
-         silent door is a line of lettering, and beside it the countdown the
-         show writes over the last five seconds of the wait. -->
     <span class="bt-doors">
-      <button type="button" class="pk pk--stack" id="bootPlay" data-pk="count floor nostamp" aria-label="Play with sound: a 7 second intro film with music, then the radio stays on"><span class="pk-text"><span class="pk-title" id="bootPlayText">Play with sound</span><span class="pk-line">7&nbsp;second&nbsp;intro&nbsp;<span class="pk-dot">&middot;</span> radio&nbsp;stays&nbsp;on</span></span></button>
-      <span class="bt-alt">
-        <button type="button" class="bt-quiet" id="bootQuiet">Or play silent</button>
-        <span class="bt-count" id="bootCount" aria-hidden="true"></span>
-      </span>
+      <button type="button" class="bt-any" id="bootPlay" aria-label="Play with sound: a 7 second intro film with music, then the radio stays on"><span id="bootPlayText">Click anywhere to play</span></button>
+      <button type="button" class="bt-quiet" id="bootQuiet">Or play silent</button>
     </span>
     <span class="bt-note" id="bootNote" role="status"></span>
   </div>

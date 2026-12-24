@@ -662,37 +662,44 @@
   function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
 
   /* ------------------------------------------------------------
-     THE SONGS (docs/sound.md, "The songs"). Both sides of the tape start
-     with the first of them, one follows another, and they just play: one
-     media element, streamed, each file from its first second to its last. It
+     THE SONGS (docs/sound.md, "The songs"). Every visit gets its own running
+     order, shared by both sides of the tape, one follows another, and they
+     just play: one media element, streamed, each file from its first second to its last. It
      joins the desk after the dynamics and the tape, so nothing touches a song
      but the listener's volume and tone.
      They are the only files a page sends for, one at a time, and only once
      sound is chosen. grid is where a song's beats fall, in seconds, one entry
      every sixteen beats and the last at `beats`: the picture cuts to it, the
-     song never moves.
+     song never moves. late: never the song a visit starts with.
      ------------------------------------------------------------ */
   var SONG = (function () {
     var defs = [
       { title: "\"Wherever You're Calling From\" \u00b7 Up Anyway", bpm: 120, src: 'audio/wherever-youre-calling-from.mp3', beats: 484,
         grid: [0.19, 8.24, 16.24, 24.29, 32.29, 40.32, 48.33, 56.36, 64.39, 72.4, 80.41, 88.42, 96.41, 104.44, 112.42, 120.42, 128.43, 136.43, 144.41, 152.38, 160.38, 168.38, 176.37, 184.4, 192.4, 200.37, 208.38, 216.32, 224.32, 232.28, 240.22, 242.24] },
-      { title: "\"Left the Lights On\" \u00b7 Last Bus", bpm: 122, src: 'audio/left-the-lights-on.mp3', beats: 376,
-        grid: [0.29, 8.16, 16.03, 23.9, 31.76, 39.66, 47.5, 55.38, 63.24, 71.11, 78.98, 86.84, 94.71, 102.58, 110.45, 118.32, 126.19, 134.06, 141.92, 149.79, 157.66, 165.53, 173.41, 181.27, 185.15] },
       { title: "\"I Stole the Sunrise\" \u00b7 Ocean Drive", bpm: 114, src: 'audio/i-stole-the-sunrise.mp3', beats: 505,
         grid: [0.19, 8.68, 17.19, 25.67, 34.15, 42.63, 51.07, 59.53, 67.96, 76.39, 84.79, 93.18, 101.58, 109.99, 118.38, 126.78, 135.16, 143.55, 151.94, 160.32, 168.7, 177.06, 185.44, 193.83, 202.23, 210.63, 219.03, 227.43, 235.82, 244.22, 252.62, 261.05, 265.78] },
       { title: "\"The Long Way West\" \u00b7 Night Drive Remix", bpm: 132, src: 'audio/long-way-west-remix.mp3', beats: 504,
         grid: [0.67, 7.95, 15.16, 22.27, 29.54, 36.8, 44.07, 51.36, 58.62, 65.9, 73.15, 80.42, 87.65, 94.94, 102.15, 109.43, 116.67, 123.9, 131.11, 138.36, 145.56, 152.74, 159.95, 167.27, 174.49, 181.56, 188.76, 195.94, 203.12, 210.31, 217.49, 224.63, 228.15] },
       { title: "\"Call Me From Tokyo\" \u00b7 Gate Eleven", bpm: 136, src: 'audio/call-me-from-tokyo.mp3', beats: 426,
         grid: [0.19, 7.32, 14.41, 21.5, 28.58, 35.7, 42.78, 49.84, 56.93, 64.02, 71.1, 78.21, 85.44, 92.51, 99.37, 106.45, 113.48, 120.69, 127.77, 134.81, 141.85, 148.89, 155.91, 162.92, 169.74, 176.78, 183.81, 188.12] },
-      { title: "\"Goes Back Monday\" \u00b7 Mind the Wine", bpm: 117, src: 'audio/goes-back-monday.mp3', beats: 443,
-        grid: [1.19, 9.42, 17.65, 25.87, 34.1, 42.31, 50.53, 58.75, 66.85, 74.89, 83.1, 91.3, 99.51, 107.7, 115.9, 124.11, 132.3, 140.68, 148.95, 157.15, 165.35, 173.54, 181.69, 189.68, 197.88, 206.09, 214.26, 222.49, 228.1] },
       { title: "\"Nobody Turned Me Off\" \u00b7 Live Transmission", bpm: 135, src: 'audio/nobody-turned-me-off.mp3', beats: 441,
         grid: [0.15, 7.29, 14.37, 21.53, 28.63, 35.76, 42.88, 50.01, 57.16, 64.28, 71.39, 78.51, 85.64, 92.77, 99.87, 107, 114.08, 121.19, 128.26, 135.34, 142.42, 149.48, 156.57, 163.65, 170.72, 177.79, 184.84, 191.81, 195.72] },
-      { title: "\"Leave the Summer On\" \u00b7 Last Song", bpm: 134, src: 'audio/leave-the-summer-on.mp3', beats: 628,
+      { title: "\"Leave the Summer On\" \u00b7 Last Song", late: true, bpm: 134, src: 'audio/leave-the-summer-on.mp3', beats: 628,
         grid: [0.19, 7.35, 14.53, 21.75, 28.99, 36.16, 43.4, 50.61, 57.81, 65.02, 72.2, 79.42, 86.62, 93.81, 101.02, 108.22, 115.42, 122.61, 129.81, 137, 144.21, 151.39, 158.58, 165.77, 172.97, 180.16, 187.32, 194.53, 201.71, 208.89, 216.08, 223.27, 230.45, 237.63, 244.82, 252.01, 259.17, 266.36, 273.59, 280.69, 282.54] }
     ];
     var KEEP = 'aci_song', el = null, vol = null, on = false, bad = false, waitT = 0, tried = 0, turning = false;
-    var cur = 0, inEl = -1, wants; /* the song that is on, the one the element holds, and where a waiting start will begin */
+    /* The running order: shuffled for every visit, and neither a late song nor
+       the one the last visit started with comes first. */
+    var FIRST = 'aci_first', order = (function () {
+      var was = '', o = defs.map(function (d, i) { return i; }), i, j, t;
+      try { was = localStorage.getItem(FIRST); } catch (e) {}
+      for (i = o.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = o[i]; o[i] = o[j]; o[j] = t; }
+      for (i = 0; defs[o[i]].late || defs[o[i]].src === was;) i++;
+      t = o[0]; o[0] = o[i]; o[i] = t;
+      return o;
+    })();
+    function step(d) { return order[(order.indexOf(cur) + d + order.length) % order.length]; }
+    var cur = order[0], inEl = -1, noted = false, wants; /* the song that is on, the one the element holds, and where a waiting start will begin */
     function load() { /* inside a press where there is one: an iPhone lets an element play later only if a press has started it once */
       if (!el) {
         el = new Audio(); el.preload = 'auto';
@@ -719,11 +726,15 @@
       return [g[i] + (n - i * 64) * d, d];
     }
     function pos() { return waitT ? wants || 0 : el ? el.currentTime : 0; }
-    function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now() + ' ' + cur); } catch (e) {} }
-    function take() { /* {i, pos}, once, or null */
+    function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now() + ' ' + cur + ' ' + order); } catch (e) {} }
+    function take() { /* {i, pos}, once, or null; the running order comes over with it */
       try {
         var v = (sessionStorage.getItem(KEEP) || '-1 0 0').split(' '); sessionStorage.removeItem(KEEP);
-        return Date.now() - v[1] < 12e4 && defs[+v[2]] ? { i: +v[2], pos: +v[0] } : null;
+        if (Date.now() - v[1] >= 12e4 || !defs[+v[2]]) return null;
+        var o = (v[3] || '').split(',').map(Number);
+        if (o.length === defs.length && defs.every(function (d, i) { return o.indexOf(i) >= 0; })) order = o;
+        noted = true;
+        return { i: +v[2], pos: +v[0] };
       } catch (e) { return null; }
     }
     /* A hidden page is silent and the song waits. Turning the tape over it
@@ -735,6 +746,7 @@
       defs: defs, load: load, pos: pos, take: take,
       def: function () { return defs[cur]; },
       at: function () { return cur; },
+      next: function () { return step(1); }, prev: function () { return step(-1); },
       on: function () { return on; },
       bad: function () { return bad; },
       over: function () { return !!el && el.ended; },
@@ -747,6 +759,7 @@
         clearTimeout(waitT); waitT = 0;
         if (i !== cur || bad || (el && el.ended)) from = from || 0;
         cur = i; wants = from;
+        if (!noted) { noted = true; try { localStorage.setItem(FIRST, defs[i].src); } catch (e) {} }
         var busy = el && !el.paused && (inEl !== cur || (from !== undefined && Math.abs(el.currentTime - from) > 0.02));
         function set() {
           waitT = 0; load();

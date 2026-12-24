@@ -250,7 +250,7 @@
           /* Mid-gray band, not full black-to-white, under a capped layer
              opacity: the swell stays below the WCAG 2.3.1 general flash
              threshold while still reading as tape static. */
-          staticC.style.opacity = (0.46 * ease01(0, SWELL, el) * Math.pow(1 - ease01(SWELL * 0.8, SNOW, el), 1.5)).toFixed(3);
+          staticC.style.opacity = (0.34 * ease01(0, SWELL, el) * Math.pow(1 - ease01(SWELL * 0.8, SNOW, el), 1.5)).toFixed(3);
           if (t - last > 38) { /* film rate: video-rate noise reads as a buzz */
             last = t;
             var bar = (el / SNOW * 1.5 - 0.2) * 90;
@@ -309,9 +309,9 @@
       if (done) done(true);
       return 0;
     }
-    /* one screen in about 0.85 s, ten or more in 1.9 s: the static over a
-       hop lasts about a second, and the flight should not much outlive it */
-    var ms = Math.min(1900, 380 + 470 * Math.sqrt(far));
+    /* one screen in about 1.2 s, ten or more in 2.5 s: unhurried, and it
+       leaves and lands without a jerk (the curve in y, below) */
+    var ms = Math.min(2500, 540 + 640 * Math.sqrt(far));
     var t00 = performance.now(), put = from, prevT = t00;
     /* a trackpad fling still coasting when the link was hit is not a new
        input: wait for the coast to pause or be pushed again */
@@ -347,7 +347,7 @@
       to = next;
       var k = RM ? 1 : Math.max(0, Math.min(1, (t - t00) / ms)), q = 1 - k;
       /* v0 term: a new channel picked mid-flight bends the path, never stops it */
-      var y = from + (to - from) * k * k * (6 - 8 * k + 3 * k * k) + v0 * ms * k * q * q * q;
+      var y = from + (to - from) * k * k * k * (10 - 15 * k + 6 * k * k) + v0 * ms * k * q * q * q;
       me.v = t > prevT ? (y - here) / (t - prevT) : me.v; prevT = t;
       window.scrollTo({ top: y, behavior: 'instant' });
       put = window.scrollY;
@@ -481,7 +481,7 @@
   } catch (e) {}
 
   /* ============================================================
-     ACI SKYWAVE 99.9 FM — eight songs and a spare synthesized in WebAudio, one
+     ACI SKYWAVE 99.9 FM — six songs and a spare synthesized in WebAudio, one
      recording, all original, and silent until somebody asks for it. The sound itself (master chain, drum
      kit, synths, UI kit, the player that reads a record) is the shared desk,
      src/shared/desk.js. This is the station: the records as data, the
@@ -517,8 +517,8 @@
     kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: '....x.......x...', clap: 1, hat: 'x.xxx.xxx.xxx.o.',
     bass: 'rrRrrrRrrrRrrrRr', arp: 1, open: 1, pad: 2600, lead: 'hook', crash: 1
   };
-  var SONG = DESK ? DESK.song : { defs: [], at: function () { return 0; } };
-  var SONGS = SONG.defs.length; /* the station's songs, first to last (src/shared/desk.js, THE SONGS) */
+  var SONG = DESK ? DESK.song : { defs: [], at: function () { return 0; }, next: function () { return 0; } };
+  var SONGS = SONG.defs.length; /* the station's songs (src/shared/desk.js, THE SONGS) */
   var TRACK_DEFS = SONG.defs.concat([
     /* The spare, for when a song can not be had: four on the floor in A minor. The hook is the cold
        open's theme (E A C, then D falling through B home to A) grown into a
@@ -562,7 +562,8 @@
         D: also(CH_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
       } }
   ]);
-  var curTrack = TRACK_DEFS[0];
+  trackIdx = SONG.at(); /* the song this visit starts with */
+  var curTrack = TRACK_DEFS[trackIdx];
   var SPB = 60 / curTrack.bpm / 4; /* seconds per sixteenth of the record that is on */
   function setTrack(i) {
     trackIdx = i;
@@ -610,8 +611,8 @@
      the old record in 30 ms and starts the new one a breath later under the
      ident, so two keys never sound together; a record that has played out is
      left to ring. */
-  var song = 0; /* the last one asked for: after the spare, the next in line is tried */
-  function following() { return (song + 1) % SONGS; }
+  var song = SONG.at(); /* the last one asked for: after the spare, the next in line is tried */
+  function following() { return SONG.next(); }
   function spin(i, at, o) {
     o = o || {};
     var isSong = i < SONGS && !(o.cued && SONG.bad()); /* the film can not wait to find out again */
@@ -666,7 +667,7 @@
     if (cued) {
       /* The song starts as the film lands. If it can not be had, Chrome
          Horizon's first chorus takes the film's downbeat, in its key. */
-      spin(0, radioCueT, { block: TRACK_DEFS[SONGS].cue, cued: true, from: 0 });
+      spin(song, radioCueT, { block: TRACK_DEFS[SONGS].cue, cued: true, from: 0 });
       /* asked late: join the record in progress, on its grid, never off the beat */
       while (!player.song && radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
       radioCueT = 0;
@@ -939,7 +940,7 @@
      no module has to remember to. */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('.rc-key') : null;
-    if (b && b.id !== 'rcFm' && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key'); /* a Play key and the radio's answer with their own sound */
+    if (b && b.id !== 'rcFm' && !b.closest('.sk') && !b.classList.contains('pk') && !b.hasAttribute('data-pk-echo')) AE.ui('key'); /* a Play key and the radio's answer with their own sound */
   }, true);
   /* A contact somewhere in the world, heard on the record: one glass note on
      the tonic, on the beat, in the record's own echo. */
@@ -2578,8 +2579,6 @@
       spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
     },
     /* how far through the record that is on, 0..1 (the deck's reels read this) */
-    /* the tour's soundtrack: on, or next in line, unless it already is */
-    feature: function () { if (trackIdx) ACI.radio.tune(0); },
     progress: function () { return player ? player.progress() : 0; },
     /* the box's knobs, kept by the desk for both sides: volume 0..1 (0.8 is
        0 dB), bass and treble -1..1; called bare they return the setting */
@@ -2614,6 +2613,13 @@
     },
     intercept: function () { return forceIntercept(); }
   };
+  /* The song key, beside the radio's (src/shared/songs.js) */
+  if (DESK && ACI.songKeys) {
+    var songKeys = ACI.songKeys({ on: function () { return AE.on; }, at: function () { return trackIdx; }, tune: ACI.radio.tune });
+    ACI.on('radio', songKeys.sync); ACI.on('track', songKeys.sync);
+    if (audioBtn) songKeys.key(audioBtn.parentNode, audioBtn);
+    ACI.songKey = songKeys.key;
+  }
   /* Audio features, computed at most once per frame however many ask.
      With the radio off every value eases to a slow idle breath so the
      visuals never look dead. */
