@@ -13,7 +13,7 @@ through it too.
 
 ## Laws
 
-1. **Six songs, and nothing else from a file.** Every other sound is
+1. **Four songs, and nothing else from a file.** Every other sound is
    oscillators, one reel of generated noise and two generated impulse
    responses. The unlock element on old iPhones is a blob built in memory.
    A song (`audio/`, see The songs) is asked
@@ -205,22 +205,20 @@ The spare record (it plays only when a song can not be had):
 
 #### The songs
 
-Six MP3s in `audio/` (190 kbit/s, each file as it was made, only its tags
+Four MP3s in `audio/` (190 kbit/s, each file as it was made, only its tags
 removed). The list is `defs` in `ACI.desk.song` (`src/shared/desk.js`), in the
 order the song list and the deck show them:
 
 | | Song | BPM | Length |
 |---|---|---|---|
-| 1 | Wherever You're Calling From | 120 | 4:02 |
-| 2 | I Stole the Sunrise | 114 | 4:27 |
-| 3 | The Long Way West (remix) | 132 | 3:50 |
-| 4 | Call Me From Tokyo | 136 | 3:10 |
-| 5 | Nobody Turned Me Off | 135 | 3:17 |
-| 6 | Leave the Summer On | 134 | 4:43 |
+| 1 | The Long Way West (remix) | 132 | 3:50 |
+| 2 | Call Me From Tokyo | 136 | 3:10 |
+| 3 | Nobody Turned Me Off | 135 | 3:17 |
+| 4 | Leave the Summer On | 134 | 4:43 |
 
 **The running order is a new shuffle every visit.** It never opens with a song
 marked `late` (Leave the Summer On, which is still in the mix), nor with the
-one the last visit opened with (`localStorage.aci_first`). All six play before
+one the last visit opened with (`localStorage.aci_first`). All four play before
 one comes round again. Both sides use the one order (`aci_song`):
 **turning the tape over fades the song out and opens the other side with the
 next one, from its top.** `song.next()` and `song.prev()` walk
