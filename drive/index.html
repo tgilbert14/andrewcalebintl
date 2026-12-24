@@ -344,6 +344,7 @@ var k = 'aci_audio', was = ss.get(k), b = document.getElementById('audioBtn');
 try { if (HERE === 'A' && window.ACI && ACI.radio) ACI.radio.set(on); else if (b && playing() !== on) b.click(); } catch (e) {}
 if (was !== null) ss.set(k, was);
 }
+function song() { var d = window.ACI && ACI.desk; return !!(d && d.song && d.song.on()); }
 var navT = 0, giveUp = 0;
 function leave(href) {
 if (busy) return;
@@ -360,11 +361,11 @@ else { glassOut('.fl-from'); stage(HERE, to); camera(true, 0, COVER); }
 first = anims[0]; run(0);
 var clock = function () { return (first.currentTime || 0) / 1000; };
 if (tell('out', to, snd) && snd) { cut = true; radio(false); }
-if (snd && !ink) score(clock, cut);
+if (snd && !ink && !song()) score(clock, cut);
 navT = setTimeout(function hop() {
 if (!ink && clock() < REST - 0.001 && performance.now() - t0 < 3000 && document.visibilityState === 'visible') { navT = setTimeout(hop, 30); return; }
 letGo(); document.body.getBoundingClientRect();
-ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000 / rate, ink: ink ? 1 : 0, snd: snd ? 1 : 0, k: rate }));
+ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000 / rate, ink: ink ? 1 : 0, snd: snd ? 1 : 0, q: song() ? 1 : 0, k: rate }));
 ss.set('aci_flips', String(turns + 1));
 location.href = href;
 giveUp = setTimeout(back, 12000);
@@ -412,7 +413,7 @@ if (!fl || ink !== fl.classList.contains('fl-ink')) cover(ink, t);
 else { busy = true; anims.forEach(function (a) { a.playbackRate = rate; }); }
 if (!ink) run(t);
 var clock = ink ? function () { return 9; } : function () { return (anims[0].currentTime || 0) / 1000; };
-if (k.snd && !ink) score(clock, false);
+if (k.snd && !ink && !k.q) score(clock, false);
 (function wait() {
 if (!fl) return;
 var up = performance.now() - born;
@@ -2286,105 +2287,77 @@ setTimeout(give, 1500);
 }
 function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
 var SONG = (function () {
-var def = { title: '"The Long Way West" \u00b7 Night Drive', bpm: 128, ident: ['E5', 'A5', 'C6'], reel: 1, level: 1.75, beats: 374,
-grid: [0.03, 7.542, 15.059, 22.545, 30.045, 37.53, 45.024, 52.504, 59.987, 67.475, 74.938, 82.397, 89.938, 97.368, 104.665, 112.072, 119.488, 126.924, 134.279, 141.695, 149.05, 156.451, 163.879, 171.208, 173.985] };
-var CUTS = [4e5, 12e5], RATE = 16000, KEEP = 'aci_song';
-var state = 0, never = false, parts = [], got = 0, had = 0, busy = false, buf = null, secs = 0, full = false, now = null;
-function fail() { state = 3; parts = []; got = had = 0; }
+var def = { title: '"The Long Way West" \u00b7 Night Drive', bpm: 130, reel: 1, beats: 526,
+grid: [0.459, 7.927, 15.372, 22.831, 30.16, 37.407, 44.817, 52.227, 59.64, 67.048, 74.455, 81.891, 89.252, 96.882, 104.272, 111.523, 118.799, 126.192, 133.529, 140.89, 148.248, 155.571, 162.987, 170.365, 177.694, 184.892, 192.215, 199.532, 206.852, 214.152, 221.475, 228.827, 236.083, 242.567] };
+var KEEP = 'aci_song', el = null, vol = null, on = false, bad = false, waitT = 0, tried = 0, turning = false;
 function load() {
-if (state === 1 || state === 2) return decode();
-var nc = navigator.connection;
-if (never || nc && nc.saveData || navigator.deviceMemory && navigator.deviceMemory < 2) { never = true; state = 3; return; }
-state = 1;
-fetch((/\/drive\//.test(location.pathname) ? '../' : '') + 'audio/the-long-way-west.mp3').then(function (r) {
-if (!r.ok) throw r.status;
-function add(b) { parts.push(b); got += b.length; }
-function all() { state = 2; decode(); }
-if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b) { add(new Uint8Array(b)); all(); });
-var rd = r.body.getReader();
-return (function more() { return rd.read().then(function (x) { if (x.done) return all(); add(x.value); decode(); return more(); }); })();
-}).catch(fail);
+if (bad) { el = vol = null; bad = false; }
+if (!el) {
+el = new Audio(); el.preload = 'auto';
+el.onerror = function () { bad = true; };
+el.src = (/\/drive\//.test(location.pathname) ? '../' : '') + 'audio/long-way-west.mp3';
 }
-function decode() {
-if (busy || !got) return;
-var whole = state === 2, n = whole ? got : got >= CUTS[1] ? CUTS[1] : got >= CUTS[0] ? CUTS[0] : 0;
-if (n <= had) return;
-var a = new Uint8Array(n), k = 0, i, p;
-for (i = 0; k < n; i++) { p = parts[i].subarray(0, n - k); a.set(p, k); k += p.length; }
-busy = true;
-function bad() { busy = false; had = n; if (whole) fail(); else decode(); }
-try {
-(LIVE ? LIVE.ctx : new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000)).decodeAudioData(a.buffer, function (b) {
-busy = false; had = n; buf = b; full = whole; secs = whole ? b.duration : Math.min(b.duration, n / RATE - 0.3);
-if (whole) parts = []; else decode();
-if (now) now.grow();
-}, bad);
-} catch (e) { bad(); }
+if (vol || !LIVE) return;
+vol = LIVE.ctx.createGain(); vol.gain.value = 0;
+LIVE.ctx.createMediaElementSource(el).connect(vol); vol.connect(LIVE.tape); vol.connect(LIVE.tap);
+go();
 }
-function early() { if (stored()) load(); }
-if (document.prerendering) document.addEventListener('prerenderingchange', early, { once: true }); else setTimeout(early, 0);
-return {
-def: def, load: load,
-ready: function (at) { return !!buf && secs > (at || 0) + 8; },
-lost: function () { return state === 3; },
-lead: function (D, t) {
-var S = D.strip(60 / def.bpm / 4);
-S.pad(t, ['A2', 'E3', 'A3', 'C4', 'E4'].map(freq), 4.5, 1500, 1.1);
-return S;
-},
-keep: function (s) { try { sessionStorage.setItem(KEEP, s.toFixed(2) + ' ' + Date.now()); } catch (e) {} },
-take: function () {
-try {
-var v = (sessionStorage.getItem(KEEP) || '0 0').split(' '); sessionStorage.removeItem(KEEP);
-return Date.now() - v[1] < 12e4 && +v[0] < def.grid[def.grid.length - 1] - 15 ? +v[0] : 0;
-} catch (e) { return 0; }
-},
-player: function (D, S, at) {
-var c = D.ctx, g = def.grid, from = 0, src = null, vol = null, kill, end = false;
-S = S || D.strip(60 / def.bpm / 4, def.level); kill = S.kill;
-var air = c.createBiquadFilter(), pres = c.createBiquadFilter();
-air.type = 'highshelf'; air.frequency.value = 7000; air.gain.value = -3.5;
-pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.8; pres.gain.value = -3;
-air.connect(pres); pres.connect(S.drums);
-var Pl = { def: def, strip: S, n: 0, spb: 0, total: def.beats * 4 };
+function go() {
+tried = performance.now();
+var p = el.play();
+if (p && p.then) p.then(function () { if (!on) el.pause(); }, function (e) {
+if (on && e && e.name === 'NotAllowedError' && LIVE && LIVE.lost) LIVE.lost();
+});
+}
+function level(v, tau) { var t = LIVE.ctx.currentTime; vol.gain.cancelScheduledValues(t); vol.gain.setTargetAtTime(v, t, tau); }
+function begin() { on = true; level(1, 0.015); go(); }
 function time(n) {
-var i = Math.min(n >> 6, g.length - 2);
-Pl.spb = (g[i + 1] - g[i]) / (i === g.length - 2 ? Pl.total - i * 64 : 64);
-return g[i] + (n - i * 64) * Pl.spb;
+var g = def.grid, i = Math.min(n >> 6, g.length - 2), d = (g[i + 1] - g[i]) / (i === g.length - 2 ? def.beats * 4 - i * 64 : 64);
+return [g[i] + (n - i * 64) * d, d];
 }
-function needle(t, off, ramp) {
-var s = c.createBufferSource(), v = c.createGain();
-s.buffer = buf; s.connect(v); v.connect(air);
-v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + ramp);
-s.start(t, off);
-if (src) { vol.gain.setValueAtTime(1, t); vol.gain.linearRampToValueAtTime(0, t + ramp); src.stop(t + ramp + 0.01); }
-src = s; vol = v;
+function pos() { return el ? el.currentTime : 0; }
+function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now()); } catch (e) {} }
+function take() {
+try {
+var v = (sessionStorage.getItem(KEEP) || '-1 0').split(' '); sessionStorage.removeItem(KEEP);
+return Date.now() - v[1] < 12e4 ? +v[0] : -1;
+} catch (e) { return -1; }
 }
-if (at > g[0]) { var i = 0; while (g[i + 1] <= at) i++; time(i * 64); Pl.n = Math.round((i * 64 + (at - g[i]) / Pl.spb) / 16) * 16; }
-S.kill = function (t) { kill(t); end = true; if (now === Pl) now = null; try { src.stop(t + 0.5); } catch (e) {} };
-Pl.on = function () { return !!src; };
-Pl.when = function () { return from + time(Pl.n); };
-Pl.pos = function (t) { return src ? Math.max(0, t - from) : 0; };
-Pl.progress = function () { return Pl.n / Pl.total; };
-Pl.dry = function () { return !!src && !full && time(Pl.n) > secs - 1; };
-Pl.grow = function () { var t = c.currentTime + 0.12; if (src && !end && t - from < secs) needle(t, t - from, 0.02); };
-Pl.book = function (t) {
-if (!src) {
-var a = time(Pl.n); from = t - a;
-t = Math.max(c.currentTime, Pl.n ? t : t - g[0]);
-needle(t, Math.max(0, t - from), 0.004);
-if (D === LIVE) now = Pl;
-}
-Pl.n++;
-return Pl.n < Pl.total;
-};
-time(Pl.n);
-return Pl;
+document.addEventListener('visibilitychange', function () { if (on && !turning) { if (document.hidden) el.pause(); else go(); } });
+addEventListener('pagehide', function () { if (on && turning) { keep(); el.pause(); } turning = false; });
+addEventListener('pageshow', function (e) { var s; if (e.persisted && on) { s = take(); if (s >= 0) el.currentTime = s; go(); } });
+return {
+def: def, load: load, pos: pos, take: take,
+on: function () { return on; },
+bad: function () { return bad; },
+over: function () { return !!el && el.ended; },
+rewind: function () { if (el) el.currentTime = 0; },
+turn: function (v) { turning = v; },
+progress: function () { return el && el.duration ? el.currentTime / el.duration : 0; },
+start: function (from, delay) {
+load(); clearTimeout(waitT);
+if (el.ended) from = from || 0;
+if (from !== undefined && Math.abs(el.currentTime - from) > 0.02) el.currentTime = from;
+on = true; waitT = 0;
+if (delay > 0.02) waitT = setTimeout(function () { waitT = 0; begin(); }, delay * 1000); else begin();
+},
+stop: function () {
+clearTimeout(waitT); if (!on) return;
+on = false; level(0, 0.02);
+setTimeout(function () { if (!on && el) el.pause(); }, 120);
+},
+tick: function () {
+if (el.paused && !el.ended && !waitT && performance.now() - tried > 1500) go();
+var g = def.grid, p = pos(), i = 0, n, x;
+while (i < g.length - 2 && g[i + 1] <= p) i++;
+x = time(i * 64); n = Math.max(0, i * 64 + Math.floor((p - x[0]) / x[1]) + 1); x = time(n);
+return { n: n, t: LIVE.ctx.currentTime + x[0] - p, spb: x[1] };
 }
 };
 })();
 ACI.desk = {
 song: SONG,
+hush: function (v) { if (LIVE) [LIVE.sfx, LIVE.uiIn].forEach(function (g) { g.gain.setTargetAtTime(v ? 0 : g === LIVE.uiIn ? 1.1 : 1, LIVE.ctx.currentTime, 0.03); }); },
 create: make, freq: freq,
 live: function () { return LIVE; },
 open: function (o) {
@@ -6331,26 +6304,10 @@ S.lead(t, freq(tune[i][2]), tune[i][3] * spb, (tune[i][4] || 1) * (L.leadLv || 1
 if (L.shine) S.arp(t, freq(tune[i][2]) * 2, L.shine, -0.2, 1, 'bell');
 }
 }
-var SONG = DESK && DESK.song, song = null, want = false, songAt = 0, mixN = -1, lead = 0;
-function bandOn() { song = null; lead = 0; mixN = -1; scene = -1; sIB = 0; hand = false; spb = SPB; npUpdate(); }
-function songOn(t) {
-strip.kill(t); newStrip(60 / SONG.def.bpm / 4, SONG.def.level);
-song = SONG.player(desk, strip, songAt); songAt = 0; want = false; lead = 0; mixN = -1; scene = -1; npUpdate();
-}
-function songStep(t) {
-if (song.n >= song.total) { strip.end(); newStrip(); bandOn(); return false; }
-if (song.dry()) { songAt = song.pos(t); want = !SONG.lost(); strip.end(); newStrip(); bandOn(); return false; }
-if (song.n % 4 === 0 && curT >= RUNOUT) { songOut(t); return true; }
-song.book(t); radioNextT = song.when(); spb = song.spb; steps = song.n;
-return true;
-}
-function songOut(t) { runout = true; endAt = t + spb * 16; strip.crash(t, 1); leader(endAt); }
-function arm(now) {
-var bar = lead ? 2 : 16, k = lead ? 0 : (16 - sIB) % 16;
-while (radioNextT + k * spb - now < (lead ? 0.5 : 1.2)) k += bar;
-mixN = steps + k;
-var T = radioNextT + k * spb, d = Math.min(lead ? 0.5 : spb * 16, T - now - 0.03);
-if (d > 0.2) strip.rise(T - d, d, 1);
+var SONG = DESK && DESK.song, song = false;
+function bandOn() {
+song = false; scene = -1; sIB = 0; hand = false; spb = SPB; radioNextT = audioCtx.currentTime + 0.12;
+desk.hiss(true); sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.5); npUpdate();
 }
 function finale(t) {
 var S = strip, B = DRIVE.chords.B, bar = SPB * 16;
@@ -6375,24 +6332,22 @@ var LOOK = 0.34;
 function schedule() {
 if (!strip || flipping) return;
 var now = audioCtx.currentTime;
-if (song && song.on() && !runout) { while (song.when() < now && song.n < song.total) song.n++; radioNextT = song.when(); }
-if (want && SONG.lost() && !SONG.ready(songAt)) want = false;
+if (song) {
+if (SONG.bad() || SONG.over()) bandOn();
+else { var k = SONG.tick(); steps = k.n; radioNextT = k.t; spb = k.spb; return; }
+}
 if (radioNextT < now) radioNextT = now + 0.03;
 if (runout) {
 if (endAt && now >= endAt) { endAt = 0; desk.tapeStop(2); }
 if (!endAt && curT < RUNOUT - 0.04) {
-runout = false; desk.tapeBack(); desk.hiss(true); radioNextT = now + 0.12;
-if (song) { songAt = song.pos(now); if (songAt > 158) songAt = 0; songOn(now); }
-else { strip.kill(now); newStrip(); scene = -1; sIB = 0; hand = false; }
+runout = false; strip.kill(now); desk.tapeBack(); desk.hiss(true);
+newStrip();
+scene = -1; sIB = 0; hand = false; radioNextT = now + 0.12;
 }
 return;
 }
 while (!runout && radioNextT < now + LOOK) {
-if (want && mixN < 0 && SONG.ready(songAt)) arm(now);
-if (mixN >= 0 && steps >= mixN) songOn(radioNextT);
-if (song) { if (songStep(radioNextT)) continue; }
-if (lead && mixN < 0 && (now > lead || !want)) { strip.end(); newStrip(); bandOn(); }
-if (!lead) playStep(radioNextT);
+playStep(radioNextT);
 radioNextT += spb; steps++;
 sIB = (sIB + 1) % 16;
 }
@@ -6437,26 +6392,26 @@ if (use3d === 2 && !RM) traffic(P);
 }
 function npUpdate() {
 if (!npText) return;
-var s = 'NOW PLAYING: ' + (song || lead ? SONG.def : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
+var s = 'NOW PLAYING: ' + (song ? SONG.def : DRIVE).title + ' \u00b7 SKYWAVE 99.9 SIDE B';
 npText.textContent = s;
 if (npTicker) npTicker.title = s;
 }
-function newStrip(s, lv) {
-strip = desk.strip(s || SPB, lv);
+function newStrip() {
+strip = desk.strip(SPB);
 strip.drums.connect(tunSend); strip.pump.connect(tunSend);
 }
 function radioOn() {
 if (radioTimer || radioPaused) return;
 var now = audioCtx.currentTime;
-bandOn(); runout = false; endAt = 0; steps = 0; tDot = 0;
-SONG.load(); songAt = SONG.take(); want = !SONG.lost();
-if (want && !SONG.ready(songAt)) { strip = SONG.lead(desk, now + 0.1); lead = now + 3.5; spb = 15 / SONG.def.bpm; }
-else { newStrip(); if (want) { mixN = 0; } }
+newStrip(); song = false;
+scene = -1; sIB = 0; hand = false; runout = false; endAt = 0; steps = 0; tDot = 0; spb = SPB;
 lastSea = lastRoom = -1;
 radioNextT = now + 0.12;
-desk.tapeBack(); desk.hiss(true);
+var from = SONG.take();
+if (!SONG.bad()) { song = true; SONG.start(from < 0 ? undefined : from); }
+desk.tapeBack(); desk.hiss(!song);
 desk.fade(LEVEL, now, radioAuto ? 0.5 : 0.08);
-sfxBus.gain.setTargetAtTime(SFX, now, radioAuto ? 0.5 : 0.15);
+sfxBus.gain.setTargetAtTime(song ? 0 : SFX, now, radioAuto ? 0.5 : 0.15);
 radioAuto = false;
 radioTimer = setInterval(schedule, 25);
 schedule();
@@ -6468,7 +6423,8 @@ if (desk) {
 var now = audioCtx.currentTime;
 desk.fade(0, now, 0.1); desk.hiss(false);
 sfxBus.gain.setTargetAtTime(0, now, 0.1);
-if (strip) { strip.kill(now + 0.25); strip = song = null; }
+if (song) { SONG.stop(); song = false; }
+if (strip) { strip.kill(now + 0.25); strip = null; }
 }
 runout = false;
 setTimeout(function () {
@@ -6628,15 +6584,16 @@ addEventListener('aci:flip', function (e) {
 var d = e.detail;
 if (d.phase === 'out') setCruise(false, true);
 if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
-if (song && !runout) SONG.keep(song.pos(audioCtx.currentTime));
-if (runout || desk.tapeStop(0.62)) e.preventDefault();
+if (song) SONG.turn(true);
+if (song || runout || desk.tapeStop(0.62)) e.preventDefault();
 flipping = true;
 sfxBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.12);
 } else if (d.phase === 'back') {
+SONG.turn(false);
 if (desk) {
 flipping = false;
-if (!runout && desk.tapeBack() && AE.on) desk.hiss(true);
-if (AE.on) sfxBus.gain.setTargetAtTime(SFX, audioCtx.currentTime, 0.2);
+if (!song && !runout && desk.tapeBack() && AE.on) desk.hiss(true);
+if (AE.on) sfxBus.gain.setTargetAtTime(song ? 0 : SFX, audioCtx.currentTime, 0.2);
 }
 retune();
 } else if (d.phase === 'in' && !d.snd) retune();
@@ -6657,18 +6614,22 @@ ctx: audioCtx ? audioCtx.state : 'none',
 on: AE.on, wanted: audioWanted, asking: AE.asking, T: +curT.toFixed(3), target: +targetT.toFixed(3),
 scene: sceneIx, lift: lift, runout: runout, rm: RM,
 gl: use3d, v: +st3.v.toFixed(1), bass: +st3.bass.toFixed(2), parked: parked,
-song: song ? +song.pos(audioCtx.currentTime).toFixed(2) : lead ? 'lead' : '',
+song: song ? +SONG.pos().toFixed(2) : '',
 band: scene, bar: sb, hand: hand, bpm: +(15 / spb).toFixed(1), barAt: +barT.toFixed(3),
 mph: eng ? Math.round(eng.mph) : 0, gear: eng ? eng.g + 1 : 0, passes: passes
 };
 }, '__ndState');
+if (DESK && store.get('aci_song')) (function go() {
+if (document.prerendering) { document.addEventListener('prerenderingchange', go, { once: true }); return; }
+if (store.get('aci_audio') === '1') { audioWanted = true; setAudio(true, true); }
+})();
 function hot() { return !!(audioCtx && AE.on && audioCtx.state === 'running'); }
 function done(src, last) { src.onended = function () { try { last.disconnect(); } catch (e) {} }; }
-AE.blip = function () { if (hot()) DESK.ui('tick'); };
+AE.blip = function () { if (hot() && !song) DESK.ui('tick'); };
 AE.horn = function () {
 if (!hot()) return;
 var t = audioCtx.currentTime, out = G(HORN), bp = BQ('bandpass', 1200, 1);
-chain(bp, out, sfxBus); out.connect(tunIn);
+if (song) chain(bp, out, G(SFX), desk.sfx); else { chain(bp, out, sfxBus); out.connect(tunIn); }
 [[t, 0.12, ['A4', 'E5']], [t + 0.18, 0.28, ['C5', 'G5']]].forEach(function (n, j) {
 n[2].forEach(function (note, k) {
 var o = audioCtx.createOscillator(), g = G(0); o.type = 'square'; o.frequency.value = freq(note);
@@ -6878,13 +6839,13 @@ scrollTo(0, y);
 se.scrollBehavior = '';
 }
 })();
-var CRUISE_SECS = 85, SONG_SECS = 97;
+var CRUISE_SECS = 85, SONG_SECS = 96;
 function cruiseTop() { return (trackH - vh) / (song ? SONG_SECS : CRUISE_SECS); }
 var lockTo = -1, lockAt = 0, lean = 1;
 function paced() {
 var top = cruiseTop();
-if (!song || !song.on() || !cruising || runout || !audioCtx) { lockTo = -1; return top; }
-var i = clamp(Math.floor(curT + 0.0001), 0, 5), e = eta(border(i)), p = song.pos(audioCtx.currentTime);
+if (!song || !cruising) { lockTo = -1; return top; }
+var i = clamp(Math.floor(curT + 0.0001), 0, 5), e = eta(border(i)), p = SONG.pos();
 if (lockTo !== i) {
 lockTo = i; lean = 1;
 lockAt = SONG.def.grid.reduce(function (a, b) { return Math.abs(b - p - e) < Math.abs(a - p - e) ? b : a; });

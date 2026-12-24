@@ -662,123 +662,92 @@
   function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
 
   /* ------------------------------------------------------------
-     THE RECORDING (docs/sound.md). Both sides of the tape start with it.
-     It is the one file a page sends for, and only once sound has been
-     chosen. It streams: the first 25 seconds are decoded and playing while
-     the rest is still arriving, and each longer decode takes over from the
-     last one mid-note, on the same samples.
+     THE SONG (docs/sound.md, "The song"). Both sides of the tape start with
+     it, and it just plays: a media element, streamed, from its first second
+     to its last. It joins the desk after the dynamics and the tape, so
+     nothing touches it but the listener's volume and tone.
+     It is the one file a page sends for, and only once sound is chosen.
      grid is where its beats fall, in seconds, one entry every sixteen beats
-     and the last at `beats`: it was not cut to a machine's clock.
+     and the last at `beats`: the picture cuts to it, the song never moves.
      ------------------------------------------------------------ */
   var SONG = (function () {
-    var def = { title: '"The Long Way West" \u00b7 Night Drive', bpm: 128, ident: ['E5', 'A5', 'C6'], reel: 1, level: 1.75, beats: 374,
-      grid: [0.03, 7.542, 15.059, 22.545, 30.045, 37.53, 45.024, 52.504, 59.987, 67.475, 74.938, 82.397, 89.938, 97.368, 104.665, 112.072, 119.488, 126.924, 134.279, 141.695, 149.05, 156.451, 163.879, 171.208, 173.985] };
-    var CUTS = [4e5, 12e5], RATE = 16000, KEEP = 'aci_song'; /* RATE: bytes to a second */
-    var state = 0, never = false, parts = [], got = 0, had = 0, busy = false, buf = null, secs = 0, full = false, now = null; /* state: 0 not asked, 1 on its way, 2 all here, 3 not to be had */
-    function fail() { state = 3; parts = []; got = had = 0; }
-    function load() {
-      if (state === 1 || state === 2) return decode();
-      var nc = navigator.connection;
-      if (never || nc && nc.saveData || navigator.deviceMemory && navigator.deviceMemory < 2) { never = true; state = 3; return; }
-      state = 1;
-      fetch((/\/drive\//.test(location.pathname) ? '../' : '') + 'audio/the-long-way-west.mp3').then(function (r) {
-        if (!r.ok) throw r.status;
-        function add(b) { parts.push(b); got += b.length; }
-        function all() { state = 2; decode(); }
-        if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b) { add(new Uint8Array(b)); all(); });
-        var rd = r.body.getReader();
-        return (function more() { return rd.read().then(function (x) { if (x.done) return all(); add(x.value); decode(); return more(); }); })();
-      }).catch(fail);
+    var def = { title: '"The Long Way West" \u00b7 Night Drive', bpm: 130, reel: 1, beats: 526,
+      grid: [0.459, 7.927, 15.372, 22.831, 30.16, 37.407, 44.817, 52.227, 59.64, 67.048, 74.455, 81.891, 89.252, 96.882, 104.272, 111.523, 118.799, 126.192, 133.529, 140.89, 148.248, 155.571, 162.987, 170.365, 177.694, 184.892, 192.215, 199.532, 206.852, 214.152, 221.475, 228.827, 236.083, 242.567] };
+    var KEEP = 'aci_song', el = null, vol = null, on = false, bad = false, waitT = 0, tried = 0, turning = false;
+    function load() { /* inside a press where there is one: an iPhone lets an element play later only if a press has started it once */
+      if (bad) { el = vol = null; bad = false; }
+      if (!el) {
+        el = new Audio(); el.preload = 'auto';
+        el.onerror = function () { bad = true; };
+        el.src = (/\/drive\//.test(location.pathname) ? '../' : '') + 'audio/long-way-west.mp3';
+      }
+      if (vol || !LIVE) return;
+      vol = LIVE.ctx.createGain(); vol.gain.value = 0;
+      LIVE.ctx.createMediaElementSource(el).connect(vol); vol.connect(LIVE.tape); vol.connect(LIVE.tap);
+      go();
     }
-    function decode() {
-      if (busy || !got) return;
-      var whole = state === 2, n = whole ? got : got >= CUTS[1] ? CUTS[1] : got >= CUTS[0] ? CUTS[0] : 0;
-      if (n <= had) return;
-      var a = new Uint8Array(n), k = 0, i, p;
-      for (i = 0; k < n; i++) { p = parts[i].subarray(0, n - k); a.set(p, k); k += p.length; }
-      busy = true;
-      function bad() { busy = false; had = n; if (whole) fail(); else decode(); }
+    function go() {
+      tried = performance.now();
+      var p = el.play();
+      if (p && p.then) p.then(function () { if (!on) el.pause(); }, function (e) {
+        if (on && e && e.name === 'NotAllowedError' && LIVE && LIVE.lost) LIVE.lost();
+      });
+    }
+    function level(v, tau) { var t = LIVE.ctx.currentTime; vol.gain.cancelScheduledValues(t); vol.gain.setTargetAtTime(v, t, tau); }
+    function begin() { on = true; level(1, 0.015); go(); }
+    function time(n) { /* seconds into the song at sixteenth n */
+      var g = def.grid, i = Math.min(n >> 6, g.length - 2), d = (g[i + 1] - g[i]) / (i === g.length - 2 ? def.beats * 4 - i * 64 : 64);
+      return [g[i] + (n - i * 64) * d, d];
+    }
+    function pos() { return el ? el.currentTime : 0; }
+    function keep() { try { sessionStorage.setItem(KEEP, pos().toFixed(3) + ' ' + Date.now()); } catch (e) {} }
+    function take() { /* seconds, once, or -1 */
       try {
-        /* a page with no context yet (just turned over) borrows an offline one: no press is needed to decode */
-        (LIVE ? LIVE.ctx : new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000)).decodeAudioData(a.buffer, function (b) {
-          busy = false; had = n; buf = b; full = whole; secs = whole ? b.duration : Math.min(b.duration, n / RATE - 0.3);
-          if (whole) parts = []; else decode();
-          if (now) now.grow();
-        }, bad);
-      } catch (e) { bad(); }
+        var v = (sessionStorage.getItem(KEEP) || '-1 0').split(' '); sessionStorage.removeItem(KEEP);
+        return Date.now() - v[1] < 12e4 ? +v[0] : -1;
+      } catch (e) { return -1; }
     }
-    /* sound was chosen earlier this session, on this side or the other: have it ready by the time the tape is seated */
-    function early() { if (stored()) load(); }
-    if (document.prerendering) document.addEventListener('prerenderingchange', early, { once: true }); else setTimeout(early, 0);
+    /* A hidden page is silent and the song waits. Turning the tape over it
+       plays to the last moment the page has; the other side goes on from there. */
+    document.addEventListener('visibilitychange', function () { if (on && !turning) { if (document.hidden) el.pause(); else go(); } });
+    addEventListener('pagehide', function () { if (on && turning) { keep(); el.pause(); } turning = false; });
+    addEventListener('pageshow', function (e) { var s; if (e.persisted && on) { s = take(); if (s >= 0) el.currentTime = s; go(); } });
     return {
-      def: def, load: load,
-      ready: function (at) { return !!buf && secs > (at || 0) + 8; },
-      lost: function () { return state === 3; },
-      /* A held chord in its key on a strip of its own, for the seconds between the press and the song */
-      lead: function (D, t) {
-        var S = D.strip(60 / def.bpm / 4);
-        S.pad(t, ['A2', 'E3', 'A3', 'C4', 'E4'].map(freq), 4.5, 1500, 1.1);
-        return S;
+      def: def, load: load, pos: pos, take: take,
+      on: function () { return on; },
+      bad: function () { return bad; },
+      over: function () { return !!el && el.ended; },
+      rewind: function () { if (el) el.currentTime = 0; },
+      turn: function (v) { turning = v; },
+      progress: function () { return el && el.duration ? el.currentTime / el.duration : 0; },
+      /* from: seconds into it, or nothing to go on from where it stopped */
+      start: function (from, delay) {
+        load(); clearTimeout(waitT);
+        if (el.ended) from = from || 0;
+        if (from !== undefined && Math.abs(el.currentTime - from) > 0.02) el.currentTime = from;
+        on = true; waitT = 0;
+        if (delay > 0.02) waitT = setTimeout(function () { waitT = 0; begin(); }, delay * 1000); else begin();
       },
-      /* where it was when the tape was turned over: the other side takes it once */
-      keep: function (s) { try { sessionStorage.setItem(KEEP, s.toFixed(2) + ' ' + Date.now()); } catch (e) {} },
-      take: function () {
-        try {
-          var v = (sessionStorage.getItem(KEEP) || '0 0').split(' '); sessionStorage.removeItem(KEEP);
-          return Date.now() - v[1] < 12e4 && +v[0] < def.grid[def.grid.length - 1] - 15 ? +v[0] : 0;
-        } catch (e) { return 0; }
+      stop: function () {
+        clearTimeout(waitT); if (!on) return;
+        on = false; level(0, 0.02);
+        setTimeout(function () { if (!on && el) el.pause(); }, 120);
       },
-      /* The same handle as a desk's player, so a page's clock need not know
-         which kind is on. at: seconds into the song; it starts on the
-         nearest bar. The air and presence the desk gives its own records
-         are taken off first: this one is mastered already. */
-      player: function (D, S, at) {
-        var c = D.ctx, g = def.grid, from = 0, src = null, vol = null, kill, end = false;
-        S = S || D.strip(60 / def.bpm / 4, def.level); kill = S.kill;
-        var air = c.createBiquadFilter(), pres = c.createBiquadFilter();
-        air.type = 'highshelf'; air.frequency.value = 7000; air.gain.value = -3.5;
-        pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.8; pres.gain.value = -3;
-        air.connect(pres); pres.connect(S.drums);
-        var Pl = { def: def, strip: S, n: 0, spb: 0, total: def.beats * 4 };
-        function time(n) { /* seconds into the song at sixteenth n */
-          var i = Math.min(n >> 6, g.length - 2);
-          Pl.spb = (g[i + 1] - g[i]) / (i === g.length - 2 ? Pl.total - i * 64 : 64);
-          return g[i] + (n - i * 64) * Pl.spb;
-        }
-        function needle(t, off, ramp) { /* two decodes of one file are the same samples: a straight crossfade between them is silent */
-          var s = c.createBufferSource(), v = c.createGain();
-          s.buffer = buf; s.connect(v); v.connect(air);
-          v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + ramp);
-          s.start(t, off);
-          if (src) { vol.gain.setValueAtTime(1, t); vol.gain.linearRampToValueAtTime(0, t + ramp); src.stop(t + ramp + 0.01); }
-          src = s; vol = v;
-        }
-        if (at > g[0]) { var i = 0; while (g[i + 1] <= at) i++; time(i * 64); Pl.n = Math.round((i * 64 + (at - g[i]) / Pl.spb) / 16) * 16; }
-        S.kill = function (t) { kill(t); end = true; if (now === Pl) now = null; try { src.stop(t + 0.5); } catch (e) {} };
-        Pl.on = function () { return !!src; };
-        Pl.when = function () { return from + time(Pl.n); };
-        Pl.pos = function (t) { return src ? Math.max(0, t - from) : 0; };
-        Pl.progress = function () { return Pl.n / Pl.total; };
-        Pl.dry = function () { return !!src && !full && time(Pl.n) > secs - 1; };
-        Pl.grow = function () { var t = c.currentTime + 0.12; if (src && !end && t - from < secs) needle(t, t - from, 0.02); };
-        Pl.book = function (t) {
-          if (!src) {
-            var a = time(Pl.n); from = t - a;
-            t = Math.max(c.currentTime, Pl.n ? t : t - g[0]);
-            needle(t, Math.max(0, t - from), 0.004);
-            if (D === LIVE) now = Pl;
-          }
-          Pl.n++;
-          return Pl.n < Pl.total;
-        };
-        time(Pl.n);
-        return Pl;
+      /* the next sixteenth: which, when on the audio clock, and how long one is */
+      tick: function () {
+        if (el.paused && !el.ended && !waitT && performance.now() - tried > 1500) go(); /* a call or a headphone paused it */
+        var g = def.grid, p = pos(), i = 0, n, x;
+        while (i < g.length - 2 && g[i + 1] <= p) i++;
+        x = time(i * 64); n = Math.max(0, i * 64 + Math.floor((p - x[0]) / x[1]) + 1); x = time(n);
+        return { n: n, t: LIVE.ctx.currentTime + x[0] - p, spb: x[1] };
       }
     };
   })();
 
   ACI.desk = {
     song: SONG,
+    /* Hands-free playing is for the music: every key click and effect is shut out while it lasts */
+    hush: function (v) { if (LIVE) [LIVE.sfx, LIVE.uiIn].forEach(function (g) { g.gain.setTargetAtTime(v ? 0 : g === LIVE.uiIn ? 1.1 : 1, LIVE.ctx.currentTime, 0.03); }); },
     create: make, freq: freq,
     /* the page's live desk; null until open() */
     live: function () { return LIVE; },

@@ -271,7 +271,7 @@
   }
   /* The breath of hiss under the blip, shaped like the snow it belongs to */
   function hush() {
-    if (!AE.on || !audioCtx || !noiseBuf || !sfxBus) return;
+    if (!AE.on || !audioCtx || !noiseBuf || !sfxBus || songOn()) return;
     try {
       var t = audioCtx.currentTime, n = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
       n.buffer = noiseBuf; n.loop = true;
@@ -493,7 +493,7 @@
   var DESK = window.ACI && window.ACI.desk;
   var desk = null, audioCtx = null, sfxBus = null, noiseBuf = null, analyser = null;
   var radioTimer = null, radioNextT = 0, player = null;
-  var trackIdx = 0, pendingTrack = -1;
+  var trackIdx = 0;
   var autoOnAt = -1; /* when the primer (not a click) committed the radio on */
   var DUCK = 0.14;   /* how far the record drops back under the numbers station */
 
@@ -530,7 +530,7 @@
     kick: ['x......x..x.....', 'x......x..x...o.'], snare: '....x.......x...', clap: 1, hat: 'x.ocx.ocx.ocx.oc',
     bass: 'r__r..R.r.r...Rf', arp: 1, open: 0.85, pad: 3400, lead: 'hook', crash: 1
   };
-  var SONG = DESK ? DESK.song : { def: { title: '', bpm: 128, ident: [] }, load: function () {}, ready: function () { return false; }, lost: function () { return true; }, take: function () { return 0; } };
+  var SONG = DESK ? DESK.song : { def: { title: '', bpm: 130, beats: 0 } };
   var REEL = 0; /* the recording is the first record: the station starts with it (src/shared/desk.js, THE RECORDING) */
   var TRACK_DEFS = [
     SONG.def,
@@ -717,26 +717,13 @@
     src.start(t); src.stop(t + dur + 0.02);
   }
 
-  /* ---------- the recording ----------
-     It is the record the station starts with, and it may still be on its way.
-     Until it lands, `want` stays set. A press gets a held chord in the song's
-     key (lead); after LEAD seconds the next record stands in. Either way the
-     song comes in on a bar line, with a riser into it. */
-  var want = false, songAt = 0, mixN = -1, LEAD = 3.5;
-  function lead(at) {
-    var S = SONG.lead(desk, at);
-    setTrack(REEL); want = true; mixN = -1; radioNextT = at;
-    player = { lead: at + LEAD, def: curTrack, strip: S, n: 0, total: Infinity, progress: function () { return 0; }, book: function () { player.n++; } };
-    npUpdate();
+  /* The song behind a record's handle. It keeps its own time: schedule()
+     only reads where it is, so the picture can cut to it. */
+  function songPlayer() {
+    function no() {}
+    return { song: 1, def: SONG.def, n: 0, total: SONG.def.beats * 4, progress: SONG.progress, strip: { kill: SONG.stop, end: SONG.stop, arp: no } };
   }
-  function arm(now) { /* choose the line it comes in on */
-    var bar = player.lead ? 2 : 16, room = player.lead ? 0.5 : 1.2, k = player.n;
-    mixN = Math.ceil(k / bar) * bar;
-    while (radioNextT + (mixN - k) * SPB - now < room) mixN += bar;
-    mixN = Math.min(mixN, player.total);
-    var T = radioNextT + (mixN - k) * SPB, d = Math.min(player.lead ? 0.5 : SPB * 16, T - now - 0.03);
-    if (d > 0.2) player.strip.rise(T - d, d, 1);
-  }
+  function songOn() { return !!(player && player.song); }
 
   /* Put a record on, its first beat at `at` on the audio clock. A skip cuts
      the old record in 30 ms and starts the new one a breath later under the
@@ -744,14 +731,15 @@
      left to ring. */
   function spin(i, at, o) {
     o = o || {};
-    want = false;
-    if (i === REEL && !SONG.ready(songAt)) { SONG.load(); want = !SONG.lost(); i = 1; } /* not here: the next record stands in */
-    if (player) { if (o.cut || o.mix) player.strip.kill(o.mix ? at : audioCtx.currentTime); else player.strip.end(); }
-    setTrack(i); pendingTrack = mixN = -1;
-    if (i === REEL) { player = SONG.player(desk, null, songAt); songAt = 0; }
-    else player = desk.player(curTrack, { block: o.block || 0 });
-    radioNextT = at;
-    if (!o.quiet) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
+    if (i === REEL && SONG.bad()) i = 1; /* it can not be had: the station has four more */
+    if (player) { if (o.cut) player.strip.kill(audioCtx.currentTime); else player.strip.end(); }
+    setTrack(i); radioNextT = at;
+    desk.hiss(i !== REEL);
+    if (i === REEL) { player = songPlayer(); SONG.start(o.from, o.cued ? at - audioCtx.currentTime : 0); }
+    else {
+      player = desk.player(curTrack, { block: o.block || 0 });
+      if (!o.cued) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
+    }
     npUpdate();
   }
 
@@ -762,25 +750,20 @@
     /* Never schedule in the past: a skipped step is inaudible, but past-due
        notes all fire at once as a flam. Covers both tab-sleep gaps and
        main-thread stalls longer than the lookahead. */
-    if (want && !SONG.ready(songAt) && SONG.lost()) { want = false; pendingTrack = -1; emit('track'); }
-    if (player.when && player.on()) {
-      while (player.when() < now && player.n < player.total) player.n++; /* a recording does not wait for a stalled page: catch up with it */
-      radioNextT = player.when();
+    if (player.song) {
+      if (SONG.bad() || SONG.over()) spin(1, now + 0.1);
+      else { var k = SONG.tick(); player.n = k.n; radioNextT = k.t; SPB = k.spb; return; }
     }
     if (radioNextT < now) radioNextT = now + 0.03;
     /* The first seconds after a cued start are when the page itself is waking
        up (shaders, textures); a long lookahead keeps those stalls silent. */
     var ahead = now < radioFarT ? 2 : LOOK;
     while (radioNextT < now + ahead) {
-      if (want && mixN < 0 && SONG.ready(songAt)) arm(now);
-      if (mixN >= 0 && player.n >= mixN) spin(REEL, radioNextT, { mix: true, quiet: true });
-      else if (player.lead && mixN < 0 && (now > player.lead || !want)) spin(REEL, radioNextT);
-      else if (player.dry && player.dry()) { songAt = player.pos(radioNextT); spin(REEL, radioNextT); } /* the download fell behind: it picks up from here */
       /* The record has played out: the station puts the next one on at the
          very next sixteenth, under the ident. */
-      if (player.n >= player.total) spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT);
+      if (player.n >= player.total) { spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT, { from: 0 }); if (player.song) return; }
       player.book(radioNextT);
-      if (player.when) { radioNextT = player.when(); SPB = player.spb; } else radioNextT += SPB;
+      radioNextT += SPB;
     }
   }
   function npUpdate() {
@@ -794,21 +777,16 @@
   var radioPaused = false; /* tab hidden: the clock is stopped, so is the booking */
   function radioOn() {
     if (radioTimer || radioPaused) return;
-    SONG.load();
-    if (trackIdx === REEL) songAt = SONG.take();
     var now = audioCtx.currentTime, cued = !!radioCueT;
     if (cued) {
-      /* The cold open climbs in A minor: its downbeat is the song's drop.
-         If the song is not here, Chrome Horizon's first chorus takes the
-         same downbeat in the same key. */
-      spin(REEL, radioCueT, { block: TRACK_DEFS[1].cue, quiet: true });
+      /* The song starts as the film lands. If it can not be had, Chrome
+         Horizon's first chorus takes the film's downbeat, in its key. */
+      spin(REEL, radioCueT, { block: TRACK_DEFS[1].cue, cued: true, from: 0 });
       /* asked late: join the record in progress, on its grid, never off the beat */
-      while (radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
+      while (!player.song && radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
       radioCueT = 0;
       radioFarT = radioNextT + 4;
-    } else if (trackIdx === REEL && !SONG.ready(songAt) && !SONG.lost()) lead(now + 0.12);
-    else spin(trackIdx, now + 0.25, { quiet: radioAuto });
-    desk.hiss(true);
+    } else { var s = SONG.take(); spin(trackIdx, now + 0.25, { from: s < 0 ? undefined : s }); } /* off and on, or over from the other side: it goes on from where it was */
     desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
     radioAuto = false;
     radioTimer = setInterval(schedule, 25);
@@ -819,7 +797,7 @@
   dbg('skipTrack', function () {
     if (!radioTimer) return 'radio off';
     var i = (trackIdx + 1) % TRACK_DEFS.length;
-    spin(i, audioCtx.currentTime + 0.18, { cut: true });
+    spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
     return TRACK_DEFS[i].title;
   }, '__aciSkipTrack');
   function radioOff() {
@@ -1023,9 +1001,10 @@
   window.addEventListener('aci:flip', function (e) {
     var d = e.detail;
     if (d.phase === 'out' && AE.on && desk && audioCtx.state === 'running') {
-      if (player && player.pos) SONG.keep(player.pos(audioCtx.currentTime)); /* the other side picks the song up from here */
-      if (desk.tapeStop(0.62)) e.preventDefault();
+      if (songOn()) { SONG.turn(true); e.preventDefault(); } /* the song plays on, and goes on over there */
+      else if (desk.tapeStop(0.62)) e.preventDefault();
     } else if (d.phase === 'back') {
+      SONG.turn(false);
       if (desk && desk.tapeBack() && AE.on) desk.hiss(true);
       retune();
     } else if (d.phase === 'in' && !d.snd) retune();
@@ -1045,6 +1024,13 @@
     }
   });
 
+  /* Over from the other side with the song on: it goes on now, under the
+     flip, where the browser allows. Where it does not, 'in' asks again. */
+  if (DESK && store.get('aci_song')) { (function go() {
+    if (document.prerendering) { document.addEventListener('prerenderingchange', go, { once: true }); return; }
+    if (store.get('aci_audio') === '1') { audioWanted = true; setAudio(true, true); }
+  })(); }
+
   /* ---------- SFX ---------- */
   /* The machine's own noises (keys, clunks, spooling, the tuner) are the
      desk's UI kit: AE.ui(name). They need the listener's sound choice, not
@@ -1059,11 +1045,11 @@
   AE.spool = function (target) {
     if (!target || !target.getBoundingClientRect) return;
     var dy = target.getBoundingClientRect().top;
-    if (Math.abs(dy) < 40) return;
+    if (Math.abs(dy) < 40 || songOn()) return; /* moving down the page is silent under the song */
     spoolAt = performance.now();
     AE.ui(dy < 0 ? 'rew' : 'ff', { dur: Math.min(0.9, 0.3 + Math.abs(dy) / 9000) });
   };
-  AE.blip = function () { if (performance.now() - spoolAt > 500) AE.ui('blip'); };
+  AE.blip = function () { if (performance.now() - spoolAt > 500 && !songOn()) AE.ui('blip'); };
   /* The remote's keys click, wherever on the page they live: delegated, so
      no module has to remember to. */
   document.addEventListener('click', function (e) {
@@ -1990,7 +1976,7 @@
     if (itcTimer) return;
     (function sched() {
       itcTimer = setTimeout(function () {
-        if (AE.on && !document.hidden && !intercepting && radioTimer) intercept();
+        if (AE.on && !document.hidden && !intercepting && radioTimer && !songOn()) intercept(); /* nobody talks over the song */
         sched();
       }, 240000 + Math.random() * 180000);
     })();
@@ -2698,19 +2684,12 @@
        (the cold open hands over to the first record this way) */
     cue: function (when) { if (AE.on) return; radioCueT = when; audioWanted = true; setAudio(true, true); },
     tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
-    index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
+    index: function () { return trackIdx; },
     /* immediate cut to record i, from its top; safe while off (cues it for next play) */
     tune: function (i) {
       i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
-      if (radioTimer && player && i === REEL && !SONG.ready()) { /* on its way: what is on stays on until it lands */
-        if (player.lead) return;
-        SONG.load();
-        if (!SONG.lost()) { want = true; pendingTrack = REEL; emit('track'); }
-        return;
-      }
-      pendingTrack = -1;
-      if (!radioTimer || !player) { trackIdx = i; emit('track'); return; }
-      spin(i, audioCtx.currentTime + 0.18, { cut: true });
+      if (!radioTimer || !player) { if (i === REEL && trackIdx !== REEL) SONG.rewind(); trackIdx = i; emit('track'); return; }
+      spin(i, audioCtx.currentTime + 0.18, { cut: true, from: 0 });
     },
     /* how far through the record that is on, 0..1 (the deck's reels read this) */
     /* the tour's soundtrack: on, or next in line, unless it already is */
@@ -2726,11 +2705,7 @@
     bounce: function (i, cb, o) {
       o = o || {};
       var def = TRACK_DEFS[i], spb = 60 / def.bpm / 4, first = o.block || 0;
-      if (def.reel) {
-        var ro = SONG.ready() && DESK.offline(180, { rate: o.rate });
-        if (!ro) { cb(null); return; }
-        SONG.player(ro.desk).book(0.1); ro.render(cb); return;
-      }
+      if (def.reel) { cb(null); return; } /* a file: measure the file */
       var off = DESK && DESK.offline((def.form.length - first) * 64 * spb + 4, { rate: o.rate });
       if (!off) { cb(null); return; }
       var pl = off.desk.player(def, { block: first }), t = 0.1, more = true, c = off.ctx;

@@ -335,6 +335,9 @@
     if (was !== null) ss.set(k, was);
   }
 
+  /* the song plays straight through the flip: the machine keeps its noises to itself */
+  function song() { var d = window.ACI && ACI.desk; return !!(d && d.song && d.song.on()); }
+
   /* ---------- leaving ---------- */
   var navT = 0, giveUp = 0;
   function leave(href) {
@@ -353,7 +356,7 @@
     first = anims[0]; run(0);
     var clock = function () { return (first.currentTime || 0) / 1000; };
     if (tell('out', to, snd) && snd) { cut = true; radio(false); }
-    if (snd && !ink) score(clock, cut); /* the record winds itself down when the page can do it; otherwise hum it */
+    if (snd && !ink && !song()) score(clock, cut); /* the record winds itself down when the page can do it; otherwise hum it */
     navT = setTimeout(function hop() {
       /* a machine short of frames is not seated yet when this fires; give it
          a little longer, then go anyway: a click must always go somewhere */
@@ -362,7 +365,7 @@
          the scroll position by a landmark element, and measuring that on a
          shrunken page would make Back land a screen off. */
       letGo(); document.body.getBoundingClientRect();
-      ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000 / rate, ink: ink ? 1 : 0, snd: snd ? 1 : 0, k: rate }));
+      ss.set(KEY, JSON.stringify({ to: to, at: Date.now() - clock() * 1000 / rate, ink: ink ? 1 : 0, snd: snd ? 1 : 0, q: song() ? 1 : 0, k: rate }));
       ss.set('aci_flips', String(turns + 1));
       location.href = href;
       /* it never came: put the picture back rather than hold them hostage */
@@ -415,7 +418,7 @@
     else { busy = true; anims.forEach(function (a) { a.playbackRate = rate; }); } /* laid down while prerendering, before the ticket could be read */
     if (!ink) run(t);
     var clock = ink ? function () { return 9; } : function () { return (anims[0].currentTime || 0) / 1000; };
-    if (k.snd && !ink) score(clock, false);
+    if (k.snd && !ink && !k.q) score(clock, false);
     (function wait() {
       if (!fl) return;
       var up = performance.now() - born;
