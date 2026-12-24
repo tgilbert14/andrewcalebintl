@@ -2,7 +2,7 @@
 
 Retro VHS / Vice City site for [Andrew Caleb International](https://tgilbert14.github.io/andrewcalebintl/): "Go Anywhere, Meet Anyone."
 
-Two self-contained pages, one tape: Side A (`index.html`, the company) and Side B (`drive/`, Night Drive). Zero external requests: fonts, world map, music, and FX are all embedded in each page. Vanilla HTML/CSS/JS and hand-written WebGL2, no frameworks, no libraries.
+Two self-contained pages, one tape: Side A (`index.html`, the company) and Side B (`drive/`, Night Drive). Fonts, world map, synth music and FX are all embedded in each page; the one file a page sends for is the radio's recording, from this same site and only once sound is on. Vanilla HTML/CSS/JS and hand-written WebGL2, no frameworks, no libraries.
 
 ## The 3D layer
 
@@ -21,7 +21,7 @@ All of it falls back to the original CSS/SVG/2D site where WebGL2 isn't availabl
 
 - CRT boot screen, scanlines, channel-change static
 - CH 02 &middot; Fleet Simulation: a real world map (Natural Earth data) with simulated planes, boats and a satellite, hub tooltips, and a transmission log
-- ACI Skywave 99.9 FM: four original synthwave tracks synthesized in WebAudio (own tempo, key, drums, and lead per track), rotating under a station-ident sting (toggle in the corner HUD)
+- ACI Skywave 99.9 FM: four original synthwave tracks synthesized in WebAudio (own tempo, key, drums, and lead per track), plus one recording, The Long Way West, which scores the tour; all rotating under a station-ident sting (toggle in the corner HUD)
 - CH 07 &middot; ACI TEXT: a working Ceefax-style teletext service — the company pages (capabilities, engagement terms, the operator) dialed by page number, colour keys, or keyboard, with a date-seeded HUBS TODAY page and a certain page that isn't in the index
 - CH 06 &middot; The Traffic Desk: contact as a working answering machine. The message is the tape, with a TAPE REM counter, spinning reels and a VU meter; a subject, a name and the radio's codeword fold away as optional; Press Rec is a live-composed mailto carrying the day's REF number, with Open in Gmail, Open in Outlook and Copy Message beside it for a machine with no mail app, and a vCard contact card to save
 - Skywave Intercept: leave the radio on long enough and a numbers station cuts in — five two-figure groups that decode against TEXT P888 into the broadcast day's codeword (the desk knows the word)

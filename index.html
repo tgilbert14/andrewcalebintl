@@ -448,7 +448,7 @@ var touched = false, evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'], ha
 evs.forEach(function (n) { addEventListener(n, hand, { capture: true, passive: true }); });
 setTimeout(function () {
 evs.forEach(function (n) { removeEventListener(n, hand, true); });
-var b = document.getElementById('playCue') || document.getElementById('cruiseBtn');
+var b = ss.get('aci_audio') !== '0' && document.getElementById('playCue') || document.getElementById('cruiseBtn');
 if (b && !touched && !document.hidden && b.getAttribute('aria-pressed') !== 'true') b.click();
 }, 1600);
 }
@@ -3065,7 +3065,7 @@ position: absolute; left: 16px; right: 16px; top: 0; width: calc(100% - 32px); h
 .dk-band input::-moz-range-thumb { width: 4px; height: 36px; translate: 0 12px; border: 0; border-radius: 2px; background: #ff3b62; box-shadow: 0 0 12px #ff2d78, 0 0 30px 5px rgba(255,45,120,.5); }
 .dk-band input:focus { outline: none; }
 .dk-band:has(input:focus-visible) { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
-.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dk-recs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .dk-rec {
 display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; cursor: pointer;
 min-height: 76px; padding: 10px 14px 8px; border-radius: 7px; color: var(--chrome);
@@ -3101,6 +3101,7 @@ html.rm .dk-key { transition: none; }
 .dk-panel { grid-template-columns: minmax(0, 1fr) auto; }
 .dk-dial { grid-column: 1 / -1; }
 .dk-recs { grid-template-columns: 1fr 1fr; }
+.dk-rec:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
 .dk-stage { height: clamp(400px, 158vw, 86vh); height: clamp(400px, min(158vw, calc(100svh - 300px)), 86svh); }
@@ -3505,6 +3506,26 @@ transition: opacity .3s ease, translate .3s ease, visibility 0s .3s;
 }
 html.sw-dock .hud .pk--mini { opacity: 1; visibility: inherit; translate: none; transition: opacity .3s ease, translate .3s ease; }
 html.rm .hud .pk--mini { transition: none; }
+.sw-next { display: none; }
+html.sw-held:not(.rm) .sw-next {
+display: inline-flex; align-items: center; gap: 9px; min-height: var(--h-key, 44px); padding: 2px 16px 0;
+pointer-events: auto; cursor: pointer; white-space: nowrap;
+font-family: var(--font-osd); font-size: var(--fs-osd); letter-spacing: .1em; text-transform: uppercase;
+color: var(--void); background: var(--osd-amber); border: 1px solid var(--osd-amber); border-radius: 6px;
+box-shadow: 0 0 20px rgba(255,204,0,.45); animation: swnext .5s cubic-bezier(.16,.84,.3,1);
+}
+.sw-next i { border: 6px solid transparent; border-left: 10px solid currentColor; border-right: 0; translate: 0 -1px; }
+.sw-next em { font-style: normal; padding-left: 9px; border-left: 1px solid rgba(10,2,28,.45); }
+.sw-next:hover { background: #fff !important; border-color: #fff !important; }
+.sw-next:focus-visible { outline: 2px solid var(--signal-cyan); outline-offset: 3px; }
+.sw-next:active { scale: .97; filter: brightness(.84); }
+@keyframes swnext { from { opacity: 0; translate: 0 14px; } }
+@media (min-width: 641px) { html.sw-held .hud .np:not(.itc) { max-width: min(60ch, calc(100vw - 660px)); } }
+@media (max-width: 879px) { html.sw-held .sw-next em { display: none; } }
+@media (max-width: 640px) {
+html.sw-held .hud .tr { visibility: hidden; }
+html.sw-held:not(.rm) .sw-next { padding-inline: 13px; letter-spacing: .05em; }
+}
 .sw {
 position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
 width: 100%; height: 100%; max-width: none; max-height: none;
@@ -3933,6 +3954,8 @@ document.documentElement.classList.add('js');
          that it leaves with the row, and it comes first so a keyboard
          reaches it first. -->
     <button type="button" id="playMini" class="pk pk--mini" data-pk-for="heroPlay" data-pk-tag="(max-width: 1279px)" data-pk-title="Play the tape" data-pk-line="80 sec &middot; sound on" aria-label="Play the whole tape: an 80 second hands-free tour, sound on">Play the tape</button>
+    <!-- Carry on with the tour from where a hand stopped it (src/fx/show.js: html.sw-held) -->
+    <button type="button" id="goOn" class="sw-next"><i aria-hidden="true"></i><span>Continue</span><em></em></button>
     <button class="audio-btn" id="fxBtn" aria-pressed="false" aria-label="Toggle visual effects">FX [On]</button>
     <!-- the Remote sits between the two switches: FX off takes the motion away, and should not be one slip from the radio -->
     <button class="audio-btn" id="remoteBtn" popovertarget="remote" aria-label="Open remote control">Remote</button>
@@ -4542,7 +4565,7 @@ document.documentElement.classList.add('js');
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
   <h2 class="section-title">ACI Skywave 99.9 FM</h2>
-  <p class="section-kicker">Original records, synthesized live on this machine while you listen. No samples, no label, no request line.</p>
+  <p class="section-kicker">Four records synthesized live on this machine while you listen, and one cut on tape. No label, no request line.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
@@ -4570,7 +4593,7 @@ document.documentElement.classList.add('js');
       <label class="dk-dial-l" for="dkTune">Tuning <span>dial marked in beats per minute</span></label>
       <div class="dk-band">
         <div class="dk-marks" id="dkMarks" aria-hidden="true"></div>
-        <input type="range" id="dkTune" min="80" max="122" step="0.1" value="102">
+        <input type="range" id="dkTune" min="80" max="132" step="0.1" value="102">
       </div>
     </div>
     <div class="dk-tone" role="group" aria-label="Volume and tone">
@@ -6131,7 +6154,9 @@ V: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xcx.xcx.xcx.xc
 C: OW_C,
 B: { prog: ['A#add9', 'A#add9', 'Fadd9', 'Fadd9'], pad: 1500, arp: 0.6, open: [0.3, 1], bass: 'r_______________', bassLv: 0.8, lead: 'call', fill: 1, hat: ['', '', 'c.c.c.c.c.c.c.c.', 'c.c.c.c.c.c.c.c.'] },
 D: also(OW_C, { shine: 0.9, leadLv: 1.15, padLv: 1.25, arp: 1.15, bassLv: 1.1 })
-} }
+} },
+{ title: '"The Long Way West" · Night Drive', bpm: 128, ident: ['E5', 'A5', 'C6'], reel: 1, level: 1.75, beats: 374,
+grid: [0.03, 7.542, 15.059, 22.545, 30.045, 37.53, 45.024, 52.504, 59.987, 67.475, 74.938, 82.397, 89.938, 97.368, 104.665, 112.072, 119.488, 126.924, 134.279, 141.695, 149.05, 156.451, 163.879, 171.208, 173.985] }
 ];
 var curTrack = TRACK_DEFS[0];
 var SPB = 60 / curTrack.bpm / 4;
@@ -6161,11 +6186,58 @@ g.gain.exponentialRampToValueAtTime(0.001, t + dur);
 src.connect(f); f.connect(g); g.connect(dest || sfxBus);
 src.start(t); src.stop(t + dur + 0.02);
 }
+var REEL = TRACK_DEFS.length - 1, reelBytes = null, reelBuf = null, reelState = 0;
+function reel() {
+if (!reelState) {
+var nc = navigator.connection;
+if (nc && nc.saveData || navigator.deviceMemory && navigator.deviceMemory < 2) { reelState = 3; reelLost(); return; }
+reelState = 1;
+fetch('audio/the-long-way-west.mp3').then(function (r) { if (!r.ok) throw r.status; return r.arrayBuffer(); })
+.then(function (b) { reelBytes = b; reel(); }).catch(function () { reelState = 0; reelLost(); });
+return;
+}
+if (!reelBytes || !audioCtx) return;
+var b = reelBytes; reelBytes = null;
+try {
+audioCtx.decodeAudioData(b, function (buf) {
+reelBuf = buf; reelState = 2;
+if (pendingTrack === REEL) { if (radioTimer) spin(REEL, audioCtx.currentTime + 0.18, { cut: true }); else { setTrack(REEL); pendingTrack = -1; emit('track'); } }
+emit('reel');
+}, function () { reelState = 3; reelLost(); });
+} catch (e) { reelState = 3; reelLost(); }
+}
+function reelLost() { if (pendingTrack === REEL) { pendingTrack = -1; emit('track'); } }
+function reelPlayer(d, buf, def) {
+var c = d.ctx || audioCtx, S = d.strip(60 / def.bpm / 4, def.level), src = c.createBufferSource(), a = c.createBiquadFilter(), p = c.createBiquadFilter();
+a.type = 'highshelf'; a.frequency.value = 7000; a.gain.value = -3.5;
+p.type = 'peaking'; p.frequency.value = 3200; p.Q.value = 0.8; p.gain.value = -3;
+src.buffer = buf; src.connect(a); a.connect(p); p.connect(S.drums);
+var g = def.grid, from = 0, kill = S.kill, Pl = { def: def, strip: S, n: 0, total: def.beats * 4 };
+function time(n) {
+var i = Math.min(n >> 6, g.length - 2), span = i === g.length - 2 ? Pl.total - i * 64 : 64;
+Pl.spb = (g[i + 1] - g[i]) / span;
+return g[i] + (n - i * 64) * Pl.spb;
+}
+S.kill = function (t) { kill(t); try { src.stop(t + 0.5); } catch (e) {} };
+Pl.when = function () { return from + time(Pl.n); };
+Pl.progress = function () { return Pl.n / Pl.total; };
+Pl.book = function (t) {
+if (!Pl.n) { from = Math.max(c.currentTime, t - g[0]); src.start(from); }
+Pl.n++;
+return Pl.n < Pl.total;
+};
+time(0);
+return Pl;
+}
 function spin(i, at, o) {
 o = o || {};
+if (i === REEL && !reelBuf) {
+if (reelState === 3) i = 0;
+else { reel(); o.wait = 1; i = trackIdx === REEL ? 0 : (trackIdx + 1) % REEL; }
+}
 if (player) { if (o.cut) player.strip.kill(audioCtx.currentTime); else player.strip.end(); }
-setTrack(i); pendingTrack = -1;
-player = desk.player(curTrack, { block: o.block || 0 });
+setTrack(i); pendingTrack = o.wait ? REEL : -1;
+player = i === REEL ? reelPlayer(desk, reelBuf, curTrack) : desk.player(curTrack, { block: o.block || 0 });
 radioNextT = at;
 if (!o.quiet) desk.ident(Math.max(audioCtx.currentTime + 0.01, at - 0.12), curTrack.ident.map(freq), SPB);
 npUpdate();
@@ -6174,12 +6246,16 @@ var LOOK = 0.3;
 function schedule() {
 if (!player) return;
 var now = audioCtx.currentTime;
+if (player.when && player.n) {
+while (player.when() < now && player.n < player.total) player.n++;
+radioNextT = player.when();
+}
 if (radioNextT < now) radioNextT = now + 0.03;
 var ahead = now < radioFarT ? 2 : LOOK;
 while (radioNextT < now + ahead) {
 if (player.n >= player.total) spin((trackIdx + 1) % TRACK_DEFS.length, radioNextT);
 player.book(radioNextT);
-radioNextT += SPB;
+if (player.when) { radioNextT = player.when(); SPB = player.spb; } else radioNextT += SPB;
 }
 }
 function npUpdate() {
@@ -6193,13 +6269,14 @@ var radioAuto = false;
 var radioPaused = false;
 function radioOn() {
 if (radioTimer || radioPaused) return;
+reel();
 var now = audioCtx.currentTime, cued = !!radioCueT;
 if (cued) {
 spin(0, radioCueT, { block: TRACK_DEFS[0].cue, quiet: true });
 while (radioNextT < now + 0.06 && player.n < player.total - 1) { radioNextT += SPB; player.n++; }
 radioCueT = 0;
 radioFarT = radioNextT + 4;
-} else spin(trackIdx, now + 0.25);
+} else { var wish = pendingTrack; spin(trackIdx, now + 0.25); if (wish === REEL && !reelBuf && reelState !== 3) pendingTrack = REEL; }
 desk.hiss(true);
 desk.fade(intercepting ? DUCK : 1, now, cued ? 0.03 : radioAuto ? 0.5 : 0.08);
 radioAuto = false;
@@ -7762,8 +7839,19 @@ tracks: TRACK_DEFS.map(function (t) { return { title: t.title, bpm: t.bpm }; }),
 index: function () { return pendingTrack >= 0 ? pendingTrack : trackIdx; },
 tune: function (i) {
 i = ((i % TRACK_DEFS.length) + TRACK_DEFS.length) % TRACK_DEFS.length;
+if (i === REEL && !reelBuf) {
+if (reelState === 3) return;
+pendingTrack = REEL; reel(); emit('track'); return;
+}
+pendingTrack = -1;
 if (!radioTimer || !player) { trackIdx = i; emit('track'); return; }
 spin(i, audioCtx.currentTime + 0.18, { cut: true });
+},
+reel: reel,
+feature: function () {
+if (!reelBuf) return false;
+if (!radioTimer) setTrack(REEL); else if (trackIdx !== REEL) ACI.radio.tune(REEL);
+return true;
 },
 progress: function () { return player ? player.progress() : 0; },
 vol: function (v) { return DESK ? DESK.vol(v) : 0.8; },
@@ -7771,6 +7859,11 @@ tone: function (b, t) { return DESK ? DESK.tone(b, t) : [0, 0]; },
 bounce: function (i, cb, o) {
 o = o || {};
 var def = TRACK_DEFS[i], spb = 60 / def.bpm / 4, first = o.block || 0;
+if (def.reel) {
+var ro = reelBuf && DESK.offline(reelBuf.duration + 1, { rate: o.rate });
+if (!ro) { cb(null); return; }
+reelPlayer(ro.desk, reelBuf, def).book(0.1); ro.render(cb); return;
+}
 var off = DESK && DESK.offline((def.form.length - first) * 64 * spb + 4, { rate: o.rate });
 if (!off) { cb(null); return; }
 var pl = off.desk.player(def, { block: first }), t = 0.1, more = true, c = off.ctx;
@@ -9369,6 +9462,7 @@ function sound() {
 if (!want) wantT = performance.now();
 ACI.store.set('aci_audio', '1');
 arm();
+if (ACI.radio && ACI.radio.reel) ACI.radio.reel();
 if (ACI.desk) ACI.desk.sound(true);
 answer();
 }
@@ -11194,7 +11288,7 @@ var TR = R.tracks.map(function (t) {
 var m = /^"?(.*?)"?\s*·\s*(.*)$/.exec(t.title) || [0, t.title, 'ACI Skywave'];
 return { title: m[1], artist: m[2], bpm: t.bpm };
 });
-var LO = 80, HI = 122, LOCK = 1.1;
+var LO = 80, HI = 132, LOCK = 1.1;
 var clamp = function (x, a, b) { return x < a ? a : x > b ? b : x; };
 var mix = function (a, b, t) { return a + (b - a) * t; };
 var smooth = function (a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -13960,37 +14054,37 @@ var wall = function () { return !!(ACI.feeds && ACI.feeds.ready()); };
 var tube = function () { return wall() && ACI.feeds.open(); };
 var cab = function () { return !!(ACI.arcade && ACI.arcade.ready()); };
 return [
-{ when: function () { return scrollY > 4; }, run: go('#top'), d: 0 },
+{ to: '#top', as: 'Signal', when: function () { return scrollY > 4; }, run: go('#top'), d: 0 },
 { d: 4.4, k: 'Andrew Caleb International', cap: 'An international prospecting company. Go anywhere, meet anyone.' },
-{ run: go('#fleetFrame'), d: 0.2 },
+{ to: '#fleetFrame', as: 'Fleet', run: go('#fleetFrame'), d: 0.2 },
 { d: 2.6, k: 'Go anywhere', cap: 'Pick a place. We go, we look, we come back with names.' },
 { run: function () { if (globe()) ACI.globe.fly(47, -19); else flat(47, -19); }, d: 4.6, k: 'Fleet simulation', cap: 'Point at the map and the nearest station answers.' },
-{ run: function () { if (ACI.globe) ACI.globe.close(); return go('#ethos')(); }, d: 0.2 },
+{ to: '#ethos', as: 'What we do', run: function () { if (ACI.globe) ACI.globe.close(); return go('#ethos')(); }, d: 0.2 },
 { d: 4.2, k: 'What we do', cap: 'You name the target. We name the holder and the terms.' },
-{ when: function () { return !!$('.work-run'); }, run: slide('.work-run'), d: 3.8, k: 'How an engagement runs', cap: 'The brief. The sweep. The findings. The close.' },
-{ run: go('.monitors'), d: 0.2 },
+{ to: '.work-run', as: 'How it runs', when: function () { return !!$('.work-run'); }, run: slide('.work-run'), d: 3.8, k: 'How an engagement runs', cap: 'The brief. The sweep. The findings. The close.' },
+{ to: '.monitors', as: 'Ventures', run: go('.monitors'), d: 0.2 },
 { d: 2.4, k: 'Ventures', cap: 'One is on the air. The rest are warming up.' },
 { when: wall, gl: 1, run: function () { say(); ACI.feeds.tune(0); setTimeout(raise, 60); setTimeout(raise, 900); }, d: 4.4 },
 { when: tube, gl: 1, run: function () { ACI.feeds.shut(); }, d: 1.4 },
-{ run: go('#opFeed'), d: 0.2 },
+{ to: '#opFeed', as: 'The Operator', run: go('#opFeed'), d: 0.2 },
 { d: 3.6, k: 'The Operator', cap: 'The call you make when the opportunity is real but the path to it is not.' },
 { run: function () { $('#opFeed').click(); }, d: 2.2, grid: 4 },
-{ run: function () { try { if (ACI.arcade && ACI.arcade.warm) ACI.arcade.warm(); } catch (e) {} return go('.tape-card')(); }, d: 0.2 },
+{ to: '.tape-card', as: 'Contact', run: function () { try { if (ACI.arcade && ACI.arcade.warm) ACI.arcade.warm(); } catch (e) {} return go('.tape-card')(); }, d: 0.2 },
 { d: 3, k: 'Transmission', cap: 'One message is enough. All transmissions answered.' },
-{ run: go('.tt-set'), d: 0.2 },
+{ to: '.tt-set', as: 'ACI Text', run: go('.tt-set'), d: 0.2 },
 { d: 2, k: 'ACI Text', cap: 'The company pages, broadcast the 1986 way.' },
 { run: function () { owed = ['2', '0', '0']; dial('2')(); }, d: 0.55, grid: 4 },
 { run: dial('0'), d: 0.55, grid: 4 },
 { run: dial('0'), d: 4.2, k: 'Page 200', cap: 'Capabilities. These pages are the paperwork.' },
-{ run: go('#dkStage'), d: 0.2 },
-{ d: 2.8, k: 'Skywave 99.9', cap: 'Synthesized live on this machine while you listen.' },
-{ run: function () { press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
-{ when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
+{ to: '#dkStage', as: 'Radio', run: go('#dkStage'), d: 0.2 },
+{ d: 2.8, k: 'Skywave 99.9', cap: 'The station\'s own records, all night.' },
+{ run: function () { if (scored || ACI.radio.index() !== rec) return; press($('#dkNext')); setTimeout(function () { if (on) say('Next record', record()); }, 500); }, d: 5 },
+{ to: '#arStage', as: 'Arcade', when: cab, gl: 2, run: go('#arStage'), d: 0.2 },
 { when: cab, gl: 2, run: function () { ACI.arcade.demo(true); }, d: 8, k: 'Night Courier', cap: 'The cabinet has the stick.' },
-{ run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
+{ to: '.foot-cta', as: 'Finale', run: function () { if (ACI.arcade) ACI.arcade.demo(false); return go($('.foot-cta') ? '.foot-cta' : '.footer')(); }, d: 0.4 },
 { d: 10, k: 'The line is open', cap: 'Make contact now, or stay for Side B.', ask: true },
 { d: 1.2, run: function () { say(); } },
-{ d: 0, run: flip }
+{ as: 'Side B', d: 0, run: flip }
 ];
 }
 function flip() {
@@ -14025,6 +14119,38 @@ root.classList.toggle('sw-dock', want);
 }
 function inFrame() { var r = key.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; }
 function door() { if (ACI.rm()) ACI.radio.set(true); else start(); }
+var goOn = $('#goOn'), heldAt = -1, upNext = -1, rec = -1, scored = false, scorable = false, stoppedAt = 0, lookT = 0;
+function look() {
+lookT = 0;
+if (heldAt < 0) return;
+var from = 0, i, el;
+for (i = 0; i < cues.length; i++) {
+if (!cues[i].to || !(el = $(cues[i].to))) continue;
+if (i < heldAt || (i === heldAt && i === 0) || el.getBoundingClientRect().top < innerHeight * 0.6) from = i;
+}
+for (i = from + 1; i < cues.length; i++) {
+if (cues[i].as && lit[cues[i].gl || 0] && (cues[i].gl !== 2 || cues[i].when())) break;
+}
+if (i === upNext || i >= cues.length) return;
+upNext = i;
+goOn.querySelector('em').textContent = cues[i].as;
+goOn.setAttribute('aria-label', 'Continue the tour. Next: ' + cues[i].as);
+}
+function peek() { if (!lookT) lookT = setTimeout(look, 150); }
+function hold(cue) {
+if (!goOn) return;
+heldAt = cue; upNext = -1;
+removeEventListener('scroll', peek);
+if (cue >= 0) { look(); addEventListener('scroll', peek, { passive: true }); }
+root.classList.toggle('sw-held', cue >= 0);
+}
+if (goOn) goOn.addEventListener('click', function () {
+if (performance.now() - stoppedAt < 600) return;
+look();
+var i = upNext;
+if (i < 0) return;
+if (cues[i].to) start(i); else { hold(-1); flip(); }
+});
 var lit = [true];
 function next() {
 if (!on) return;
@@ -14034,6 +14160,7 @@ if (c.when && !c.when()) { done += c.d; next(); return; }
 var trip = 0, left = est(c);
 for (var j = at; j < cues.length; j++) if (lit[cues[j].gl || 0]) left += est(cues[j]);
 endAt = performance.now() + left * 1000; tick();
+if (c.to && scorable && !scored && at > 1 && ACI.radio.on() && ACI.radio.index() === rec) scored = ACI.radio.feature();
 try { trip = c.run && c.run() || 0; } catch (e) { if (ACI.GL) ACI.GL.oops('show', e); }
 if (!on) return;
 asking = !!c.ask;
@@ -14044,28 +14171,33 @@ bar.style.transitionDuration = Math.round(ms) + 'ms';
 bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(4) + ')';
 clearTimeout(timer); timer = setTimeout(next, ms);
 }
-function start() {
+function start(from) {
 if (on || ACI.rm()) return;
-on = true; at = 0; done = 0; t0 = performance.now(); owed = null;
+from = from > 0 ? from : 0;
+hold(-1);
+on = true; at = from; done = 0; t0 = performance.now(); owed = null;
+if (!from) scored = ACI.radio.feature();
+scorable = !from;
+if (!from) rec = ACI.radio.index();
 if (PK && key) { PK.latch(key, true); PK.gone(key, true); }
 dock();
 cues = write();
 lit = tubes();
-total = cues.reduce(function (s, c) { return lit[c.gl || 0] ? s + est(c) : s; }, 0);
-endAt = performance.now() + total * 1000; tick();
+var sum = function (s, c) { return lit[c.gl || 0] ? s + est(c) : s; };
+total = cues.reduce(sum, 0); done = cues.slice(0, from).reduce(sum, 0);
+endAt = performance.now() + (total - done) * 1000; tick();
 clearInterval(clockT); clockT = setInterval(tick, 500);
 try { $('#remote').hidePopover(); } catch (e) {}
-ACI.store.set('aci_audio', '1');
-ACI.radio.set(true);
+if (!from || ACI.store.get('aci_audio') === '1') { ACI.store.set('aci_audio', '1'); if (!ACI.radio.on()) ACI.radio.set(true); }
 root.classList.add('sw-on');
 document.body.appendChild(ui); raise();
-bar.style.transition = 'none'; bar.style.transform = 'scaleX(0)'; void bar.offsetWidth; bar.style.transition = '';
+bar.style.transition = 'none'; bar.style.transform = 'scaleX(' + (done / total).toFixed(4) + ')'; void bar.offsetWidth; bar.style.transition = '';
 try { stopKey.focus({ preventScroll: true }); } catch (e) {}
 try { navigator.wakeLock.request('screen').then(function (l) { if (on) lock = l; else l.release(); }, function () {}); } catch (e) {}
 ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, hand, { capture: true, passive: true }); });
 addEventListener('pointermove', stir, { passive: true }); stir();
 ACI.emit('show', true);
-timer = setTimeout(next, 350);
+timer = setTimeout(next, from ? 60 : 350);
 }
 function stop(leaving) {
 if (!on) return;
@@ -14086,7 +14218,9 @@ if (lock) { try { lock.release(); } catch (e) {} lock = null; }
 played = true; ACI.store.set('aci_toured', '1'); root.classList.add('sw-played');
 if (PK && key) { PK.gone(key, false); PK.latch(key, false); }
 name(); dock();
-if (held && !leaving && key) try { key.focus({ preventScroll: true }); } catch (e) {}
+stoppedAt = performance.now();
+if (!leaving) hold(Math.max(0, at - 1));
+if (held && !leaving && (goOn || key)) try { (goOn || key).focus({ preventScroll: true }); } catch (e) {}
 ACI.emit('show', false);
 }
 function hand(e) {
@@ -14105,7 +14239,7 @@ addEventListener('click', eat, true);
 }
 function stir() { root.classList.remove('sw-idle'); clearTimeout(idleT); idleT = setTimeout(function () { root.classList.add('sw-idle'); }, 2200); }
 stopKey.addEventListener('click', function () { stop(); });
-doors.forEach(function (b) { b.addEventListener('click', b === key ? door : start); });
+doors.forEach(function (b) { b.addEventListener('click', b === key ? door : function () { start(); }); });
 document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
 addEventListener('pagehide', function () { stop(); });
 ACI.on('fx', function () { if (ACI.rm()) stop(); name(); dock(); });

@@ -1041,6 +1041,7 @@
     if (!want) wantT = performance.now();
     ACI.store.set('aci_audio', '1');
     arm();
+    if (ACI.radio && ACI.radio.reel) ACI.radio.reel(); /* the recording has the length of the film to arrive */
     if (ACI.desk) ACI.desk.sound(true); /* said outright: where storage is blocked the desk has nothing else to go by */
     answer();
   }

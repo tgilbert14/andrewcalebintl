@@ -459,7 +459,8 @@
     evs.forEach(function (n) { addEventListener(n, hand, { capture: true, passive: true }); });
     setTimeout(function () {
       evs.forEach(function (n) { removeEventListener(n, hand, true); });
-      var b = document.getElementById('playCue') || document.getElementById('cruiseBtn');
+      /* Play is a sound door; a radio they turned off stays off, so then it is Auto Drive */
+      var b = ss.get('aci_audio') !== '0' && document.getElementById('playCue') || document.getElementById('cruiseBtn');
       if (b && !touched && !document.hidden && b.getAttribute('aria-pressed') !== 'true') b.click();
     }, 1600);
   }
