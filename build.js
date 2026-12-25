@@ -485,7 +485,7 @@ ${pages.map(p => `  <url><loc>${p.url}</loc></url>`).join('\n')}
 // The pictures tools/og.js cuts. The build never makes them; it only knows
 // their names, so --check can say when a tag points at nothing.
 // the station's songs: the only files a page may send for (see fetches)
-const SONG_FILES = ['wherever-youre-calling-from', 'i-stole-the-sunrise', 'long-way-west-remix', 'call-me-from-tokyo', 'nobody-turned-me-off', 'leave-the-summer-on'].map(f => `audio/${f}.mp3`), SONG_KB = 7000;
+const SONG_FILES = ['long-way-west-remix', 'call-me-from-tokyo', 'nobody-turned-me-off', 'leave-the-summer-on'].map(f => `audio/${f}.mp3`), SONG_KB = 7000;
 const PICTURES = pages.flatMap(p => ['og.jpg', 'icon-192.png', 'apple-touch-icon.png'].map(f => path.join(path.dirname(p.file), f)));
 
 const ROOT = process.env.OUT ? path.resolve(process.env.OUT) : __dirname;

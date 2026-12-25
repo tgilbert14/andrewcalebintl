@@ -4620,12 +4620,12 @@ document.documentElement.classList.add('js');
 <section class="channel" id="deck" data-ch="CH 08" data-name="SKYWAVE DECK" data-accent="#00f2ff">
   <span class="ch-tab">CH 08 &middot; Skywave Deck</span>
   <h2 class="section-title">ACI Skywave 99.9 FM</h2>
-  <p class="section-kicker">Six songs, one night. The order changes every visit, and you can skip any of them. No label, no DJ.</p>
+  <p class="section-kicker">Four songs, one night. The order changes every visit, and you can skip any of them. No label, no DJ.</p>
   <div class="dk-stage" id="dkStage">
     <canvas class="dk-2d" id="dk2d" aria-hidden="true"></canvas>
     <canvas class="dk-gl" id="dkGl" aria-hidden="true"></canvas>
     <div class="dk-tape" id="dkTape" aria-hidden="true">
-      <div class="dk-label"><b id="dkTapeTitle">Wherever You're Calling From</b><i id="dkTapeArtist">Up Anyway</i></div>
+      <div class="dk-label"><b id="dkTapeTitle">The Long Way West</b><i id="dkTapeArtist">Night Drive Remix</i></div>
       <div class="dk-window">
         <span class="dk-reel dk-l"><span class="dk-hub"></span></span>
         <span class="dk-reel dk-r"><span class="dk-hub"></span></span>
@@ -4636,8 +4636,8 @@ document.documentElement.classList.add('js');
   <div class="dk-panel" id="dkPanel" role="group" aria-label="Skywave Deck controls">
     <div class="dk-now">
       <span class="dk-state osd" id="dkState" aria-hidden="true">Standby</span>
-      <p class="dk-title" id="dkTitle">Wherever You're Calling From</p>
-      <p class="dk-artist" id="dkArtist">Up Anyway</p>
+      <p class="dk-title" id="dkTitle">The Long Way West</p>
+      <p class="dk-artist" id="dkArtist">Night Drive Remix</p>
     </div>
     <div class="dk-transport">
       <button type="button" class="dk-key" id="dkPrev" aria-label="Previous song"><span aria-hidden="true">&#9664;&#9664;</span><i>Prev</i></button>
@@ -5351,10 +5351,6 @@ setTimeout(give, 1500);
 function stored() { try { return sessionStorage.getItem('aci_audio') === '1'; } catch (e) { return false; } }
 var SONG = (function () {
 var defs = [
-{ title: "\"Wherever You're Calling From\" \u00b7 Up Anyway", bpm: 120, src: 'audio/wherever-youre-calling-from.mp3', beats: 484,
-grid: [0.19, 8.24, 16.24, 24.29, 32.29, 40.32, 48.33, 56.36, 64.39, 72.4, 80.41, 88.42, 96.41, 104.44, 112.42, 120.42, 128.43, 136.43, 144.41, 152.38, 160.38, 168.38, 176.37, 184.4, 192.4, 200.37, 208.38, 216.32, 224.32, 232.28, 240.22, 242.24] },
-{ title: "\"I Stole the Sunrise\" \u00b7 Ocean Drive", bpm: 114, src: 'audio/i-stole-the-sunrise.mp3', beats: 505,
-grid: [0.19, 8.68, 17.19, 25.67, 34.15, 42.63, 51.07, 59.53, 67.96, 76.39, 84.79, 93.18, 101.58, 109.99, 118.38, 126.78, 135.16, 143.55, 151.94, 160.32, 168.7, 177.06, 185.44, 193.83, 202.23, 210.63, 219.03, 227.43, 235.82, 244.22, 252.62, 261.05, 265.78] },
 { title: "\"The Long Way West\" \u00b7 Night Drive Remix", bpm: 132, src: 'audio/long-way-west-remix.mp3', beats: 504,
 grid: [0.67, 7.95, 15.16, 22.27, 29.54, 36.8, 44.07, 51.36, 58.62, 65.9, 73.15, 80.42, 87.65, 94.94, 102.15, 109.43, 116.67, 123.9, 131.11, 138.36, 145.56, 152.74, 159.95, 167.27, 174.49, 181.56, 188.76, 195.94, 203.12, 210.31, 217.49, 224.63, 228.15] },
 { title: "\"Call Me From Tokyo\" \u00b7 Gate Eleven", bpm: 136, src: 'audio/call-me-from-tokyo.mp3', beats: 426,
