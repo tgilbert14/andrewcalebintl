@@ -914,6 +914,16 @@ engine's energy sits under 60 Hz (33% under boost), where no laptop or
 phone plays and the compressors still pay for it; at the saws' pitch none
 does, and the engine reads 1.0 dB louder alone (0.3 under boost).
 
+## The transmission
+
+`src/shared/tx.js` and `tx.css`, on both sides. The station has one picture: the video for "Nobody Turned Me Off" (`video/nobody-turned-me-off.mp4`, 720p, about 25 MB, declared in `VIDEO_FILES` in `build.js` and held to `VIDEO_KB`). It is the second and last kind of file a page may send for, and only on a press.
+
+- The tag (`.tx-tag`) shows while that song is the one on and the radio is playing (`ACI.desk.song.on()` and `.at()`, read every 700 ms), placed above the row the radio's key stands in.
+- A press, or any `[data-tx]` button (Side B's end card has one, hidden until the script runs), opens the set: static on a canvas until the video is playing, then the video under scan lines.
+- The video carries its own sound through its own element, not through the desk. The radio is switched off by a click on its own key first, and switched back on the same way afterwards if it was on, so each side's radio keeps its own state.
+- It ends by itself when the video does, or on Esc, or on Back to the Tape: the set collapses to a line and a dot. With reduced motion it simply goes.
+- `ACI.tx.open()` and `ACI.tx.close()` are there for the console.
+
 ## Not verified
 
 Nobody has listened to any of this: every claim above is a measurement or a
