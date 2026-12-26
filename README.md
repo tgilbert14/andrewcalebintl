@@ -2,7 +2,7 @@
 
 Retro VHS / Vice City site for [Andrew Caleb International](https://tgilbert14.github.io/andrewcalebintl/): "Go Anywhere, Meet Anyone."
 
-Two self-contained pages, one tape: Side A (`index.html`, the company) and Side B (`drive/`, Night Drive). Fonts, world map, synth music and FX are all embedded in each page; the one file a page sends for is the radio's recording, from this same site and only once sound is on. Vanilla HTML/CSS/JS and hand-written WebGL2, no frameworks, no libraries.
+Two self-contained pages, one tape: Side A (`index.html`, the company) and Side B (`drive/`, Night Drive). Fonts, world map, synth music and FX are all embedded in each page; the only files a page sends for are the radio's recording, once sound is on, and the station's one video, on a press of its key, both from this same site. Vanilla HTML/CSS/JS and hand-written WebGL2, no frameworks, no libraries.
 
 ## The 3D layer
 
@@ -22,6 +22,7 @@ All of it falls back to the original CSS/SVG/2D site where WebGL2 isn't availabl
 - CRT boot screen, scanlines, channel-change static
 - CH 02 &middot; Fleet Simulation: a real world map (Natural Earth data) with simulated planes, boats and a satellite, hub tooltips, and a transmission log
 - ACI Skywave 99.9 FM: four songs (`audio/`) in a new order every visit, on both sides, with a small key beside the radio's to skip or pick one at any time; streamed only once sound is chosen (toggle in the corner HUD), with a synthesized record standing by if a file can't be had
+- The Live Transmission: while "Nobody Turned Me Off" is on the radio a small tag blinks above the radio's row; a press cuts the whole screen to static and then to the song's video (`video/`) on the set's own glass, with the radio standing down for as long as it plays. Side B's end card offers it too (One More Transmission). Esc or Back to the Tape switches the set off
 - CH 07 &middot; ACI TEXT: a working Ceefax-style teletext service — the company pages (capabilities, engagement terms, the operator) dialed by page number, colour keys, or keyboard, with a date-seeded HUBS TODAY page and a certain page that isn't in the index
 - CH 06 &middot; The Traffic Desk: contact as a working answering machine. The message is the tape, with a TAPE REM counter, spinning reels and a VU meter; a subject, a name and the radio's codeword fold away as optional; Press Rec is a live-composed mailto carrying the day's REF number, with Open in Gmail, Open in Outlook and Copy Message beside it for a machine with no mail app, and a vCard contact card to save
 - Skywave Intercept: leave the radio on long enough and a numbers station cuts in — five two-figure groups that decode against TEXT P888 into the broadcast day's codeword (the desk knows the word)
@@ -90,7 +91,7 @@ proves that stripped and as written are the same pages. It builds twice into a t
 | `src/01-style-a.html` to `src/05-app.html` | Side A: styles, body, map data, house script |
 | `src/fx/` | Side A's 3D modules, `NAME.css` / `NAME.html` / `NAME.js` (contract: `docs/immersion.md`) |
 | `src/drive/` | Side B: styles, body, app, and its own modules in `src/drive/fx/` (`docs/night-drive.md`) |
-| `src/shared/` | Goes into both pages: every `.css` joins the stylesheet, every `.js` is its own script ahead of the page's. `desk.js` is the one mixing desk both sides play through (`docs/sound.md`); `playkey.css` and `playkey.js` are the Play key both sides wear (`docs/immersion.md`); `print.css` is either side on paper |
+| `src/shared/` | Goes into both pages: every `.css` joins the stylesheet, every `.js` is its own script ahead of the page's. `desk.js` is the one mixing desk both sides play through (`docs/sound.md`); `playkey.css` and `playkey.js` are the Play key both sides wear (`docs/immersion.md`); `tx.css` and `tx.js` are the live transmission (`docs/sound.md`, The transmission); `print.css` is either side on paper |
 | `src/flip/` | The tape flip, inlined whole into both `<head>`s |
 | `src/404.html` | The not-found page (self-contained: Pages serves it at any path depth) |
 | `src/fonts/`, `src/04-mapdata.js`, `src/profile*.b64` | Embedded data |

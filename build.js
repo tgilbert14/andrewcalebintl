@@ -486,6 +486,8 @@ ${pages.map(p => `  <url><loc>${p.url}</loc></url>`).join('\n')}
 // their names, so --check can say when a tag points at nothing.
 // the station's songs: the only files a page may send for (see fetches)
 const SONG_FILES = ['long-way-west-remix', 'call-me-from-tokyo', 'nobody-turned-me-off', 'leave-the-summer-on'].map(f => `audio/${f}.mp3`), SONG_KB = 7000;
+// ...and its one picture, sent for on a press of the transmission key (src/shared/tx.js)
+const VIDEO_FILES = ['video/nobody-turned-me-off.mp4'], VIDEO_KB = 40000;
 const PICTURES = pages.flatMap(p => ['og.jpg', 'icon-192.png', 'apple-touch-icon.png'].map(f => path.join(path.dirname(p.file), f)));
 
 const ROOT = process.env.OUT ? path.resolve(process.env.OUT) : __dirname;
@@ -504,6 +506,7 @@ if (!CHECK) {
   // A build somewhere else is a whole site: the pictures come along
   if (ROOT !== __dirname) for (const f of PICTURES) if (has(path.join(__dirname, f))) fs.copyFileSync(path.join(__dirname, f), path.join(ROOT, f));
   if (ROOT !== __dirname) { fs.mkdirSync(path.join(ROOT, 'audio'), { recursive: true }); for (const f of SONG_FILES) fs.copyFileSync(path.join(__dirname, f), path.join(ROOT, f)); }
+  if (ROOT !== __dirname) { fs.mkdirSync(path.join(ROOT, 'video'), { recursive: true }); for (const f of VIDEO_FILES) fs.copyFileSync(path.join(__dirname, f), path.join(ROOT, f)); }
   console.log('built ' + Object.keys(out).map(f => `${f} (${kb(Buffer.byteLength(out[f]))})`).join(', ') + (STRIP ? '' : '  [KEEP_COMMENTS: as written]'));
   for (const [f, line, tag] of UNSTRIPPED) console.log(`note: ${f}: the <${tag}> opening on line ${line} could not be followed and ships as written`);
 } else {
@@ -554,6 +557,7 @@ function fetches(html) {
   for (const m of html.matchAll(/<(video|a|area|form|button|input|body|table|td|th)\b[^>]*?\s((?:poster|ping|action|formaction|background)=(?!["']?(?:data:|mailto:))["']?[^"'\s>]{0,40})/g)) bad.push(`<${m[1]} ${m[2]}`);
   // The declared requests: the station's songs, sent for once sound has been chosen.
   for (const f of SONG_FILES) html = html.split(`'${f}'`).join("''");
+  for (const f of VIDEO_FILES) html = html.split(`'${f}'`).join("''");
   for (const re of code) for (const m of html.matchAll(re)) bad.push(m[0]);
   return bad;
 }
@@ -689,6 +693,11 @@ function check() {
       const f = path.join(ROOT, song), kbs = has(f) ? fs.statSync(f).size / 1024 : 0;
       if (!kbs) fail(song, 'the station asks for it and it is not there');
       else if (kbs > SONG_KB) fail(song, `${Math.round(kbs)}KB is over its ${SONG_KB}KB budget`);
+    }
+    for (const v of VIDEO_FILES) {
+      const f = path.join(ROOT, v), kbs = has(f) ? fs.statSync(f).size / 1024 : 0;
+      if (!kbs) fail(v, 'the transmission asks for it and it is not there');
+      else if (kbs > VIDEO_KB) fail(v, `${Math.round(kbs)}KB is over its ${VIDEO_KB}KB budget`);
     }
   }
   for (const f of PICTURES) {
