@@ -531,12 +531,12 @@ loudness of the record at that moment:
 | | alone, LUFS | over a verse | over a chorus |
 |---|---|---|---|
 | the cheat's thump | -19.7 | +2.1 LU | +1.0 |
-| the horn | -15.9 | +3.3 | +2.5 |
 | Press Rec's tone | -16.0 | +5.7 (on a bar where the verse is at -21) | +2.7 |
 | the drive-by | -16.0 | +5.1 (on a bar at -20) | +2.5 |
 
-The horn, the tone and the drive-by are set level with a record. Set 3 to
-5 dB hotter (-11.3, -12.0, -13.0 alone) they lift a verse 6 to 9 LU and are
+The tone and the drive-by are set level with a record (the horn that once
+rode with the cheat code and with a press on Side B's car is gone). Set 3 to
+5 dB hotter (-12.0, -13.0 alone) they lift a verse 6 to 9 LU and are
 the loudest things on the page.
 
 Through the page's own code, in the stepped rig, each event against the
@@ -546,7 +546,7 @@ after):
 | | verse | chorus |
 |---|---|---|
 | a channel change (static and the tuner's blip) | +2.1 LU, +8.5 dB at 1.2 to 4.5 kHz | +0.5 LU, +6.9 dB |
-| the cheat code (thump, static, horn, drive-by) | +3.9 LU | +2.2 LU |
+| the cheat code (thump, static, drive-by; measured with the horn it then had) | +3.9 LU | +2.2 LU |
 | Press Rec (dial tones and the tone) | +3.3 LU | +1.9 LU |
 | the numbers station | | -0.8 LU: it ducks the record and talks under it |
 
@@ -666,7 +666,7 @@ What a page that plays sound has to do. Side B (`src/drive/03-app.html`,
    everything the kick should duck. Side B does the second.
 3. A room on the record (Side B's tunnel) is `desk.room`: sweep
    `desk.room.frequency`.
-4. Engine, tyres, wind, horn: `desk.sfx`, through a bus of the page's own.
+4. Engine, tyres, wind: `desk.sfx`, through a bus of the page's own.
    Check their level against the record; `sfx` at unity is hot.
 5. The flip: `desk.tapeStop(0.62)` going out, `desk.tapeBack()` coming back.
 6. Interface sounds: `ACI.desk.ui('key')` and friends, so both sides click
@@ -848,10 +848,9 @@ traffic reaches -21.2 on its loudest pass; thunder over the helicopter
 -18.6; in the tunnel the car -20.6; the whale -22.1; its splash -21.2; the
 jet -17.5. The turbo needs a press and was measured on the car alone,
 rendered along the same drive: -16.3, which makes it the loudest thing in
-the film that is not the record. The horn (a press too) was measured at
-the 0.27 feed only: -17.8. The record they sit under is at
+the film that is not the record. The record they sit under is at
 -15.5. The constants are `LEVEL`, `SFX`, `ENG`, `ROAD`, `WIND`, `SEA` and
-the foley table (`HORN` ... `REV`). The helicopter and thunder share a
+the foley table (`JET` ... `REV`). The helicopter and thunder share a
 stretch of road and were not separated.
 
 ## The flip
@@ -918,7 +917,9 @@ does, and the engine reads 1.0 dB louder alone (0.3 under boost).
 
 `src/shared/tx.js` and `tx.css`, on both sides. The station has one picture: the video for "Nobody Turned Me Off" (`video/nobody-turned-me-off.mp4`, 720p, about 25 MB, declared in `VIDEO_FILES` in `build.js` and held to `VIDEO_KB`). It is the second and last kind of file a page may send for, and only on a press.
 
-- The tag (`.tx-tag`) shows while that song is the one on and the radio is playing (`ACI.desk.song.on()` and `.at()`, read every 700 ms), placed above the row the radio's key stands in.
+- The tag (`.tx-tag`) shows while that song is the one on and the radio is playing (`ACI.desk.song.on()` and `.at()`, read every 700 ms), placed above the row the radio's key stands in, and above Side B's rail. It is a small set of its own: a canvas that tunes in through static and then draws the song's two voices (blue and pink) swelling on the beat (134.78 BPM, from `song.pos()`), beside the words Incoming Signal and then Watch the Video. A phone gets the set alone, with a play mark and LIVE under it.
+- A press on the tag while Side A's tour is running stops the tour and is let through (`hand()` in `src/fx/show.js`); any other press there is still only "enough".
+- The big set grows out of whatever was pressed (`transform-origin` from the key's place).
 - A press, or any `[data-tx]` button (Side B's end card has one, hidden until the script runs), opens the set: static on a canvas until the video is playing, then the video under scan lines.
 - The video carries its own sound through its own element, not through the desk. The radio is switched off by a click on its own key first, and switched back on the same way afterwards if it was on, so each side's radio keeps its own state.
 - It ends by itself when the video does, or on Esc, or on Back to the Tape: the set collapses to a line and a dot. With reduced motion it simply goes.
