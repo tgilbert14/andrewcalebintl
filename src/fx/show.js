@@ -334,6 +334,9 @@
        (its Make Contact key, the address under it) is the answer, not "enough":
        the show steps aside and the link's own click does the rest. */
     var answer = asking && (e.type === 'pointerdown' || e.type === 'touchstart') && e.target.closest && e.target.closest('a[href="#contact"], .foot-cta a');
+    /* The transmission's tag is an answer too: the tape stops for the picture,
+       and the tag's own click opens it (shared/tx.js). */
+    if (!answer && (e.type === 'pointerdown' || e.type === 'touchstart') && e.target.closest && e.target.closest('.tx-tag')) answer = true;
     stop();
     if (answer) return;
     /* A press that means "enough" must not also open whatever it landed on:

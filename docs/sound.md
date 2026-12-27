@@ -918,7 +918,9 @@ does, and the engine reads 1.0 dB louder alone (0.3 under boost).
 
 `src/shared/tx.js` and `tx.css`, on both sides. The station has one picture: the video for "Nobody Turned Me Off" (`video/nobody-turned-me-off.mp4`, 720p, about 25 MB, declared in `VIDEO_FILES` in `build.js` and held to `VIDEO_KB`). It is the second and last kind of file a page may send for, and only on a press.
 
-- The tag (`.tx-tag`) shows while that song is the one on and the radio is playing (`ACI.desk.song.on()` and `.at()`, read every 700 ms), placed above the row the radio's key stands in.
+- The tag (`.tx-tag`) shows while that song is the one on and the radio is playing (`ACI.desk.song.on()` and `.at()`, read every 700 ms), placed above the row the radio's key stands in, and above Side B's rail. It is a small set of its own: a canvas that tunes in through static and then draws the song's two voices (blue and pink) swelling on the beat (134.78 BPM, from `song.pos()`), beside the words Incoming Signal and then Watch the Video. A phone gets the set alone, with a play mark and LIVE under it.
+- A press on the tag while Side A's tour is running stops the tour and is let through (`hand()` in `src/fx/show.js`); any other press there is still only "enough".
+- The big set grows out of whatever was pressed (`transform-origin` from the key's place).
 - A press, or any `[data-tx]` button (Side B's end card has one, hidden until the script runs), opens the set: static on a canvas until the video is playing, then the video under scan lines.
 - The video carries its own sound through its own element, not through the desk. The radio is switched off by a click on its own key first, and switched back on the same way afterwards if it was on, so each side's radio keeps its own state.
 - It ends by itself when the video does, or on Esc, or on Back to the Tape: the set collapses to a line and a dot. With reduced motion it simply goes.
