@@ -6802,23 +6802,6 @@ k.connect(kg); kg.connect(sfxBus);
 k.start(t); k.stop(t + 0.16);
 noiseVoice(t, 0.06, 'lowpass', 900, 0.7, 0.3, sfxBus);
 };
-AE.horn = function () {
-if (!audioCtx || !AE.on) return;
-var t = audioCtx.currentTime;
-[[t, 0.12, ['A4', 'E5']], [t + 0.18, 0.28, ['C5', 'G5']]].forEach(function (n) {
-n[2].forEach(function (note) {
-var o = audioCtx.createOscillator(); o.type = 'square'; o.frequency.value = freq(note);
-var bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 1;
-var g = audioCtx.createGain();
-g.gain.setValueAtTime(0.0001, n[0]);
-g.gain.linearRampToValueAtTime(0.2, n[0] + 0.005);
-g.gain.setValueAtTime(0.2, n[0] + n[1]);
-g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.08);
-o.connect(bp); bp.connect(g); g.connect(sfxBus);
-o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
-});
-});
-};
 AE.recTone = function (delay) {
 if (!audioCtx || !AE.on) return;
 var t = audioCtx.currentTime + (delay || 0);
@@ -6893,10 +6876,7 @@ setTimeout(function () { degauss.classList.remove('on'); }, 950);
 }
 if (AE.thump) AE.thump();
 burst('--', 'DEGAUSS', null);
-setTimeout(function () {
-driveBy(true);
-if (AE.horn) AE.horn();
-}, 500);
+setTimeout(function () { driveBy(true); }, 500);
 }
 document.addEventListener('keydown', function (e) {
 kbuf.push((e.key || '').toLowerCase());

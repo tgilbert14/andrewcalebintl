@@ -6290,7 +6290,6 @@ if (carHit) carHit.addEventListener('pointerdown', function () {
 car.classList.add('lit');
 st3.lit = 1;
 setTimeout(function () { car.classList.remove('lit'); }, 1400);
-if (AE.horn) AE.horn();
 });
 var hitS = '';
 function hitUpdate() {
@@ -6957,24 +6956,7 @@ if (store.get('aci_audio') === '1') { audioWanted = true; setAudio(true, true); 
 function hot() { return !!(audioCtx && AE.on && audioCtx.state === 'running'); }
 function done(src, last) { src.onended = function () { try { last.disconnect(); } catch (e) {} }; }
 AE.blip = function () { if (hot() && !song) DESK.ui('tick'); };
-AE.horn = function () {
-if (!hot()) return;
-var t = audioCtx.currentTime, out = G(HORN), bp = BQ('bandpass', 1200, 1);
-if (song) chain(bp, out, G(SFX), desk.sfx); else { chain(bp, out, sfxBus); out.connect(tunIn); }
-[[t, 0.12, ['A4', 'E5']], [t + 0.18, 0.28, ['C5', 'G5']]].forEach(function (n, j) {
-n[2].forEach(function (note, k) {
-var o = audioCtx.createOscillator(), g = G(0); o.type = 'square'; o.frequency.value = freq(note);
-g.gain.setValueAtTime(0.0001, n[0]);
-g.gain.linearRampToValueAtTime(0.35, n[0] + 0.005);
-g.gain.setValueAtTime(0.35, n[0] + n[1]);
-g.gain.exponentialRampToValueAtTime(0.001, n[0] + n[1] + 0.08);
-chain(o, g, bp);
-o.start(n[0]); o.stop(n[0] + n[1] + 0.1);
-if (j && k) done(o, out);
-});
-});
-};
-var HORN = 0.27, JET = 0.6, BOLT = 0.75, WHALE = 0.22, SPLASH = 0.27, HELI = 0.25, PASS = 0.16, REV = 1;
+var JET = 0.6, BOLT = 0.75, WHALE = 0.22, SPLASH = 0.27, HELI = 0.25, PASS = 0.16, REV = 1;
 var fly = { jet: 9, bolt: 0, whale: -9, s2: -9 }, heli = null;
 function sweep(type, f0, f1, dur, peak, atk, delay, q, pan) {
 var t = audioCtx.currentTime + (delay || 0), s = audioCtx.createBufferSource(), f = BQ(type, f0, q || 0.8), g = G(0), p = PAN(pan ? pan[0] : 0);
