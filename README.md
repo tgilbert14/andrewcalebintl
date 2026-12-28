@@ -96,7 +96,7 @@ proves that stripped and as written are the same pages. It builds twice into a t
 | `src/404.html` | The not-found page (self-contained: Pages serves it at any path depth) |
 | `src/fonts/`, `src/04-mapdata.js`, `src/profile*.b64` | Embedded data |
 | `build.js`, `package.json` | The build, and its three scripts (`build`, `check`, `prove`). No dependencies |
-| `tools/` | Development only, nothing here ships: `og.js` cuts the share pictures, `strip-proof.js` proves the strip |
+| `tools/` | Development only, nothing here ships: `og.js` cuts the share pictures, `strip-proof.js` proves the strip, `mvsync/` is the method and scripts for matching a music video to its song (`tools/mvsync/README.md`) |
 | `docs/` | The contracts: `immersion.md` (the 3D layer, the build, storage, debug switches), `sound.md`, `night-drive.md`, `broadcast-day.md`, `radio-style.md` |
 
 Both `<head>`s come from one function (`page()` in `build.js`) and one table (`SIDES`). The served address lives in one place, `SITE`; canonical, social, sitemap, 404 and vCard URLs all derive from it.
