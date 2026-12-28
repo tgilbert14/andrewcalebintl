@@ -74,7 +74,17 @@ Measured difference between the failed and the approved footage (helmet widths =
    corrections. A freeze reads as a paused frame; the breath is what proves a person is in the suit.
    It is also the only place the retimer may stretch or squeeze time.
 3. **Anticipation.** A breath in before a move. Nothing fast ever starts from nothing: a nod is
-   led in by a slower move (the turn) and a short live hold.
+   led in by the turn and a short live hold.
+   **The lead-up to a nod is quick, then slow, then a settle** (owner's note on the second test:
+   "people don't usually move at one speed then nod.. they would probably move a little faster
+   then slow down and hold the head for a tiny bit to build up the nod"). A turn that drifts at
+   one slow speed right up to the nod reads as unnatural. Ask for it in the turn's line: "he
+   turns briskly, slows as he arrives, and settles there for a beat" and open the nod line with
+   "after that short settle". Plan about one second for the turn and about half a second of
+   settle before the first nod; during the settle he is alive (chin still easing up, breathing),
+   not frozen. On the second test this shape was put onto an even-speed take with a speed curve
+   (quiet singing 0.9x, the turn up to 2x, then easing to about 1.1x into the nods) and the owner
+   preferred it; a speed curve can only move when he turns, so ask for the shape in the prompt.
 4. **Ease in, ease out.** Every move starts gently, travels, and settles. Say "eases into",
    "arrives and settles", never "starts" and "stops".
 5. **Overlap.** The head leads; the shoulders follow a moment later and not as far. Head-only
@@ -325,16 +335,20 @@ planted and composed, standing tall, weight even on both feet, hips steady, brea
 carrying the big heavy helmet with care. Only his head moves, his shoulders following a little,
 in this order:
 0 to 2.7 seconds: he stands calm and sings.
-2.7 to 3.7 seconds: he slowly turns his face a small amount, about a quarter turn, toward the
-left side of the frame while lifting his chin slightly, like singing up to a balcony. One smooth
-rising move that eases in and settles at its highest point at 3.7 seconds.
-4.3 to 5.3 seconds: holding that raised look, one relaxed double nod, down-up-down-up, small but
-clearly visible.
-5.5 to 7.3 seconds: his face comes smoothly back through centre and on round to the mirror image
-on the right side of the frame, the same small size, chin lifted slightly, settling at its
-highest point at 7.3 seconds.
-7.9 to 8.9 seconds: holding that raised look, the same easy double nod.
-8.9 to 10 seconds: his face eases back to centre and level.
+2.7 to 3.7 seconds: he turns his face a small amount, about a quarter turn, toward the left
+side of the frame while lifting his chin slightly, like singing up to a balcony. The turn begins
+briskly, slows as he arrives, and settles at its highest point at 3.7 seconds.
+3.7 to 4.3 seconds: he holds that raised look for a beat, breathing.
+4.3 to 5.4 seconds: after that short settle, he nods twice: two separate clear nods one after
+the other, down-up, down-up, like nodding "yes, yes" along with two shouts from the crowd. Both
+nods are the same size, small but clearly visible, about half a second apart.
+5.6 to 7.3 seconds: his face comes back through centre and on round to the mirror image on the
+right side of the frame, the same small size, chin lifted slightly. Again brisk at first, slowing
+as he arrives, settling at its highest point at 7.3 seconds.
+7.3 to 7.9 seconds: he holds that raised look for a beat, breathing.
+7.9 to 9.0 seconds: after that short settle, he nods twice again, the same two separate
+"yes, yes" nods, down-up, down-up.
+9.2 to 10 seconds: his face eases back toward centre.
 The front of the helmet screen stays clearly visible to the camera at all times. Camera: one very
 slow push in, the whole time. The stage, the wall of old televisions and the lighting stay the
 same from start to end. His gloss black helmet and its dark screen look the same throughout, and
@@ -345,8 +359,9 @@ Send each prompt as one paragraph (join the lines with spaces; in B keep the tim
 their own lines). B's seconds come from the plan: turn tops 3.702 and 7.262, nod bottoms
 4.591/5.032 and 8.155/8.596, each double nod given half a second of room around its two bottoms.
 
-The draft that passed used prompt B with both nod lines replaced by the "nods twice ... 'yes, yes'"
-wording from section 6 (windows 4.3 to 5.4 and 7.9 to 9.0 seconds). It was retimed on the four
+Prompt B above is the current best wording and has not been generated yet. The draft that passed
+used the same nod lines but an even "slowly turns ... one smooth rising move" turn with no settle
+line; its lead-up was then reshaped in post as described in section 3, rule 3. It was retimed on the four
 shouts only: `retime_moves.py take.mp4 --track line --hits 4.591:nod,5.032:nod,8.155:nod,8.596 --in 0.586 --out 9.05 --allow-surplus --write shot.mp4`,
 then
 `voice_wave.py shot.mp4 shot-wave.mp4 --song-start 53.586 --vocals <stereo vocal stem> --map work/map.json --overrides songs/nobody-turned-me-off.wave-overrides.json --mux work/song.wav`
