@@ -335,17 +335,15 @@ planted and composed, standing tall, weight even on both feet, hips steady, brea
 carrying the big heavy helmet with care. Only his head moves, his shoulders following a little,
 in this order:
 0 to 2.7 seconds: he stands calm and sings.
-2.7 to 3.7 seconds: he turns his face a small amount, about a quarter turn, toward the left
+2.7 to 4.3 seconds: he turns his face a small amount, about a quarter turn, toward the left
 side of the frame while lifting his chin slightly, like singing up to a balcony. The turn begins
-briskly, slows as he arrives, and settles at its highest point at 3.7 seconds.
-3.7 to 4.3 seconds: he holds that raised look for a beat, breathing.
+briskly, slows as he arrives, and settles at its highest point at 3.7 seconds, where he holds the raised look for a beat, breathing.
 4.3 to 5.4 seconds: after that short settle, he nods twice: two separate clear nods one after
 the other, down-up, down-up, like nodding "yes, yes" along with two shouts from the crowd. Both
 nods are the same size, small but clearly visible, about half a second apart.
-5.6 to 7.3 seconds: his face comes back through centre and on round to the mirror image on the
+5.6 to 7.9 seconds: his face comes back through centre and on round to the mirror image on the
 right side of the frame, the same small size, chin lifted slightly. Again brisk at first, slowing
-as he arrives, settling at its highest point at 7.3 seconds.
-7.3 to 7.9 seconds: he holds that raised look for a beat, breathing.
+as he arrives, settling at its highest point at 7.3 seconds, where he holds the raised look for a beat, breathing.
 7.9 to 9.0 seconds: after that short settle, he nods twice again, the same two separate
 "yes, yes" nods, down-up, down-up.
 9.2 to 10 seconds: his face eases back toward centre.
