@@ -1,0 +1,7 @@
+{
+  "_note": "Hand corrections for the voice waves of 'Nobody Turned Me Off'. All values are measured song seconds. lead_copy targets are the source span moved by measured bar distances from work/map.json (bar 25 -> 27 -> 29 downbeats), not by tempo arithmetic.",
+  "lead_gain": [[42.2, 43.35, 2.7], [50.0, 50.45, 2.2]],
+  "lead_copy": [{"from": [42.2, 43.35], "to": [45.763, 49.327]}],
+  "answer_shouts": [57.61, 58.02, 61.13, 61.57],
+  "other_voice": [[6.7, 11.2], [20.9, 25.4], [75.5, 78.7], [79.1, 82.2], [148.4, 149.2], [182.5, 186.8], [189.5, 194.3]]
+}
